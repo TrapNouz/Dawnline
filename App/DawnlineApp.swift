@@ -137,4 +137,9 @@ enum TestSupport {
         return calendar.date(bySettingHour: hour, minute: 0, second: 0, of: .now)
     }
     static var page: AppModel.Page { has("-todo") ? .todo : .routine }
+    /// For comparing ways to let a page grow out of its button. Goes away once one is chosen.
+    static let way: String = {
+        let arguments = ProcessInfo.processInfo.arguments
+        return isOn ? arguments.firstIndex(of: "-way").flatMap { arguments.dropFirst($0 + 1).first } ?? "" : ""
+    }()
 }

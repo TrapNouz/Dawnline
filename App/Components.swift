@@ -81,12 +81,32 @@ private struct PageOrigin: ViewModifier {
     let radius: CGFloat
 
     func body(content: Content) -> some View {
-        content.background {
-            if let space {
-                Color.clear.matchedTransitionSource(id: id, in: space) { $0.background(Palette.tile).clipShape(.rect(cornerRadius: radius)) }
+        if let space {
+            switch TestSupport.way {
+            case "faint": content.background { source(Color.black.opacity(0.01), space) }
+            case "solid": content.background { source(RoundedRectangle(cornerRadius: radius).fill(Palette.tile), space) }
+            case "itself": source(content, space)
+            case "view": content.background { source(EmptyPlatformView(), space) }
+            case "front": content.overlay { source(Color.black.opacity(0.01), space).allowsHitTesting(false) }
+            default: content.background { source(Color.clear, space) }
             }
+        } else {
+            content
         }
     }
+
+    private func source(_ view: some View, _ space: Namespace.ID) -> some View {
+        view.matchedTransitionSource(id: id, in: space) { $0.background(Palette.tile).clipShape(.rect(cornerRadius: radius)) }
+    }
+}
+
+private struct EmptyPlatformView: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+    func updateUIView(_ view: UIView, context: Context) {}
 }
 
 struct TickMark: View {

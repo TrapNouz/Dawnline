@@ -602,6 +602,52 @@ final class DawnlineUITests: XCTestCase {
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
     }
 
+    // Ways to let a page grow out of its button, filmed side by side. They go away once one is chosen.
+    func testMotionWayFaint() { film(way: "faint") }
+    func testMotionWaySolid() { film(way: "solid") }
+    func testMotionWayItself() { film(way: "itself") }
+    func testMotionWayView() { film(way: "view") }
+    func testMotionWayFront() { film(way: "front") }
+
+    private func film(way: String) {
+        launch("-motion", "-todo", "-folders", "-bin", "-way", way)
+        let add = app.buttons["addButton"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        add.tap()
+        XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        // Pulled a little and let go: the page stays.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.11))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
+        Thread.sleep(forTimeInterval: 1)
+        if app.buttons["save"].exists { pullDown() }
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("W \(way) after add")
+        app.staticTexts["Send the invoice"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        pullDown()
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("W \(way) after row")
+        app.buttons["bin"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        pullDown()
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("W \(way) after bin")
+        app.buttons["Routine"].tap()
+        XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons["Done"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("W \(way) after settings")
+        add.tap()
+        XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5), "every button still works")
+    }
+
     func testMotionOfTheStartPage() {
         launch("-motion", "-profiles")
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
