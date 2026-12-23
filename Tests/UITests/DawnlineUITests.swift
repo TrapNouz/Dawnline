@@ -234,13 +234,14 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["save"].tap()
         let chicken = app.buttons["Chicken"]
         XCTAssertTrue(chicken.waitForExistence(timeout: 5))
-        for _ in 0..<4 where !chicken.isHittable { app.swipeUp() }
+        reach(chicken)
         shows("2 left")
         chicken.tap()
         XCTAssertTrue(chicken.waitForNonExistence(timeout: 10), "a ticked item must leave this list")
         shot("81 item gone")
         XCTAssertTrue(app.buttons["Rice"].waitForExistence(timeout: 5), "only the ticked item may leave")
         shows("1 left")
+        XCTAssertFalse(chicken.exists)
         // The other list keeps its ticked items.
         XCTAssertTrue(app.buttons["Oat milk"].exists)
     }
@@ -672,8 +673,10 @@ final class DawnlineUITests: XCTestCase {
 
     private var upcoming: XCUIElement { app.buttons["Upcoming"].firstMatch }
 
+    /// Scrolls until it can be tapped. A row behind the floating bar counts as hittable, but the bar takes the tap.
     private func reach(_ element: XCUIElement) {
-        for _ in 0..<5 where !(element.exists && element.isHittable) { app.swipeUp() }
+        let bar = app.buttons["addButton"].frame.minY
+        for _ in 0..<5 where !(element.exists && element.isHittable && element.frame.maxY < bar) { app.swipeUp() }
     }
 
     func testLaterTasksWaitInUpcoming() {
