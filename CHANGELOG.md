@@ -4,6 +4,7 @@
 
 - Folders for to-dos and lists. They open and close in place, and get an icon that fits their name.
 - Apple's Reminders can be connected. Each list becomes a folder; ticking, changing and deleting work both ways.
+- An Obsidian vault can be connected. Dawnline keeps two notes in it, Tasks and Routine, and changes go both ways. Off until you switch it on.
 - A bin: deleted to-dos and lists drop into it and can be put back. It empties itself after 30 days, or 1, 7, 90 or never. Finished to-dos can go there too.
 - Icons follow the words in a name, from a library of over 400 with search.
 - Ten ready-made routines in Settings, suggested on the start screen only when switched on.

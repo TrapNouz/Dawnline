@@ -50,13 +50,13 @@ extension AppData {
         folders.swapAt(index, index + step)
     }
 
-    /// The folder for a list in Reminders: one with the same name, or a new one with a fitting icon.
-    mutating func folder(forReminderList name: String) -> UUID? {
+    /// The folder for a list in Reminders or a heading in a note: one with the same name, or a new one with a fitting icon.
+    mutating func folder(named name: String, isFromReminders: Bool = false) -> UUID? {
         guard !name.isEmpty else { return nil }
         if let known = folders.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) { return known.id }
         let tints: [Tint] = [.blue, .orange, .green, .violet, .pink]
         let folder = TodoFolder(name: name, symbol: IconCatalog.match(name) ?? "folder.fill", tint: tints[folders.count % tints.count],
-                                isOpen: false, isFromReminders: true)
+                                isOpen: !isFromReminders, isFromReminders: isFromReminders)
         folders.append(folder)
         return folder.id
     }

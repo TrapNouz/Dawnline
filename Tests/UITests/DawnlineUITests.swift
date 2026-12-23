@@ -367,6 +367,43 @@ final class DawnlineUITests: XCTestCase {
         shot("42 reminders as folders")
     }
 
+    // MARK: Obsidian
+
+    func testAVaultFillsBothSections() {
+        launch("-empty", "-todo")
+        app.buttons["Routine"].tap()
+        app.buttons["Settings"].tap()
+        app.swipeUp()
+        shot("46 connections")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Obsidian'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["chooseVault"].waitForExistence(timeout: 5))
+        shot("47 obsidian start")
+        app.buttons["chooseVault"].tap()
+        XCTAssertTrue(app.buttons["Open in Obsidian"].waitForExistence(timeout: 8))
+        shot("48 obsidian connected")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Done"].tap()
+        shows("Feed the cat")
+        shot("49 routine from obsidian")
+        app.buttons["To-do"].tap()
+        XCTAssertTrue(folder("School").waitForExistence(timeout: 5))
+        app.buttons["Mark Finish the essay done"].tap()
+        XCTAssertTrue(app.buttons["Mark Finish the essay not done"].waitForExistence(timeout: 5))
+        // Past the next look at the vault.
+        Thread.sleep(forTimeInterval: 10)
+        XCTAssertTrue(app.buttons["Mark Finish the essay not done"].exists, "the next sync undid the tick")
+        shot("50 to-dos from obsidian")
+
+        app.buttons["Routine"].tap()
+        app.buttons["Settings"].tap()
+        app.swipeUp()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Obsidian'")).firstMatch.tap()
+        app.swipeUp()
+        app.buttons["Disconnect"].firstMatch.tap()
+        shows("Disconnect your vault?")
+        shot("51 disconnect")
+    }
+
     func testDarkFoldersAndBin() {
         launch("-todo", "-folders", "-bin", "-dark")
         shot("43 dark folders")

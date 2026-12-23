@@ -35,6 +35,16 @@ Bottles can also be added outside the routine, from the start screen.
 - Apple's app does the reminding for these, so nothing rings twice.
 - To-dos added in Dawnline stay in Dawnline. Something put back from the bin comes back as Dawnline's own.
 
+**Obsidian** (off by default)
+- Works on `Dawnline/Tasks.md` and `Dawnline/Routine.md` in the vault. No other note is opened. The vault has to be in the Files app: iCloud Drive or On My iPhone.
+- To-dos are ordinary checkboxes with the Tasks plugin's marks for dates, times, repeats and priority. A `##` heading is a folder, a bullet with checkboxes under it is a list. Routine tasks are `- Name (5 min, Mon Wed)`.
+- Each line gets an Obsidian block ID (`^dl-…`), so renaming or moving it is seen as that and not as a new task.
+- Both notes are remembered as last seen, so each change is known to come from one side. When both changed the same detail, Obsidian wins. A change counts more than a deletion, and what was deleted in Obsidian goes to the bin.
+- Only lines that changed are rewritten. Other text, unknown marks, code blocks and comments stay as they are. A missing or blank note is written again and never empties the app.
+- A sync is all or nothing: notes are compared once more right before saving, and the data here only changes after they are saved. Two iCloud versions of a note are merged.
+- Icon, colour and "remind me" exist only in Dawnline. Items from Apple's Reminders stay out of the vault.
+- iOS gives no dependable way to sync while the app is closed. It syncs on opening, every few seconds while open, and on leaving.
+
 **Icons**
 - `Core/IconCatalog.swift` maps English words and phrases to symbols. A whole phrase beats a word, a telling word beats a common one.
 - The icon follows the name until one is picked by hand. Symbols that stand for Apple's own products are left out.
@@ -63,8 +73,8 @@ Bottles can also be added outside the routine, from the start screen.
 
 - `Core/`: rules with no UI (run clock, repeats, water, reminder planning, saving). Tested on any machine with Swift.
 - `App/`: SwiftUI screens, notifications and the Shortcuts action. iOS 26 or later.
-- Everything is stored in one JSON file on the phone. No account, no network. New values are optional in the file, so older files keep opening.
+- Everything is stored in one JSON file on the phone, and in the two notes when a vault is connected. No account, no network. New values are optional in the file, so older files keep opening.
 
 ## Not in version 1
 
-Alarm sounds, streaks, widgets, Live Activities, syncing, Android.
+Alarm sounds, streaks, widgets, Live Activities, syncing between devices, Android, Notion.

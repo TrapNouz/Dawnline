@@ -47,13 +47,13 @@ extension AppData {
         todos.removeAll { item in item.reminderID.map { byID[$0] == nil } ?? false }
         for index in todos.indices {
             guard let id = todos[index].reminderID, let reminder = byID[id] else { continue }
-            if todos[index].listName != reminder.listName { todos[index].folderID = folder(forReminderList: reminder.listName) }
+            if todos[index].listName != reminder.listName { todos[index].folderID = folder(named: reminder.listName, isFromReminders: true) }
             todos[index].update(from: reminder)
         }
         for reminder in remote where !known.contains(reminder.id) && reminder.completedAt == nil {
             var item = TodoItem(title: reminder.title, symbol: IconCatalog.match(reminder.title) ?? "bell.fill")
             item.reminderID = reminder.id
-            item.folderID = folder(forReminderList: reminder.listName)
+            item.folderID = folder(named: reminder.listName, isFromReminders: true)
             item.update(from: reminder)
             todos.append(item)
         }

@@ -55,13 +55,18 @@ struct SettingsView: View {
                 } footer: {
                     Text("Shows ready-made routines on the start screen.")
                 }
-                Section("To-do") {
+                Section("Connections") {
                     NavigationLink { RemindersPage() } label: { LabeledContent("Reminders", value: model.data.reminders.isOn ? "On" : "Off") }
+                    NavigationLink { ObsidianPage() } label: {
+                        LabeledContent("Obsidian", value: model.vaultProblem != nil ? "Needs attention" : model.data.vault?.name ?? "Off")
+                    }
+                }
+                Section("To-do") {
                     NavigationLink { BinPage() } label: { LabeledContent("Bin", value: "\(model.data.bin.count)") }
                 }
                 Section("About") {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
-                    Text("No account, no tracking. What you write stays on this iPhone, and in Reminders if you connect it.").foregroundStyle(Palette.soft)
+                    Text("No account, no tracking. What you write stays on this iPhone, and in Reminders or your Obsidian vault if you connect them.").foregroundStyle(Palette.soft)
                 }
             }
             .navigationTitle("Settings")

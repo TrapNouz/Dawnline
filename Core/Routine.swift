@@ -14,6 +14,8 @@ public struct RoutineTask: Identifiable, Codable, Hashable, Sendable {
     public var kind: TaskKind
     /// Calendar weekdays, 1 (Sunday) to 7 (Saturday).
     public var weekdays: Set<Int>
+    /// Its line in the Obsidian vault.
+    public var vaultID: String?
 
     public static let everyDay = Set(1...7)
 

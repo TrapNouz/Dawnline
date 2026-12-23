@@ -50,6 +50,21 @@ extension TestSupport {
     }
 }
 
+extension TestSupport {
+    /// A small vault to connect in the interface tests, where no one can pick a folder. Nil in normal launches.
+    static func vault() -> URL? {
+        guard isOn else { return nil }
+        let vault = URL.temporaryDirectory.appending(path: "Notes"), folder = vault.appending(path: VaultSync.folder)
+        try? FileManager.default.removeItem(at: vault)
+        try? FileManager.default.createDirectory(at: vault.appending(path: ".obsidian"), withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let tasks = "# Tasks\n\n- [ ] Buy a gift 🔼\n\n## School\n\n- [ ] Finish the essay\n- [ ] Return library books\n"
+        try? Data(tasks.utf8).write(to: folder.appending(path: VaultSync.tasksNote))
+        try? Data("- Stretch (5 min)\n- Feed the cat (3 min)\n".utf8).write(to: folder.appending(path: VaultSync.routineNote))
+        return vault
+    }
+}
+
 /// Stands in for Apple's Reminders in the interface tests.
 actor SampleReminders: ReminderSource {
     private var stored = [

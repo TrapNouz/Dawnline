@@ -35,6 +35,9 @@ final class AppModel {
     private(set) var notificationsBlocked = false
     /// Reminders is switched on here, but iOS does not let the app see them.
     private(set) var remindersBlocked = false
+    /// Why the Obsidian vault is not up to date. Nil when all is well.
+    private(set) var vaultProblem: VaultError?
+    private(set) var lastVaultSync: Date?
     let trash = Trash()
 
     let calendar = Calendar.autoupdatingCurrent
@@ -45,6 +48,11 @@ final class AppModel {
     @ObservationIgnored private var toReminders: [ReminderChange] = []
     @ObservationIgnored private var isSyncing = false
     @ObservationIgnored private var needsSync = false
+    @ObservationIgnored private let vault = VaultFiles()
+    @ObservationIgnored private var vaultTask: Task<Void, Never>?
+    @ObservationIgnored private var vaultTimer: Task<Void, Never>?
+    /// The data as it was when both notes last matched it.
+    @ObservationIgnored private var vaultData: AppData?
 
     private init() {
         if TestSupport.isOn {
@@ -65,10 +73,17 @@ final class AppModel {
         }
     }
 
+    /// For the app tests: nothing is saved.
+    init(data: AppData, reminders: any ReminderSource) {
+        self.data = data
+        self.reminders = reminders
+        file = nil
+    }
+
     // MARK: Changes
 
-    /// `fromReminders` marks what Reminders already knows, so it is not sent back.
-    func change(fromReminders: Bool = false, _ edit: (inout AppData) -> Void) {
+    /// `fromReminders` and `fromVault` mark what the other side already knows, so it is not sent back.
+    func change(fromReminders: Bool = false, fromVault: Bool = false, _ edit: (inout AppData) -> Void) {
         var copy = data
         edit(&copy)
         guard copy != data else { return }
@@ -76,6 +91,7 @@ final class AppModel {
         data = copy
         save()
         updateNotifications()
+        if !fromVault { syncVaultSoon() }
         guard !news.isEmpty else { return }
         toReminders += news
         Task { await syncReminders() }
@@ -120,7 +136,9 @@ final class AppModel {
     func saveTask(_ task: RoutineTask) {
         change { data in
             if let index = data.tasks.firstIndex(where: { $0.id == task.id }) {
+                let line = data.tasks[index].vaultID
                 data.tasks[index] = task
+                data.tasks[index].vaultID = line
             } else {
                 data.tasks.append(task)
                 if task.weekdays.contains(calendar.component(.weekday, from: .now)) { data.run?.append(task) }
@@ -145,7 +163,14 @@ final class AppModel {
 
     func saveTodo(_ item: TodoItem) {
         change { data in
-            if let index = data.todos.firstIndex(where: { $0.id == item.id }) { data.todos[index] = item } else { data.todos.append(item) }
+            if let index = data.todos.firstIndex(where: { $0.id == item.id }) {
+                // It may have got its line in the vault while the editor was open.
+                let line = data.todos[index].vaultID
+                data.todos[index] = item
+                data.todos[index].vaultID = line
+            } else {
+                data.todos.append(item)
+            }
         }
         if item.reminds { Task { await askForNotifications() } }
     }
@@ -180,7 +205,13 @@ final class AppModel {
 
     func saveList(_ list: TodoList) {
         change { data in
-            if let index = data.lists.firstIndex(where: { $0.id == list.id }) { data.lists[index] = list } else { data.lists.append(list) }
+            if let index = data.lists.firstIndex(where: { $0.id == list.id }) {
+                let line = data.lists[index].vaultID
+                data.lists[index] = list
+                data.lists[index].vaultID = line
+            } else {
+                data.lists.append(list)
+            }
         }
     }
 
@@ -251,6 +282,117 @@ final class AppModel {
             // Something changed here meanwhile: send that before listening, or it would be undone.
             if !toReminders.isEmpty { needsSync = true }
             if !needsSync { withAnimation(.smooth) { change(fromReminders: true) { $0.merge(remote) } } }
+        }
+    }
+
+    // MARK: Obsidian
+
+    @discardableResult
+    func connectVault(_ folder: URL, evenIfUnsure: Bool = false) async -> VaultFiles.Choice? {
+        do {
+            let choice = try await vault.examine(folder, evenIfUnsure: evenIfUnsure)
+            switch choice {
+            case .vault(let link):
+                vaultProblem = nil
+                lastVaultSync = nil
+                change(fromVault: true) { $0.vault = link }
+                await syncVault()
+            case .several: problem = "There is more than one vault in that folder. Open the one you want, then tap Open."
+            case .unsure: break
+            }
+            return choice
+        } catch {
+            problem = error.localizedDescription
+            return nil
+        }
+    }
+
+    func disconnectVault() {
+        vaultTimer?.cancel()
+        vaultProblem = nil
+        vaultData = nil
+        change(fromVault: true) { $0.vault = nil }
+    }
+
+    /// Waits a moment, so a few quick changes are saved in one go.
+    private func syncVaultSoon() {
+        guard data.vault != nil else { return }
+        vaultTimer?.cancel()
+        vaultTimer = Task {
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { await syncVault() }
+        }
+    }
+
+    /// Brings the notes in the vault and the data here together. Only one runs at a time.
+    func syncVault() async {
+        while let running = vaultTask { await running.value }
+        guard data.vault != nil else { return }
+        let task = Task {
+            await mergeVault()
+            vaultTask = nil
+        }
+        vaultTask = task
+        await task.value
+    }
+
+    private func mergeVault() async {
+        // Tried again when either side changed while the notes were being saved.
+        for _ in 0..<6 {
+            guard let link = data.vault else { return }
+            do {
+                let found = try await vault.read(link)
+                guard data.vault?.id == link.id else { return }
+                if (found.link.bookmark, found.link.name, found.link.path) != (link.bookmark, link.name, link.path) {
+                    change(fromVault: true) {
+                        $0.vault?.bookmark = found.link.bookmark
+                        $0.vault?.name = found.link.name
+                        $0.vault?.path = found.link.path
+                    }
+                }
+                let notes = found.notes, before = data
+                let isSame = notes.tasks == link.lastTasks && notes.routine == link.lastRoutine && notes.otherTasks.isEmpty && notes.otherRoutines.isEmpty
+                if !(isSame && before == vaultData) {
+                    var merged = before
+                    let new = VaultSync.merge(notes, into: &merged, now: .now, calendar: calendar)
+                    guard try await vault.write(new, replacing: notes, in: found.link) else { continue }
+                    guard data.vault?.id == link.id else { return }
+                    guard data == before else {
+                        change(fromVault: true) { $0.takeVaultLines(from: merged) }
+                        continue
+                    }
+                    withAnimation(.smooth) { change(fromVault: true) { $0 = merged } }
+                    vaultData = merged
+                }
+                vaultProblem = nil
+                lastVaultSync = .now
+                return
+            } catch {
+                guard data.vault?.id == link.id else { return }
+                let new = error as? VaultError ?? .unreachable
+                // Once is enough. The settings keep showing it.
+                if new != .unreachable, new != vaultProblem { problem = new.localizedDescription }
+                vaultProblem = new
+                return
+            }
+        }
+    }
+
+    /// While the app is open: takes over what Obsidian or iCloud changed meanwhile.
+    func watchVault() async {
+        while !Task.isCancelled {
+            await syncVault()
+            try? await Task.sleep(for: .seconds(8))
+        }
+    }
+
+    /// When the app is left: saves the latest changes before iOS puts it to sleep.
+    func finishVault() {
+        guard data.vault != nil, data != vaultData else { return }
+        let more = UIApplication.shared.beginBackgroundTask()
+        Task {
+            await syncVault()
+            UIApplication.shared.endBackgroundTask(more)
         }
     }
 

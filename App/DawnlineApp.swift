@@ -50,6 +50,9 @@ struct RootView: View {
             }
             .tint(Palette.tick)
         }
+        .task(id: scenePhase) {
+            if scenePhase == .active { await model.watchVault() } else if scenePhase == .background { model.finishVault() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: DispatchQueue.main)) { _ in Task { await model.syncReminders() } }
         .alert("Something went wrong", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {
             Button("OK", role: .cancel) {}

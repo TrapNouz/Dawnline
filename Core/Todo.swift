@@ -29,6 +29,8 @@ public struct TodoItem: Identifiable, Codable, Equatable, Sendable {
     public var folderID: UUID?
     /// Set when this to-do is one of Apple's reminders.
     public var reminderID: String?
+    /// Its line in the Obsidian vault.
+    public var vaultID: String?
     /// The list it is in there.
     public private(set) var listName: String?
     /// The first date of a repeating to-do. Months are counted from here, so the 31st stays the 31st.
@@ -142,6 +144,7 @@ public struct TodoList: Identifiable, Codable, Equatable, Sendable {
     public var tint: Tint
     public var entries: [ListEntry]
     public var folderID: UUID?
+    public var vaultID: String?
     public init(id: UUID = UUID(), name: String, symbol: String = "checklist", tint: Tint = .blue, entries: [ListEntry] = []) {
         self.id = id
         self.name = name
