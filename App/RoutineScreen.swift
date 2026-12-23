@@ -52,6 +52,8 @@ struct MorningPage<Top: View, Line: View, Bottom: View>: View {
                         .padding(.bottom, 20)
                         .frame(maxWidth: .infinity)
                         .background(Palette.ground)
+                        // The ground goes on below, so no sky shows under it while the page grows or shrinks.
+                        .background(alignment: .bottom) { Palette.ground.frame(height: 1000).offset(y: 999) }
                 }
                 .frame(minHeight: geo.size.height)
             }
@@ -66,6 +68,8 @@ struct MorningPage<Top: View, Line: View, Bottom: View>: View {
                 .ignoresSafeArea()
             }
         }
+        // The keyboard belongs to the editor on top; this page stays as it is behind it.
+        .ignoresSafeArea(.keyboard)
     }
 }
 

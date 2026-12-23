@@ -18,6 +18,7 @@
 - Fixed: when the next task started while you were on the to-do page, there was only a sound. Now a banner says which one.
 - Fixed: iOS keeps a copy of every pack that is opened, and Dawnline did not clear it away.
 - Fixed: the to-do page jumped back to the top after a look at the routine.
+- Fixed: after adding a task, a strip of sky flashed under the start time.
 - Fixed: a to-do only turned late after something else changed.
 - Fixed: Reminders that were still loading could make connected to-dos lose their icons.
 - The moon is the right way round south of the equator.

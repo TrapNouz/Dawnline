@@ -56,6 +56,15 @@ final class DawnlineUITests: XCTestCase {
         return inner.exists ? inner : row
     }
 
+    /// Switches it on and makes sure it is: a busy simulator now and then loses a tap.
+    private func turnOn(_ identifier: String) {
+        toggle(identifier).tap()
+        let isOn = NSPredicate(format: "value == '1'")
+        if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: isOn, object: toggle(identifier))], timeout: 3) == .completed { return }
+        XCTContext.runActivity(named: "The first tap on \(identifier) was lost") { _ in toggle(identifier).tap() }
+        XCTAssertEqual(toggle(identifier).value as? String, "1", "\(identifier) does not switch on")
+    }
+
     func testMorningFromStartToFinish() {
         launch()
         shot("01 start")
@@ -228,8 +237,7 @@ final class DawnlineUITests: XCTestCase {
         let choice = app.switches["removesDone"].firstMatch
         for _ in 0..<4 where !(choice.exists && choice.isHittable) { app.swipeUp() }
         XCTAssertEqual(toggle("removesDone").value as? String, "0")
-        toggle("removesDone").tap()
-        XCTAssertEqual(toggle("removesDone").value as? String, "1")
+        turnOn("removesDone")
         shot("80 list option")
         app.buttons["save"].tap()
         let chicken = app.buttons["Chicken"]
@@ -284,7 +292,7 @@ final class DawnlineUITests: XCTestCase {
         launch("-todo")
         app.buttons["addButton"].tap()
         app.swipeUp()
-        toggle("dateToggle").tap()
+        turnOn("dateToggle")
         app.swipeUp()
         shot("24 to-do with a date")
     }
@@ -410,6 +418,8 @@ final class DawnlineUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
         app.buttons["addButton"].tap()
         typeName("Drink water")
+        // Looking for a button holds the app up, so the icons get to settle first.
+        Thread.sleep(forTimeInterval: 1)
         app.segmentedControls.firstMatch.buttons["Water"].tap()
         Thread.sleep(forTimeInterval: 1)
         app.buttons["save"].tap()
@@ -421,6 +431,7 @@ final class DawnlineUITests: XCTestCase {
         launch("-motion", "-todo", "-folders")
         app.buttons["addButton"].tap()
         typeName("Bake cookies")
+        Thread.sleep(forTimeInterval: 1)
         app.buttons["List"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 1)
         // The page behind has a button with the same name.
@@ -467,7 +478,7 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Ready-made routines"].exists)
         app.buttons["Settings"].tap()
         XCTAssertEqual(toggle("suggestsPresets").value as? String, "0")
-        toggle("suggestsPresets").tap()
+        turnOn("suggestsPresets")
         shot("28 settings")
         app.buttons["Done"].tap()
         shows("Ready-made routines")
@@ -940,7 +951,7 @@ final class DawnlineUITests: XCTestCase {
         rent.tap()
         let date = app.switches["dateToggle"].firstMatch
         for _ in 0..<4 where !(date.exists && date.isHittable) { app.swipeUp() }
-        toggle("dateToggle").tap()
+        turnOn("dateToggle")
         app.buttons["save"].tap()
         XCTAssertTrue(app.buttons["save"].waitForNonExistence(timeout: 5))
         XCTAssertEqual(folder("Personal").value as? String, "1 left, open")
@@ -972,7 +983,7 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(choice.waitForExistence(timeout: 5))
         for _ in 0..<3 where !choice.isHittable { app.swipeUp() }
         XCTAssertEqual(toggle("keepsUpcoming").value as? String, "0")
-        toggle("keepsUpcoming").tap()
+        turnOn("keepsUpcoming")
         shot("78 folder choice")
         app.buttons["save"].tap()
         XCTAssertTrue(app.staticTexts["Pay rent"].waitForExistence(timeout: 5))
