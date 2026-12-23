@@ -46,13 +46,13 @@
           "fill-specializations": [
             {
               "value": {
-                "solid": "srgb:1.00000,0.69020,0.29020,0.95000"
+                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
               }
             },
             {
               "appearance": "dark",
               "value": {
-                "solid": "srgb:1.00000,0.61569,0.23529,0.95000"
+                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
               }
             },
             {
@@ -63,11 +63,11 @@
             }
           ],
           "glass": true,
-          "image-name": "sun.svg",
-          "name": "sun"
+          "image-name": "knob.svg",
+          "name": "knob"
         }
       ],
-      "name": "Sun",
+      "name": "Knob",
       "shadow": {
         "kind": "layer-color",
         "opacity": 0.5
@@ -85,28 +85,76 @@
           "fill-specializations": [
             {
               "value": {
+                "solid": "srgb:1.00000,0.60392,0.23529,0.95000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:1.00000,0.61569,0.23529,0.95000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:0.65098,0.65098,0.65098,1.00000"
+              }
+            }
+          ],
+          "glass": true,
+          "image-name": "day.svg",
+          "name": "day"
+        },
+        {
+          "fill-specializations": [
+            {
+              "value": {
                 "solid": "srgb:1.00000,1.00000,1.00000,0.70000"
               }
             },
             {
               "appearance": "dark",
               "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,0.50000"
+                "solid": "srgb:1.00000,1.00000,1.00000,0.45000"
               }
             },
             {
               "appearance": "tinted",
               "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+                "solid": "srgb:0.48627,0.48627,0.48627,1.00000"
               }
             }
           ],
           "glass": true,
-          "image-name": "ring.svg",
-          "name": "ring"
+          "image-name": "dusk.svg",
+          "name": "dusk"
+        },
+        {
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,0.45000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,0.26000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:0.35294,0.35294,0.35294,1.00000"
+              }
+            }
+          ],
+          "glass": true,
+          "image-name": "night.svg",
+          "name": "night"
         }
       ],
-      "name": "Ring",
+      "name": "Steps",
       "shadow": {
         "kind": "layer-color",
         "opacity": 0.5

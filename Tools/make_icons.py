@@ -4,8 +4,8 @@
     pip install cairosvg
     python3 Tools/make_icons.py
 
-The four looks of the Sun timer are Icon Composer files, so iOS adds the glass itself. iOS stores each of those many times over
-(about 5 MB), so the further ones are flat pictures. After changing the Sun timer, renew its previews with
+The four looks of the Rising switch, the app's own icon, are Icon Composer files, so iOS adds the glass itself. iOS stores each of those many times over
+(about 5 MB), so the further ones are flat pictures. After changing it, renew its previews with
 `--previews <folder>`, the pictures the workflow's "icons only" run makes.
 """
 import io
@@ -39,9 +39,53 @@ def varied(key, light, dark, tinted=None):
     return {f"{key}-specializations": [{"value": light}, {"appearance": "dark", "value": dark}] + ([{"appearance": "tinted", "value": tinted}] if tinted else [])}
 
 
-# The Sun timer: a ring for the time, and the sun on its way around it.
+# Rising switch, the app's own icon: steps from night to morning, and the last one is switched on.
 
 CREAM, NAVY, ORANGE = "FFF6EA", "141A33", "F58A3C"
+
+
+def pill(x, y, width, height, paint=None):
+    return f'<rect x="{x}" y="{y}" width="{width}" height="{height}" rx="{height / 2:g}"' + (f' fill="{paint}"' if paint else "") + "/>"
+
+
+def solid(value, alpha=1.0):
+    return {"solid": colour(value, alpha)}
+
+
+# In front first.
+SHAPES = {"knob": '<circle cx="768" cy="306" r="54"/>', "day": pill(446, 228, 400, 156), "dusk": pill(312, 434, 400, 156), "night": pill(178, 640, 400, 156)}
+STEPS = {"day": gradient("FFC873", "F2762E"), "dusk": gradient("D06A86", "A94A74"), "night": gradient("46539A", "333D74")}
+DARK = {"sky": gradient("0A0D1A", "1B2142"), "knob": solid(CREAM), **STEPS}
+LIGHT = {"sky": gradient("FFFFFF", CREAM), "knob": solid("FFFFFF"), **STEPS}
+GLASS = {"sky": gradient("7FA6F2", "FFBE94"), "knob": solid("FFFFFF"), "day": solid("FF9A3C", 0.95), "dusk": solid("FFFFFF", 0.7), "night": solid("FFFFFF", 0.45)}
+GLASS_DARK = {"sky": gradient("141F4A", "8A4B3A"), "knob": solid("FFFFFF"), "day": solid("FF9D3C", 0.95), "dusk": solid("FFFFFF", 0.45), "night": solid("FFFFFF", 0.26)}
+# How bright each part is on a clear or tinted Home Screen.
+TINTED = {"knob": solid("FFFFFF"), "day": solid("A6A6A6"), "dusk": solid("7C7C7C"), "night": solid("5A5A5A")}
+
+
+def layered(name, look, dark, glass=False):
+    def layer(part):
+        return {"image-name": f"{part}.svg", "name": part, "glass": True, **varied("fill", look[part], dark[part], TINTED[part])}
+
+    def group(title, *parts):
+        return {"name": title, "layers": [layer(part) for part in parts],
+                "specular": True, "blur-material": 0.6 if glass else None, "shadow": {"kind": "layer-color" if glass else "neutral", "opacity": 0.5},
+                "translucency": {"enabled": glass, "value": 0.5}}
+
+    document = varied("fill", look["sky"], dark["sky"])
+    # The first group is in front.
+    document["groups"] = [group("Knob", "knob"), group("Steps", "day", "dusk", "night")]
+    document["supported-platforms"] = {"squares": ["iOS"]}
+    folder = APP / f"{name}.icon"
+    shutil.rmtree(folder, ignore_errors=True)
+    (folder / "Assets").mkdir(parents=True)
+    for part, body in SHAPES.items():
+        (folder / "Assets" / f"{part}.svg").write_text(svg(body))
+    (folder / "icon.json").write_text(json.dumps(document, indent=2, sort_keys=True) + "\n")
+
+
+# The Sun timer: a ring for the time, and the sun on its way around it.
+
 RING, THICKNESS, GAP, PLACE = 262, 62, 0.52, math.radians(-52)
 
 
@@ -54,31 +98,6 @@ def ring():
     first, last = PLACE + GAP, PLACE - GAP
     return (f"M{spot(first, outer)}A{outer} {outer} 0 1 1 {spot(last, outer)}A{cap} {cap} 0 0 1 {spot(last, inner)}"
             f"A{inner} {inner} 0 1 0 {spot(first, inner)}A{cap} {cap} 0 0 1 {spot(first, outer)}Z")
-
-
-SHAPES = {"sun": '<circle cx="{}" cy="{}" r="74"/>'.format(*spot(PLACE, RING).split()), "ring": f'<path d="{ring()}"/>'}
-DARK = {"sky": gradient("0A0D1A", "1B2142"), "ring": {"solid": colour(CREAM)}, "sun": {"solid": colour(ORANGE)}}
-LIGHT = {"sky": gradient("FFFFFF", CREAM), "ring": {"solid": colour(NAVY)}, "sun": {"solid": colour(ORANGE)}}
-GLASS = {"sky": gradient("7FA6F2", "FFBE94"), "ring": {"solid": colour("FFFFFF", 0.7)}, "sun": {"solid": colour("FFB04A", 0.95)}}
-GLASS_DARK = {"sky": gradient("141F4A", "8A4B3A"), "ring": {"solid": colour("FFFFFF", 0.5)}, "sun": {"solid": colour("FF9D3C", 0.95)}}
-
-
-def layered(name, look, dark, glass=False):
-    def group(part):
-        return {"name": part.capitalize(), "layers": [{"image-name": f"{part}.svg", "name": part, "glass": True, **varied("fill", look[part], dark[part], {"solid": colour("FFFFFF")})}],
-                "specular": True, "blur-material": 0.6 if glass else None, "shadow": {"kind": "layer-color" if glass else "neutral", "opacity": 0.5},
-                "translucency": {"enabled": glass, "value": 0.5}}
-
-    document = varied("fill", look["sky"], dark["sky"])
-    # The first group is in front.
-    document["groups"] = [group("sun"), group("ring")]
-    document["supported-platforms"] = {"squares": ["iOS"]}
-    folder = APP / f"{name}.icon"
-    shutil.rmtree(folder, ignore_errors=True)
-    (folder / "Assets").mkdir(parents=True)
-    for part, body in SHAPES.items():
-        (folder / "Assets" / f"{part}.svg").write_text(svg(body))
-    (folder / "icon.json").write_text(json.dumps(document, indent=2, sort_keys=True) + "\n")
 
 
 # Sunrise, the app's first icon.
@@ -142,6 +161,14 @@ def night(defs, body, top="0A0D1A", bottom="1B2142"):
     return svg(f'<defs>{fill("sky", top, bottom)}{defs}</defs><rect width="1024" height="1024" fill="url(#sky)"/>{body}')
 
 
+def dawn_lines():
+    y, body = 268, ""
+    for paint, height in (("39447E", 26), ("7A5A9E", 44), ("D9657A", 66), (ORANGE, 92), ("FFD08A", 122)):
+        body += pill(262, y, 500, height, f"#{paint}")
+        y += height + 36
+    return night("", body)
+
+
 def comet():
     head, radius, tip = (388, 636), 148, (838, 186)
     towards = math.atan2(tip[1] - head[1], tip[0] - head[0])
@@ -152,6 +179,12 @@ def comet():
 
 
 FLAT = {
+    "SunTimer": night("", f'<path d="{ring()}" fill="#{CREAM}"/>' + '<circle cx="{}" cy="{}" r="74" fill="#{}"/>'.format(*spot(PLACE, RING).split(), ORANGE)),
+    "DSwitch": night(fill("sun", "FFC873", "F2762E"), '<path d="M298 236H500A276 276 0 0 1 500 788H298A46 46 0 0 1 252 742V282A46 46 0 0 1 298 236Z" fill="url(#sun)"/>'
+                     f'<circle cx="548" cy="512" r="148" fill="#{CREAM}"/>'),
+    "DawnLines": dawn_lines(),
+    "NewPage": night(across("dawn", (1024, 1024), (205, 205), (0, "FFD48A", 1), (0.55, "F9893F", 1), (1, "E0564A", 1)) + fill("flap", "3A4478", "20284F", 1, 1),
+                     '<path d="M1024 300V1024H300Z" fill="url(#dawn)"/><path d="M1024 300L300 1024V390A90 90 0 0 1 390 300Z" fill="url(#flap)"/>'),
     "HalfSun": night(fill("sun", "FFD58A", ORANGE), '<path d="M272 560A240 240 0 0 1 752 560Z" fill="url(#sun)"/>' + stroke("M212 668H812", f"#{CREAM}", 56)),
     "LetterD": night(fill("sun", "FFC772", "F27F33", 1, 0), '<path d="M452 222A290 290 0 0 1 452 802Z" fill="url(#sun)"/>' + stroke("M318 250V774", f"#{CREAM}", 60)),
     "OneLine": night(across("line", (150, 0), (874, 0), (0, "F2752F", 1), (0.5, "FFD58A", 1), (1, "F2752F", 1)),
@@ -199,7 +232,7 @@ def flat(name, body):
 
 
 def previews(source):
-    """The Sun timer as iOS draws it, with the glass."""
+    """The Rising switch as iOS draws it, with the glass."""
     from PIL import Image
     for name in ("Dark", "Light", "Automatic", "Glass"):
         icon = "AppIcon" if name == "Dark" else f"AppIcon{name}"

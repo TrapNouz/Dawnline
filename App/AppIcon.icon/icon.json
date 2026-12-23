@@ -46,13 +46,13 @@
           "fill-specializations": [
             {
               "value": {
-                "solid": "srgb:0.96078,0.54118,0.23529,1.00000"
+                "solid": "srgb:1.00000,0.96471,0.91765,1.00000"
               }
             },
             {
               "appearance": "dark",
               "value": {
-                "solid": "srgb:0.96078,0.54118,0.23529,1.00000"
+                "solid": "srgb:1.00000,0.96471,0.91765,1.00000"
               }
             },
             {
@@ -63,11 +63,11 @@
             }
           ],
           "glass": true,
-          "image-name": "sun.svg",
-          "name": "sun"
+          "image-name": "knob.svg",
+          "name": "knob"
         }
       ],
-      "name": "Sun",
+      "name": "Knob",
       "shadow": {
         "kind": "neutral",
         "opacity": 0.5
@@ -85,28 +85,154 @@
           "fill-specializations": [
             {
               "value": {
-                "solid": "srgb:1.00000,0.96471,0.91765,1.00000"
+                "linear-gradient": [
+                  "srgb:1.00000,0.78431,0.45098,1.00000",
+                  "srgb:0.94902,0.46275,0.18039,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0.0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1.0
+                  }
+                }
               }
             },
             {
               "appearance": "dark",
               "value": {
-                "solid": "srgb:1.00000,0.96471,0.91765,1.00000"
+                "linear-gradient": [
+                  "srgb:1.00000,0.78431,0.45098,1.00000",
+                  "srgb:0.94902,0.46275,0.18039,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0.0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1.0
+                  }
+                }
               }
             },
             {
               "appearance": "tinted",
               "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+                "solid": "srgb:0.65098,0.65098,0.65098,1.00000"
               }
             }
           ],
           "glass": true,
-          "image-name": "ring.svg",
-          "name": "ring"
+          "image-name": "day.svg",
+          "name": "day"
+        },
+        {
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "srgb:0.81569,0.41569,0.52549,1.00000",
+                  "srgb:0.66275,0.29020,0.45490,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0.0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1.0
+                  }
+                }
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:0.81569,0.41569,0.52549,1.00000",
+                  "srgb:0.66275,0.29020,0.45490,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0.0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1.0
+                  }
+                }
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:0.48627,0.48627,0.48627,1.00000"
+              }
+            }
+          ],
+          "glass": true,
+          "image-name": "dusk.svg",
+          "name": "dusk"
+        },
+        {
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "srgb:0.27451,0.32549,0.60392,1.00000",
+                  "srgb:0.20000,0.23922,0.45490,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0.0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1.0
+                  }
+                }
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:0.27451,0.32549,0.60392,1.00000",
+                  "srgb:0.20000,0.23922,0.45490,1.00000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0.0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1.0
+                  }
+                }
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:0.35294,0.35294,0.35294,1.00000"
+              }
+            }
+          ],
+          "glass": true,
+          "image-name": "night.svg",
+          "name": "night"
         }
       ],
-      "name": "Ring",
+      "name": "Steps",
       "shadow": {
         "kind": "neutral",
         "opacity": 0.5

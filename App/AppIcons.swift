@@ -4,7 +4,7 @@ import DawnlineCore
 /// The icons drawn by Tools/make_icons.py. The first one is the app's own.
 enum AppIcon: String, CaseIterable, Identifiable {
     case dark, light, automatic, glass
-    case halfSun, letterD, oneLine, firstLight, done, comet, reflection, sunrise
+    case sunTimer, dSwitch, dawnLines, newPage, halfSun, letterD, oneLine, firstLight, done, comet, reflection, sunrise
 
     /// The looks of the app's own icon, and the ones behind "Show more icons".
     static let main: [AppIcon] = [.dark, .light, .automatic, .glass]
@@ -22,6 +22,10 @@ enum AppIcon: String, CaseIterable, Identifiable {
         case .light: "Light"
         case .automatic: "Automatic"
         case .glass: "Glass"
+        case .sunTimer: "Sun timer"
+        case .dSwitch: "D switch"
+        case .dawnLines: "Dawn lines"
+        case .newPage: "New page"
         case .halfSun: "Half sun"
         case .letterD: "Letter D"
         case .oneLine: "One line"

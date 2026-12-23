@@ -2,8 +2,8 @@
 
 ## 1.6.0
 
-- A new, simpler app icon: a timer with the sun going around it, dark at first. Light, Automatic and Glass are there too.
-- Eight more icons under Settings > App icon > Show more icons, the first one among them.
+- A new, simpler app icon: steps from night to morning, with the last one switched on. It is dark at first; Light, Automatic and Glass are there too.
+- Twelve more icons under Settings > App icon > Show more icons, the first one among them.
 
 ## 1.5.0
 
