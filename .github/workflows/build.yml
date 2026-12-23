@@ -48,7 +48,7 @@ jobs:
   build:
     if: ${{ !inputs.icons_only }}
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1

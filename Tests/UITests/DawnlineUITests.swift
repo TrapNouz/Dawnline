@@ -45,6 +45,7 @@ final class DawnlineUITests: XCTestCase {
             let button = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch
             XCTAssertTrue(button.waitForExistence(timeout: 5), "\(row) is not in the settings")
             button.tap()
+            XCTAssertTrue(app.navigationBars[row].buttons["Done"].waitForExistence(timeout: 5), "\(row) has no Done to close the settings")
         }
     }
 
@@ -812,7 +813,6 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertEqual(toggle("addRoutine").value as? String, "0", "the routine is a choice of its own")
         turnOn("addRoutine")
         shot("52 calendar settings")
-        app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Done"].tap()
         shows("If you start now, Team meeting begins before your routine ends.")
         app.swipeUp()

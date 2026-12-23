@@ -13,11 +13,11 @@ struct SettingsView: View {
                 Section {
                     row("Start time", "When your routine should begin", "bell.fill", .orange, value: Text(model.data.morning.reminds ? model.timeText(startMinutes) : "Off")) { StartTimePage() }
                     row("Routine", "Cooldown, profiles and packs", "sunrise.fill", .orange) { RoutineSettings() }
-                    row("Bin", "Deleted to-dos and lists", "trash.fill", .green, value: Text("\(model.data.bin.count)")) { BinPage() }
+                    row("Bin", "Deleted to-dos and lists", "trash.fill", .green, value: Text("\(model.data.bin.count)")) { BinPage().closesSettings() }
                 }
                 Section {
                     row("Connections", "Calendar, Reminders and Obsidian", "link", .violet, value: Text(connections)) { ConnectionsPage() }
-                    row("App icon", "Light, dark or glass", "app.fill", .blue, value: Text(AppIcon.current.title)) { AppIconPage() }
+                    row("App icon", "Light, dark or glass", "app.fill", .blue, value: Text(AppIcon.current.title)) { AppIconPage().closesSettings() }
                     row("About", "Version and privacy", "info", .gray) { AboutPage() }
                 }
             }
@@ -55,8 +55,11 @@ private extension View {
     func settingsPage(_ title: LocalizedStringKey) -> some View {
         navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { CloseButton() } }
+            .closesSettings()
     }
+
+    /// For the pages that are also shown elsewhere, or have a title of their own.
+    func closesSettings() -> some View { toolbar { ToolbarItem(placement: .confirmationAction) { CloseButton() } } }
 }
 
 /// Closes the settings from any page, where `dismiss` would only go back.
@@ -116,7 +119,7 @@ struct StartTimePage: View {
             }
             NotificationsOff()
             Section {
-                NavigationLink("Open by itself", destination: ShortcutGuide())
+                NavigationLink("Open by itself", destination: ShortcutGuide().closesSettings())
             } footer: {
                 Text("Use Apple's Shortcuts app to open Dawnline at a set time.")
             }
@@ -149,12 +152,12 @@ private struct RoutineSettings: View {
                 Text("The cooldown is the break between two tasks. While your routine is paused, a notification comes every 5 minutes, for up to 2 hours, until you go on.")
             }
             Section {
-                NavigationLink { ProfileList() } label: {
+                NavigationLink { ProfileList().closesSettings() } label: {
                     // With an empty value VoiceOver would have no name for the row.
                     if model.data.usesProfiles { LabeledContent("Profiles", value: model.todaysProfile.name) } else { Text("Profiles") }
                 }
-                NavigationLink("Packs", destination: PackList())
-                NavigationLink("Ready-made routines", destination: PresetList())
+                NavigationLink("Packs", destination: PackList().closesSettings())
+                NavigationLink("Ready-made routines", destination: PresetList().closesSettings())
             }
             Section {
                 Toggle("Suggest routines", isOn: model.setting(\.suggestsPresets).animation(.smooth)).accessibilityIdentifier("suggestsPresets")
@@ -172,11 +175,11 @@ private struct ConnectionsPage: View {
     var body: some View {
         Form {
             Section {
-                NavigationLink { CalendarPage() } label: {
+                NavigationLink { CalendarPage().closesSettings() } label: {
                     LabeledContent("Calendar", value: model.eventsBlocked ? "Needs attention" : model.data.events.isOn || model.data.events.addsTasks ? "On" : "Off")
                 }
-                NavigationLink { RemindersPage() } label: { LabeledContent("Reminders", value: model.remindersBlocked ? "Needs attention" : model.data.reminders.isOn ? "On" : "Off") }
-                NavigationLink { ObsidianPage() } label: {
+                NavigationLink { RemindersPage().closesSettings() } label: { LabeledContent("Reminders", value: model.remindersBlocked ? "Needs attention" : model.data.reminders.isOn ? "On" : "Off") }
+                NavigationLink { ObsidianPage().closesSettings() } label: {
                     LabeledContent("Obsidian", value: model.vaultProblem != nil ? "Needs attention" : model.data.vault?.name ?? "Off")
                 }
             } footer: {
