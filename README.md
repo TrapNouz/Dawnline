@@ -28,3 +28,7 @@ open Dawnline.xcodeproj
 The "Build, test and IPA" workflow does the same on GitHub and makes an unsigned `.ipa` for SideStore, Feather or AltStore.
 
 The design is in [docs/design.md](docs/design.md). The app icon is drawn by `Tools/icon.html`.
+
+## Licence
+
+Copyright (c) 2026 TrapNouz. All rights reserved. The code is here to be viewed; copying, changing, building or sharing it needs written permission. See [LICENSE](LICENSE).
