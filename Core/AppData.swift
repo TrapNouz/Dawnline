@@ -3,10 +3,64 @@ import Foundation
 public struct MorningSettings: Codable, Equatable, Sendable {
     /// Minutes after midnight.
     public var minutes: Int
+    /// The routine has a start time, and a notification comes then.
     public var reminds: Bool
-    public init(minutes: Int = 7 * 60, reminds: Bool = false) {
+    /// The notification keeps coming back until the app is opened.
+    public var repeats: Bool
+    /// Opening the app in the morning starts the routine by itself.
+    public var startsOnOpen: Bool
+    /// When the routine was last started, in any way.
+    public var lastStart: Date?
+    /// When the app was last open at or after the start time.
+    public var lastAnswer: Date?
+
+    public init(minutes: Int = 7 * 60, reminds: Bool = false, repeats: Bool = false, startsOnOpen: Bool = false) {
         self.minutes = minutes
         self.reminds = reminds
+        self.repeats = repeats
+        self.startsOnOpen = startsOnOpen
+    }
+
+    /// Written out so that files saved before a value existed still open.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        minutes = try values.decode(Int.self, forKey: .minutes)
+        reminds = try values.decode(Bool.self, forKey: .reminds)
+        repeats = try values.decodeIfPresent(Bool.self, forKey: .repeats) ?? false
+        startsOnOpen = try values.decodeIfPresent(Bool.self, forKey: .startsOnOpen) ?? false
+        lastStart = try values.decodeIfPresent(Date.self, forKey: .lastStart)
+        lastAnswer = try values.decodeIfPresent(Date.self, forKey: .lastAnswer)
+    }
+}
+
+extension AppData {
+    /// How long before and after the start time opening the app counts as the morning.
+    static let early: TimeInterval = 3600, late: TimeInterval = 4 * 3600
+
+    /// When the routine should start on that day. Nil without a start time, or on a day without tasks.
+    public func morningStart(on day: Date, calendar: Calendar) -> Date? {
+        guard morning.reminds, !tasks(on: day, calendar: calendar).isEmpty else { return nil }
+        return calendar.date(bySettingHour: morning.minutes / 60, minute: morning.minutes % 60, second: 0, of: day)
+    }
+
+    /// Today's routine was started, or the app was opened after its notification. No more are needed today.
+    public func morningIsAnswered(at now: Date, calendar: Calendar) -> Bool {
+        [morning.lastStart, morning.lastAnswer].contains { $0.map { calendar.isDate($0, inSameDayAs: now) } ?? false }
+    }
+
+    /// The app is open at `now`. Returns true when that answered today's notification.
+    @discardableResult
+    public mutating func answerMorning(at now: Date, calendar: Calendar) -> Bool {
+        guard let start = morningStart(on: now, calendar: calendar), now >= start, !morningIsAnswered(at: now, calendar: calendar) else { return false }
+        morning.lastAnswer = now
+        return true
+    }
+
+    /// Opening the app now should start the routine: around its start time, once a day.
+    public func startsOnOpening(at now: Date, calendar: Calendar) -> Bool {
+        guard morning.startsOnOpen, run == nil, let start = morningStart(on: now, calendar: calendar) else { return false }
+        if let last = morning.lastStart, calendar.isDate(last, inSameDayAs: now) { return false }
+        return now >= start.addingTimeInterval(-Self.early) && now <= start.addingTimeInterval(Self.late)
     }
 }
 
@@ -28,6 +82,8 @@ public struct AppData: Codable, Equatable, Sendable {
     public var reminders = ReminderSettings()
     public var vault: VaultLink?
     public var events = CalendarSettings()
+    /// The person has seen what the app does and answered its one question.
+    public var hasSeenIntro = false
 
     public init(tasks: [RoutineTask] = [], run: RoutineRun? = nil, water: [String: Int] = [:], todos: [TodoItem] = [],
                 lists: [TodoList] = [], morning: MorningSettings = MorningSettings()) {
@@ -56,6 +112,7 @@ public struct AppData: Codable, Equatable, Sendable {
         reminders = try values.decodeIfPresent(ReminderSettings.self, forKey: .reminders) ?? ReminderSettings()
         vault = try values.decodeIfPresent(VaultLink.self, forKey: .vault)
         events = try values.decodeIfPresent(CalendarSettings.self, forKey: .events) ?? CalendarSettings()
+        hasSeenIntro = try values.decodeIfPresent(Bool.self, forKey: .hasSeenIntro) ?? false
     }
 
     public func tasks(on date: Date, calendar: Calendar) -> [RoutineTask] {

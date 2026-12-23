@@ -291,3 +291,117 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
         #expect(Set(plan.map(\.id)).count == 64)
     }
 }
+
+@Suite struct StartTimeTests {
+    /// Wednesday 23 December 2026. The routine is at 7:00, every day.
+    private func data(repeats: Bool = true, opens: Bool = true) -> AppData {
+        AppData(tasks: [stretch, shower], morning: MorningSettings(minutes: 7 * 60, reminds: true, repeats: repeats, startsOnOpen: opens))
+    }
+    private func at(_ hour: Int, _ minute: Int = 0, day date: Int = 23) -> Date { day(2026, 12, date, hour, minute) }
+    private func times(_ plan: [PlannedNotification]) -> [Date] {
+        plan.compactMap { if case .at(let date) = $0.trigger { date } else { nil } }
+    }
+
+    @Test func comesBackEveryTwoMinutesForAnHour() {
+        let plan = NotificationPlan.make(for: data(), now: at(6), calendar: calendar)
+        let today = times(plan).filter { $0 < at(12) }
+        #expect(today.count == 30)
+        #expect(today.first == at(7, 2))
+        #expect(today.dropFirst().first == at(7, 4))
+        #expect(today.last == at(8))
+        // The first one, at 7:00, is among the weekly ones.
+        #expect(plan.contains { $0.trigger == .weekly(weekday: 4, hour: 7, minute: 0) })
+        // Tomorrow has some too, for when the app stays closed all day.
+        #expect(times(plan).contains(at(7, 2, day: 24)))
+        #expect(plan.count <= NotificationPlan.limit)
+        #expect(Set(plan.map(\.id)).count == plan.count)
+        #expect(plan.allSatisfy { $0.id.hasPrefix(NotificationPlan.morningPrefix) })
+    }
+
+    @Test func comesOnlyOnceWhenThatIsOff() {
+        let plan = NotificationPlan.make(for: data(repeats: false), now: at(6), calendar: calendar)
+        #expect(plan.count == 7)
+        #expect(times(plan).isEmpty)
+        var off = data()
+        off.morning.reminds = false
+        #expect(NotificationPlan.make(for: off, now: at(6), calendar: calendar).isEmpty)
+    }
+
+    @Test func stopsForTheDayOnceTheAppIsOpened() {
+        var data = data()
+        let early = data.answerMorning(at: at(6, 59), calendar: calendar), first = data.answerMorning(at: at(7, 5), calendar: calendar)
+        let again = data.answerMorning(at: at(7, 6), calendar: calendar)
+        #expect(!early)
+        #expect(first)
+        #expect(!again)
+        let plan = NotificationPlan.make(for: data, now: at(7, 5), calendar: calendar)
+        #expect(times(plan).min() == at(7, 2, day: 24))
+        // The next morning is a new one.
+        #expect(!data.morningIsAnswered(at: at(7, day: 24), calendar: calendar))
+        let tomorrow = data.answerMorning(at: at(7, day: 24), calendar: calendar)
+        #expect(tomorrow)
+    }
+
+    @Test func startedEarlyMeansNoNotificationThatDay() {
+        var data = data()
+        data.morning.lastStart = at(6, 30)
+        let plan = NotificationPlan.make(for: data, now: at(6, 31), calendar: calendar)
+        #expect(!plan.contains { $0.trigger == .weekly(weekday: 4, hour: 7, minute: 0) })
+        #expect(plan.first { $0.id == NotificationPlan.morningPrefix + "4" }?.trigger == .at(at(7, day: 30)))
+        #expect(times(plan).filter { $0 < at(0, day: 24) }.isEmpty)
+        // Back to every week afterwards.
+        let later = NotificationPlan.make(for: data, now: at(9), calendar: calendar)
+        #expect(later.contains { $0.trigger == .weekly(weekday: 4, hour: 7, minute: 0) })
+    }
+
+    @Test func openingStartsTheRoutineOnlyAroundItsTimeAndOnce() {
+        var data = data()
+        #expect(!data.startsOnOpening(at: at(3), calendar: calendar))
+        #expect(!data.startsOnOpening(at: at(5, 59), calendar: calendar))
+        #expect(data.startsOnOpening(at: at(6), calendar: calendar))
+        #expect(data.startsOnOpening(at: at(7, 20), calendar: calendar))
+        #expect(data.startsOnOpening(at: at(11), calendar: calendar))
+        #expect(!data.startsOnOpening(at: at(11, 1), calendar: calendar))
+        data.morning.lastStart = at(7)
+        #expect(!data.startsOnOpening(at: at(7, 30), calendar: calendar), "ended or finished: not again")
+        #expect(data.startsOnOpening(at: at(7, day: 24), calendar: calendar))
+    }
+
+    @Test func openingDoesNothingWithoutTheOptionATimeOrTasks() {
+        #expect(!data(opens: false).startsOnOpening(at: at(7), calendar: calendar))
+        var data = data()
+        data.morning.reminds = false
+        #expect(!data.startsOnOpening(at: at(7), calendar: calendar))
+        data.morning.reminds = true
+        data.run = RoutineRun(tasks: [stretch], now: at(6, 50))
+        #expect(!data.startsOnOpening(at: at(7), calendar: calendar), "one is already going")
+        // Only on Mondays.
+        let monday = AppData(tasks: [RoutineTask(name: "Run", symbol: "s", minutes: 20, weekdays: [2])],
+                             morning: MorningSettings(minutes: 7 * 60, reminds: true, repeats: true, startsOnOpen: true))
+        #expect(!monday.startsOnOpening(at: at(7), calendar: calendar))
+        #expect(times(NotificationPlan.make(for: monday, now: at(6), calendar: calendar)).min() == at(7, 2, day: 28))
+    }
+
+    @Test func toDosKeepTheirPlace() {
+        var data = data()
+        data.run = RoutineRun(tasks: (1...30).map { RoutineTask(name: "\($0)", symbol: "s", minutes: 5) }, now: at(7))
+        data.morning.lastStart = at(7)
+        data.todos = (1...40).map { TodoItem(title: "\($0)", due: at(9).addingTimeInterval(Double($0) * 60), hasTime: true, reminds: true) }
+        let plan = NotificationPlan.make(for: data, now: at(7), calendar: calendar)
+        #expect(plan.count == NotificationPlan.limit)
+        #expect(plan.filter { $0.id.hasPrefix(NotificationPlan.todoPrefix) }.map(\.title) == (1...16).map(String.init))
+        #expect(times(plan).contains(at(7, 2, day: 24)))
+    }
+
+    @Test func savedDataFromBeforeStillOpensAndAsksOnce() throws {
+        var object = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(data())) as? [String: Any])
+        object["morning"] = ["minutes": 420, "reminds": true]
+        object["hasSeenIntro"] = nil
+        let old = try JSONDecoder().decode(AppData.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(old.morning == MorningSettings(minutes: 420, reminds: true))
+        #expect(!old.hasSeenIntro)
+        var new = data()
+        new.morning.lastStart = at(7)
+        #expect(try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(new)) == new)
+    }
+}
