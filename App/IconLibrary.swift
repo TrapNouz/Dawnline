@@ -48,8 +48,9 @@ struct IconPicker: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 12)
                 }
+                // A margin, not padding: scrolling to the first icon then keeps its distance from the edge.
+                .contentMargins(.horizontal, 12, for: .scrollContent)
                 .scrollIndicators(.hidden)
                 .frame(height: 106)
                 .padding(.vertical, 10)
