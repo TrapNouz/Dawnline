@@ -87,6 +87,7 @@ struct FolderGroup: View {
                         .font(.footnote.weight(.bold))
                         .foregroundStyle(Palette.quietInk)
                         .rotationEffect(.degrees(folder.isOpen ? 180 : 0))
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                         .accessibilityHidden(true)
                 }
                 .multilineTextAlignment(.leading)
@@ -99,7 +100,7 @@ struct FolderGroup: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("folder \(folder.name)")
             Menu { menu } label: {
-                Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Palette.quietInk).frame(width: 48, height: 52).contentShape(.rect)
+                Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Palette.quietInk).dynamicTypeSize(...DynamicTypeSize.xxLarge).frame(width: 48, height: 52).contentShape(.rect)
             }
             .accessibilityLabel("Options for \(folder.name)")
         }
