@@ -70,10 +70,10 @@ struct IntroView: View {
 
     private var contents: some View {
         VStack(spacing: 3) {
-            row(0, "sun.horizon.fill", .orange, "Routine", "Timed tasks, with profiles for work, home or anything else")
+            row(0, "sun.horizon.fill", .orange, "Routine", "Timed tasks, one after another")
             row(1, "checklist", .green, "To-do", "Reminders, lists and folders")
             row(2, "drop.fill", .blue, "Water", "Count your bottles along the way")
-            row(3, "link", .violet, "Your other apps", "Connect Calendar, Reminders or Obsidian if you want")
+            row(3, "link", .violet, "Your other apps", "Calendar, Reminders, Obsidian")
         }
     }
 
@@ -82,7 +82,7 @@ struct IntroView: View {
             Badge(symbol: symbol, fill: tint.fill, ink: tint.ink)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.medium)).foregroundStyle(Palette.ink)
-                Text(detail).font(.subheadline).foregroundStyle(Palette.soft)
+                Text(detail).font(.subheadline).foregroundStyle(Palette.soft).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }

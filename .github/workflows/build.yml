@@ -136,6 +136,13 @@ jobs:
           mkdir -p staging/Payload
           ditto build/Build/Products/Release-iphoneos/Dawnline.app staging/Payload/Dawnline.app
           test -f staging/Payload/Dawnline.app/Dawnline
+          # The largest pictures, to keep the download small.
+          xcrun assetutil --info staging/Payload/Dawnline.app/Assets.car | python3 -c '
+          import json, sys
+          items = [i for i in json.load(sys.stdin) if "SizeOnDisk" in i]
+          print(len(items), "pictures,", sum(i["SizeOnDisk"] for i in items), "bytes")
+          for i in sorted(items, key=lambda i: -i["SizeOnDisk"])[:30]:
+              print(*(i.get(k) for k in ("SizeOnDisk", "Name", "AssetType", "Idiom", "Scale", "PixelWidth", "Appearance", "Compression")))' || true
           cd staging && /usr/bin/zip -qry "../Dawnline-$APP_VERSION.ipa" Payload
       - uses: actions/upload-artifact@v4
         with:
