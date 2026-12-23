@@ -6,7 +6,6 @@ final class DawnlineUITests: XCTestCase {
 
     override func setUp() async throws {
         continueAfterFailure = false
-        XCUIDevice.shared.appearance = .light
     }
 
     private func launch(_ arguments: String...) {
@@ -129,15 +128,50 @@ final class DawnlineUITests: XCTestCase {
     }
 
     func testDarkMode() {
-        XCUIDevice.shared.appearance = .dark
-        launch("-running")
+        launch("-running", "-dark")
         shot("17 dark running")
-        launch("-todo")
+        launch("-todo", "-dark")
         shot("18 dark to-do")
         app.buttons["addButton"].tap()
+        let name = app.descendants(matching: .any)["nameField"].firstMatch
+        name.tap()
+        name.typeText("Buy stamps")
         shot("19 dark new to-do")
-        launch()
+        launch("-dark")
         shot("20 dark start")
+    }
+
+    func testTheNextTaskStartsByItself() {
+        launch("-ending")
+        shows("Drink water")
+        XCTAssertTrue(app.staticTexts["Stretch"].firstMatch.waitForExistence(timeout: 12), "Stretch did not start by itself")
+        XCTAssertFalse(app.staticTexts["Drink water"].firstMatch.exists)
+        shot("23 started by itself")
+    }
+
+    func testDateAndReminder() {
+        launch("-todo")
+        app.buttons["addButton"].tap()
+        app.swipeUp()
+        app.switches["dateToggle"].switches.firstMatch.tap()
+        app.swipeUp()
+        shot("24 to-do with a date")
+    }
+
+    /// The only test with the real saved file and the real notification question.
+    func testKeepsEverythingBetweenLaunches() {
+        app = XCUIApplication()
+        app.launch()
+        app.buttons["start"].tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 10) { allow.tap() }
+        app.buttons["Bottle 2 of 4"].tap()
+        shows("1.0 of 2.0 L today")
+        app.terminate()
+        app.launch()
+        shows("Drink water")
+        shows("1.0 of 2.0 L today")
+        XCTAssertFalse(app.buttons["start"].exists)
     }
 
     func testVeryLargeText() {

@@ -41,6 +41,7 @@ private struct MorningPage<Top: View, Line: View, Bottom: View>: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
+            .coversStatusBar()
             .background {
                 VStack(spacing: 0) {
                     SkyView(stage: stage)

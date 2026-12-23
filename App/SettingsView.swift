@@ -4,7 +4,6 @@ import DawnlineCore
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
     private var reminds: Binding<Bool> {
@@ -54,7 +53,7 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } }
         }
     }
 }

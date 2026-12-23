@@ -29,6 +29,8 @@ extension TestSupport {
             data.run?.catchUp(to: now)
         }
         if arguments.contains("-water") { data.run = RoutineRun(tasks: data.tasks, now: now.addingTimeInterval(-36)) }
+        // Six seconds left of the first task.
+        if arguments.contains("-ending") { data.run = RoutineRun(tasks: data.tasks, now: now.addingTimeInterval(-114)) }
         return data
     }
 }

@@ -210,6 +210,31 @@ struct HorizonView: View {
     }
 }
 
+// MARK: Status bar
+
+extension View {
+    /// Blurs what scrolls under the clock, so the two never run into each other.
+    func coversStatusBar() -> some View { modifier(StatusBarCover()) }
+}
+
+private struct StatusBarCover: ViewModifier {
+    @State private var scrolled = false
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 8 } action: { _, now in scrolled = now }
+            .overlay(alignment: .top) {
+                Color.clear
+                    .frame(height: 0)
+                    .frame(maxWidth: .infinity)
+                    .background(.bar, ignoresSafeAreaEdges: .top)
+                    .opacity(scrolled ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.2), value: scrolled)
+                    .accessibilityHidden(true)
+            }
+    }
+}
+
 // MARK: Buttons
 
 /// Google's touch on an Apple button: a pill that squares off while it is pressed.
@@ -223,8 +248,9 @@ struct MorphButtonStyle: ButtonStyle {
         configuration.label
             .font(.headline)
             .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .padding(.horizontal, 14)
+            .minimumScaleFactor(0.5)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: height)
             .foregroundStyle(kind == .main ? Palette.onInk : Palette.toneInk)
             .background(kind == .main ? Palette.ink : Palette.tone, in: .rect(cornerRadius: configuration.isPressed ? 18 : height / 2))

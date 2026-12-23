@@ -36,6 +36,7 @@ struct TodoScreen: View {
             .padding(.bottom, 24)
         }
         .scrollIndicators(.hidden)
+        .coversStatusBar()
         .background {
             Palette.page
                 .overlay(alignment: .top) { LinearGradient(colors: [Palette.skyTop, Palette.page], startPoint: .top, endPoint: .bottom).frame(height: 320) }

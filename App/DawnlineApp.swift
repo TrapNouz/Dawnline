@@ -10,7 +10,7 @@ struct DawnlineApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView().environment(model)
+            RootView().environment(model).preferredColorScheme(TestSupport.colorScheme)
         }
     }
 }
@@ -66,5 +66,7 @@ struct RootView: View {
 enum TestSupport {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-uiTest")
     private static func has(_ flag: String) -> Bool { ProcessInfo.processInfo.arguments.contains(flag) }
+    /// Nil follows the phone.
+    static var colorScheme: ColorScheme? { isOn && has("-dark") ? .dark : nil }
     static var page: AppModel.Page { has("-todo") ? .todo : .routine }
 }

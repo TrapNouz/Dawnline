@@ -155,18 +155,28 @@ private struct EditorPage: ViewModifier {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark") { dismiss() }.tint(Palette.ink) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", systemImage: "checkmark", action: save).disabled(!canSave).accessibilityIdentifier("save")
+                    Button(action: save) { Label("Save", systemImage: "checkmark").foregroundStyle(canSave ? Palette.onInk : Palette.quietInk) }
+                        .tint(Palette.ink)
+                        .disabled(!canSave)
+                        .accessibilityIdentifier("save")
                 }
             }
+    }
+}
+
+/// The round tick that closes a sheet.
+struct DoneButton: View {
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        Button { dismiss() } label: { Label("Done", systemImage: "checkmark").foregroundStyle(Palette.onInk) }.tint(Palette.ink)
     }
 }
 
 /// The whole routine: drag to reorder, swipe to delete, tap to change.
 struct RoutineEditor: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @State private var editing: RoutineTask?
     @State private var adding = false
 
@@ -196,7 +206,7 @@ struct RoutineEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { EditButton() }
-                ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { DoneButton() }
             }
             .sheet(item: $editing) { TaskEditor(task: $0) }
             .sheet(isPresented: $adding) { TaskEditor(task: nil) }
