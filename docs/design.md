@@ -87,7 +87,9 @@ Bottles can also be added outside the routine, from the start screen.
 - In Obsidian's routine note a profile is a `##` heading with its name. A heading that is no profile stays the writer's own, and its tasks belong to the first one.
 
 **App icon**
-- Four Icon Composer files, so iOS adds the glass, the clear and the tinted look itself. Automatic follows the Home Screen, Light and Dark keep their look, Glass is see-through.
+- The Sun timer: a ring for the time and the sun on its way around it. Dark is the app's own; Light, Automatic (follows the Home Screen) and Glass can be chosen.
+- Those four are Icon Composer files, so iOS adds the glass, the clear and the tinted look itself. Each takes about 5 MB, so the eight others are flat pictures.
+- The eight others wait behind "Show more icons", which is open when one of them is in use.
 
 **Mornings**
 - Off until switched on, in the introduction or in Settings. The introduction shows once and can be skipped.

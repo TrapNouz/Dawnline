@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- A new, simpler app icon: a timer with the sun going around it, dark at first. Light, Automatic and Glass are there too.
+- Eight more icons under Settings > App icon > Show more icons, the first one among them.
+
 ## 1.5.0
 
 - A cooldown between tasks. Tapping Done no longer waits for the rest of the task's time: your cooldown starts, and then the next task. Choose how long in Settings or Edit routine, from 30 seconds to 30 minutes, or Off. It is 1 minute at first.

@@ -1,30 +1,49 @@
 import SwiftUI
 import DawnlineCore
 
-/// The icons drawn by Tools/make_icons.py. The first one is the app's own and follows the Home Screen.
+/// The icons drawn by Tools/make_icons.py. The first one is the app's own.
 enum AppIcon: String, CaseIterable, Identifiable {
-    case automatic, light, dark, glass
+    case dark, light, automatic, glass
+    case halfSun, letterD, oneLine, firstLight, done, comet, reflection, sunrise
+
+    /// The looks of the app's own icon, and the ones behind "Show more icons".
+    static let main: [AppIcon] = [.dark, .light, .automatic, .glass]
+    static let more = allCases.filter { !main.contains($0) }
 
     var id: Self { self }
+    private var name: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
     /// The name iOS knows it by. Nil is the app's own icon.
-    var alternateName: String? { self == .automatic ? nil : "AppIcon" + rawValue.capitalized }
-    var preview: String { "Icon" + rawValue.capitalized }
+    var alternateName: String? { self == .dark ? nil : "AppIcon" + name }
+    var preview: String { "Icon" + name }
 
     var title: LocalizedStringKey {
         switch self {
-        case .automatic: "Automatic"
-        case .light: "Light"
         case .dark: "Dark"
+        case .light: "Light"
+        case .automatic: "Automatic"
         case .glass: "Glass"
+        case .halfSun: "Half sun"
+        case .letterD: "Letter D"
+        case .oneLine: "One line"
+        case .firstLight: "First light"
+        case .done: "Done"
+        case .comet: "Comet"
+        case .reflection: "Reflection"
+        case .sunrise: "Sunrise"
         }
     }
 
-    @MainActor static var current: AppIcon { allCases.first { $0.alternateName == UIApplication.shared.alternateIconName } ?? .automatic }
+    /// Nil when it is one from an earlier version, so that every icon here can be picked.
+    @MainActor static var current: AppIcon? { allCases.first { $0.alternateName == UIApplication.shared.alternateIconName } }
 }
 
 /// Lets someone choose the icon on their Home Screen.
 struct AppIconPage: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var current = AppIcon.current
+    /// Open from the start when the icon in use is one of them.
+    @State private var showsMore = AppIcon.current.map(AppIcon.more.contains) ?? false
     /// iOS can take a few seconds.
     @State private var changing: AppIcon?
     @State private var failed = false
@@ -32,9 +51,19 @@ struct AppIconPage: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                ForEach([[AppIcon.automatic, .light], [.dark, .glass]], id: \.self) { row in
-                    HStack(spacing: 14) { ForEach(row) { choice($0) } }
+                rows(AppIcon.main, of: 2) { choice($0) }
+                VStack(spacing: 0) {
+                    moreButton
+                    if showsMore {
+                        rows(AppIcon.more, of: typeSize.isAccessibilitySize ? 2 : 4, spacing: 16) { smallChoice($0) }
+                            .padding(.horizontal, 12)
+                            .padding(.bottom, 18)
+                            .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -14)))
+                    }
                 }
+                .frame(maxWidth: .infinity)
+                .background(Palette.tile, in: .rect(cornerRadius: 26, style: .continuous))
+                .clipShape(.rect(cornerRadius: 26, style: .continuous))
                 Text("Automatic is light or dark, like your Home Screen. iOS shows a short message when the icon changes.")
                     .font(.subheadline)
                     .foregroundStyle(Palette.soft)
@@ -49,6 +78,47 @@ struct AppIconPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.selection, trigger: current)
         .alert("The icon could not be changed", isPresented: $failed) { Button("OK", role: .cancel) {} } message: { Text("Please try again in a moment.") }
+    }
+
+    private func rows(_ icons: [AppIcon], of count: Int, spacing: CGFloat = 14, @ViewBuilder cell: @escaping (AppIcon) -> some View) -> some View {
+        VStack(spacing: spacing) {
+            ForEach(Array(stride(from: 0, to: icons.count, by: count)), id: \.self) { start in
+                HStack(alignment: .top, spacing: count > 2 ? 4 : 14) { ForEach(icons[start..<min(start + count, icons.count)]) { cell($0) } }
+            }
+        }
+    }
+
+    private var moreButton: some View {
+        Button { withAnimation(.smooth(duration: 0.35)) { showsMore.toggle() } } label: {
+            HStack {
+                Text(showsMore ? "Show fewer icons" : "Show more icons").font(.body.weight(.medium)).foregroundStyle(Palette.ink)
+                Spacer()
+                Image(systemName: "chevron.down").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.soft).rotationEffect(.degrees(showsMore ? 180 : 0))
+            }
+            .padding(.horizontal, 20)
+            .frame(minHeight: 58)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("moreIcons")
+    }
+
+    private func smallChoice(_ icon: AppIcon) -> some View {
+        let on = icon == current
+        return Button { pick(icon) } label: {
+            VStack(spacing: 8) {
+                Image(icon.preview).resizable().scaledToFit().frame(width: 60, height: 60)
+                    .clipShape(.rect(cornerRadius: 14, style: .continuous))
+                    .overlay { if changing == icon { ProgressView().tint(.white).frame(width: 60, height: 60).background(.black.opacity(0.35), in: .rect(cornerRadius: 14, style: .continuous)) } }
+                    .padding(4)
+                    .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.tick, lineWidth: on ? 2.5 : 0) }
+                Text(icon.title).font(.footnote.weight(on ? .semibold : .regular)).foregroundStyle(on ? Palette.ink : Palette.soft).multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .modifier(IconLabel(icon: icon, isOn: on, isChanging: changing == icon))
     }
 
     private func choice(_ icon: AppIcon) -> some View {
@@ -69,11 +139,7 @@ struct AppIconPage: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(icon.title)
-        .accessibilityValue(changing == icon ? "Changing" : "")
-        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
-        .accessibilityIdentifier("icon \(icon.rawValue)")
+        .modifier(IconLabel(icon: icon, isOn: on, isChanging: changing == icon))
     }
 
     private func pick(_ icon: AppIcon) {
@@ -88,5 +154,20 @@ struct AppIconPage: View {
                 failed = true
             }
         }
+    }
+}
+
+private struct IconLabel: ViewModifier {
+    let icon: AppIcon
+    let isOn: Bool
+    let isChanging: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(icon.title)
+            .accessibilityValue(isChanging ? "Changing" : "")
+            .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+            .accessibilityIdentifier("icon \(icon.rawValue)")
     }
 }

@@ -980,9 +980,17 @@ final class DawnlineUITests: XCTestCase {
         launch()
         openSettings("App icon")
         XCTAssertTrue(app.buttons["icon glass"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["icon dark"].isSelected, "the dark one is the app's own")
+        XCTAssertFalse(app.buttons["icon comet"].exists, "the others stay out of the way")
         shot("69 app icons")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        for (number, name) in [("70", "dark"), ("71", "glass"), ("72", "light"), ("73", "automatic")] {
+        for (number, name) in [("70", "light"), ("71", "glass"), ("72", "automatic"), ("73", "dark"), ("C2", "comet")] {
+            if name == "comet" {
+                app.buttons["moreIcons"].tap()
+                XCTAssertTrue(app.buttons["icon sunrise"].waitForExistence(timeout: 5))
+                Thread.sleep(forTimeInterval: 1)
+                shot("C1 more app icons")
+            }
             app.buttons["icon \(name)"].tap()
             let message = springboard.alerts.firstMatch
             // The first change can take iOS a while.
@@ -999,6 +1007,12 @@ final class DawnlineUITests: XCTestCase {
             app.activate()
             XCTAssertTrue(app.buttons["icon \(name)"].waitForExistence(timeout: 5))
         }
+        // One of the others is in use now, so the page opens with them.
+        app.navigationBars.buttons.firstMatch.tap()
+        app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'App icon'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["icon comet"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["icon comet"].isSelected)
+        shot("C3 comet chosen")
     }
 
     // MARK: Upcoming

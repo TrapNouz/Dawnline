@@ -9,11 +9,11 @@
         "orientation": {
           "start": {
             "x": 0.5,
-            "y": 0
+            "y": 0.0
           },
           "stop": {
             "x": 0.5,
-            "y": 0.95
+            "y": 1.0
           }
         }
       }
@@ -28,11 +28,11 @@
         "orientation": {
           "start": {
             "x": 0.5,
-            "y": 0
+            "y": 0.0
           },
           "stop": {
             "x": 0.5,
-            "y": 0.95
+            "y": 1.0
           }
         }
       }
@@ -46,105 +46,13 @@
           "fill-specializations": [
             {
               "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,0.60000"
+                "solid": "srgb:1.00000,0.69020,0.29020,0.95000"
               }
             },
             {
               "appearance": "dark",
               "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,0.40000"
-              }
-            }
-          ],
-          "glass": true,
-          "image-name": "line.svg",
-          "name": "line"
-        }
-      ],
-      "name": "Line",
-      "shadow": {
-        "kind": "layer-color",
-        "opacity": 0.5
-      },
-      "specular": true,
-      "translucency": {
-        "enabled": true,
-        "value": 0.4
-      }
-    },
-    {
-      "blur-material": 0.6,
-      "layers": [
-        {
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,0.30000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,0.14000"
-              }
-            }
-          ],
-          "glass": true,
-          "image-name": "ground.svg",
-          "name": "ground"
-        }
-      ],
-      "name": "Ground",
-      "shadow": {
-        "kind": "layer-color",
-        "opacity": 0.5
-      },
-      "specular": true,
-      "translucency": {
-        "enabled": true,
-        "value": 0.7
-      }
-    },
-    {
-      "blur-material": 0.6,
-      "layers": [
-        {
-          "fill-specializations": [
-            {
-              "value": {
-                "linear-gradient": [
-                  "srgb:1.00000,0.94510,0.77647,0.80000",
-                  "srgb:1.00000,0.69020,0.29020,0.85000"
-                ],
-                "orientation": {
-                  "start": {
-                    "x": 0.5,
-                    "y": 0.36
-                  },
-                  "stop": {
-                    "x": 0.5,
-                    "y": 0.72
-                  }
-                }
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "linear-gradient": [
-                  "srgb:1.00000,0.91373,0.70588,0.80000",
-                  "srgb:1.00000,0.61569,0.23529,0.85000"
-                ],
-                "orientation": {
-                  "start": {
-                    "x": 0.5,
-                    "y": 0.36
-                  },
-                  "stop": {
-                    "x": 0.5,
-                    "y": 0.72
-                  }
-                }
+                "solid": "srgb:1.00000,0.61569,0.23529,0.95000"
               }
             }
           ],
@@ -168,21 +76,25 @@
       "blur-material": 0.6,
       "layers": [
         {
-          "glass": false,
-          "image-name": "glow.svg",
-          "name": "glow",
-          "opacity-specializations": [
+          "fill-specializations": [
             {
-              "value": 0.6
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,0.70000"
+              }
             },
             {
               "appearance": "dark",
-              "value": 0.4
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,0.50000"
+              }
             }
-          ]
+          ],
+          "glass": true,
+          "image-name": "ring.svg",
+          "name": "ring"
         }
       ],
-      "name": "Glow",
+      "name": "Ring",
       "shadow": {
         "kind": "layer-color",
         "opacity": 0.5

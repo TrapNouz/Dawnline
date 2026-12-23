@@ -21,6 +21,7 @@ import DawnlineCore
         #expect(Set(others.keys) == Set(AppIcon.allCases.compactMap(\.alternateName)))
         #expect(AppIcon.allCases.allSatisfy { UIImage(named: $0.preview) != nil })
         #expect(UIApplication.shared.supportsAlternateIcons)
+        #expect(AppIcon.main + AppIcon.more == AppIcon.allCases && AppIcon.main.first?.alternateName == nil)
     }
 
     @Test func popularIconsAreInTheLibrary() {

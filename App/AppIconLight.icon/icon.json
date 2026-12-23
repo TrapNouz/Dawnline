@@ -3,17 +3,17 @@
     {
       "value": {
         "linear-gradient": [
-          "srgb:0.56078,0.66275,0.90196,1.00000",
-          "srgb:1.00000,0.81569,0.63922,1.00000"
+          "srgb:1.00000,1.00000,1.00000,1.00000",
+          "srgb:1.00000,0.96471,0.91765,1.00000"
         ],
         "orientation": {
           "start": {
             "x": 0.5,
-            "y": 0
+            "y": 0.0
           },
           "stop": {
             "x": 0.5,
-            "y": 0.72
+            "y": 1.0
           }
         }
       }
@@ -22,17 +22,17 @@
       "appearance": "dark",
       "value": {
         "linear-gradient": [
-          "srgb:0.56078,0.66275,0.90196,1.00000",
-          "srgb:1.00000,0.81569,0.63922,1.00000"
+          "srgb:1.00000,1.00000,1.00000,1.00000",
+          "srgb:1.00000,0.96471,0.91765,1.00000"
         ],
         "orientation": {
           "start": {
             "x": 0.5,
-            "y": 0
+            "y": 0.0
           },
           "stop": {
             "x": 0.5,
-            "y": 0.72
+            "y": 1.0
           }
         }
       }
@@ -46,105 +46,13 @@
           "fill-specializations": [
             {
               "value": {
-                "solid": "srgb:1.00000,0.54118,0.16863,1.00000"
+                "solid": "srgb:0.96078,0.54118,0.23529,1.00000"
               }
             },
             {
               "appearance": "dark",
               "value": {
-                "solid": "srgb:1.00000,0.54118,0.16863,1.00000"
-              }
-            }
-          ],
-          "glass": true,
-          "image-name": "line.svg",
-          "name": "line"
-        }
-      ],
-      "name": "Line",
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.5
-      },
-      "specular": true,
-      "translucency": {
-        "enabled": false,
-        "value": 0.4
-      }
-    },
-    {
-      "blur-material": null,
-      "layers": [
-        {
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            }
-          ],
-          "glass": false,
-          "image-name": "ground.svg",
-          "name": "ground"
-        }
-      ],
-      "name": "Ground",
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.5
-      },
-      "specular": true,
-      "translucency": {
-        "enabled": false,
-        "value": 0.7
-      }
-    },
-    {
-      "blur-material": null,
-      "layers": [
-        {
-          "fill-specializations": [
-            {
-              "value": {
-                "linear-gradient": [
-                  "srgb:1.00000,0.95294,0.81176,1.00000",
-                  "srgb:1.00000,0.72157,0.30980,1.00000"
-                ],
-                "orientation": {
-                  "start": {
-                    "x": 0.5,
-                    "y": 0.36
-                  },
-                  "stop": {
-                    "x": 0.5,
-                    "y": 0.72
-                  }
-                }
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "linear-gradient": [
-                  "srgb:1.00000,0.95294,0.81176,1.00000",
-                  "srgb:1.00000,0.72157,0.30980,1.00000"
-                ],
-                "orientation": {
-                  "start": {
-                    "x": 0.5,
-                    "y": 0.36
-                  },
-                  "stop": {
-                    "x": 0.5,
-                    "y": 0.72
-                  }
-                }
+                "solid": "srgb:0.96078,0.54118,0.23529,1.00000"
               }
             }
           ],
@@ -168,21 +76,25 @@
       "blur-material": null,
       "layers": [
         {
-          "glass": false,
-          "image-name": "glow.svg",
-          "name": "glow",
-          "opacity-specializations": [
+          "fill-specializations": [
             {
-              "value": 1.0
+              "value": {
+                "solid": "srgb:0.07843,0.10196,0.20000,1.00000"
+              }
             },
             {
               "appearance": "dark",
-              "value": 1.0
+              "value": {
+                "solid": "srgb:0.07843,0.10196,0.20000,1.00000"
+              }
             }
-          ]
+          ],
+          "glass": true,
+          "image-name": "ring.svg",
+          "name": "ring"
         }
       ],
-      "name": "Glow",
+      "name": "Ring",
       "shadow": {
         "kind": "neutral",
         "opacity": 0.5

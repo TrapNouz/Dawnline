@@ -4,7 +4,7 @@ on:
     inputs:
       version:
         description: Version (MAJOR.MINOR.PATCH)
-        default: 1.5.0
+        default: 1.6.0
         type: string
       icons_only:
         description: Only draw the app icons, to look at them
@@ -34,12 +34,17 @@ jobs:
             done
           done
           ls -l Icons
-          # The same compiler the app uses, to be sure all four are accepted.
+          # The same compiler the app uses, to be sure all of them are accepted.
           mkdir Compiled
-          xcrun actool App/*.icon --compile Compiled --platform iphoneos --minimum-deployment-target 26.0 --target-device iphone \
+          xcrun actool App/*.icon App/Assets.xcassets --compile Compiled --platform iphoneos --minimum-deployment-target 26.0 --target-device iphone \
             --app-icon AppIcon --include-all-app-icons --output-partial-info-plist Compiled/icons.plist --errors --warnings
           plutil -p Compiled/icons.plist
           ls -l Compiled
+          xcrun assetutil --info Compiled/Assets.car | python3 -c '
+          import collections, json, sys
+          sizes = collections.Counter()
+          for i in json.load(sys.stdin): sizes[i.get("Name")] += i.get("SizeOnDisk", 0)
+          for name, size in sizes.most_common(20): print(size, name)' || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
