@@ -7,14 +7,29 @@ import DawnlineCore
 @Suite struct IconTests {
     /// A misspelled symbol name shows as an empty badge, so every one has to exist.
     @Test func everyIconExists() {
-        let used = ["sun.horizon.fill", "plus", "minus", "checkmark", "xmark", "gearshape.fill", "chevron.right", "chevron.down", "minus.circle.fill"]
-        let starter = AppData.starter().tasks.map(\.symbol)
-        let defaults = [TodoItem(title: "").symbol, TodoList(name: "").symbol]
-        let missing = (Icons.all + used + starter + defaults).filter { UIImage(systemName: $0) == nil }
+        let used = ["sun.horizon.fill", "plus", "minus", "checkmark", "xmark", "gearshape.fill", "chevron.right", "chevron.down", "minus.circle.fill", "ellipsis", "pencil", "trash", "arrow.up", "arrow.down",
+                    "folder.badge.minus", "arrow.uturn.backward"]
+        let defaults = [TodoItem(title: "").symbol, TodoList(name: "").symbol, TodoFolder(name: "").symbol]
+        let missing = (IconCatalog.all.map(\.symbol) + RoutinePreset.all.map(\.symbol) + used + defaults).filter { UIImage(systemName: $0) == nil }
         #expect(missing.isEmpty)
     }
 
-    @Test func noIconIsListedTwice() {
-        #expect(Set(Icons.all).count == Icons.all.count)
+    @Test func popularIconsAreInTheLibrary() {
+        let library = Set(IconCatalog.all.map(\.symbol))
+        #expect(Icons.popular.filter { !library.contains($0) }.isEmpty)
+        #expect(Set(Icons.popular).count == Icons.popular.count)
+    }
+
+    @Test func aHandPickedIconStaysWhenTheNameChanges() {
+        var icon = AutoIcon(symbol: nil, name: "", fallback: "sun.max.fill")
+        #expect(icon.symbol == "sun.max.fill")
+        icon.update(name: "clean my clothes", fallback: "sun.max.fill")
+        #expect(icon.symbol == "washer.fill")
+        icon.pick("star.fill")
+        icon.update(name: "walk the dog", fallback: "sun.max.fill")
+        #expect(icon.symbol == "star.fill")
+        var saved = AutoIcon(symbol: "star.fill", name: "walk the dog", fallback: "sun.max.fill")
+        saved.update(name: "walk the cat", fallback: "sun.max.fill")
+        #expect(saved.symbol == "star.fill")
     }
 }

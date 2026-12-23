@@ -26,6 +26,11 @@ public struct TodoItem: Identifiable, Codable, Equatable, Sendable {
     public private(set) var repeats: Repeat
     public var priority: Priority
     public private(set) var completedAt: Date?
+    public var folderID: UUID?
+    /// Set when this to-do is one of Apple's reminders.
+    public var reminderID: String?
+    /// The list it is in there.
+    public private(set) var listName: String?
     /// The first date of a repeating to-do. Months are counted from here, so the 31st stays the 31st.
     private var anchor: Date?
 
@@ -57,6 +62,16 @@ public struct TodoItem: Identifiable, Codable, Equatable, Sendable {
 
     public mutating func setDone(_ done: Bool, at now: Date) { completedAt = done ? now : nil }
 
+    mutating func update(from reminder: RemoteReminder) {
+        title = reminder.title
+        notes = reminder.notes
+        reminds = reminder.reminds
+        priority = reminder.priority
+        completedAt = reminder.completedAt
+        listName = reminder.listName
+        schedule(due: reminder.due, hasTime: reminder.hasTime, repeats: reminder.repeats)
+    }
+
     /// The next date of a repeating to-do, after both its current date and the day it was done.
     public func nextDue(after date: Date, calendar: Calendar) -> Date? {
         guard repeats != .never, let due, let anchor else { return nil }
@@ -79,7 +94,7 @@ public struct TodoItem: Identifiable, Codable, Equatable, Sendable {
     /// Brings a repeating to-do back the day after it was done. Returns true when it changed.
     @discardableResult
     public mutating func rollOver(now: Date, calendar: Calendar) -> Bool {
-        guard let completedAt, repeats != .never,
+        guard reminderID == nil, let completedAt, repeats != .never,
               calendar.startOfDay(for: completedAt) < calendar.startOfDay(for: now),
               let next = nextDue(after: completedAt, calendar: calendar) else { return false }
         due = next
@@ -88,14 +103,14 @@ public struct TodoItem: Identifiable, Codable, Equatable, Sendable {
     }
 
     /// When the reminder rings for a given date: at its time, or at 9:00 when only the day matters.
-    func reminderDate(for date: Date, calendar: Calendar) -> Date? {
+    public func reminderDate(for date: Date, calendar: Calendar) -> Date? {
         hasTime ? date : calendar.date(bySettingHour: 9, minute: 0, second: 0, of: date)
     }
 
     /// The next times this to-do should remind you. A repeating one keeps reminding on its later dates
     /// even when an earlier date was never ticked and the app was not opened since.
     public func upcomingReminders(now: Date, calendar: Calendar, count: Int = 7) -> [Date] {
-        guard reminds, let due else { return [] }
+        guard reminds, reminderID == nil, let due else { return [] }
         var dates: [Date] = []
         if !isDone, let fire = reminderDate(for: due, calendar: calendar), fire > now { dates.append(fire) }
         guard repeats != .never else { return dates }
@@ -126,6 +141,7 @@ public struct TodoList: Identifiable, Codable, Equatable, Sendable {
     public var symbol: String
     public var tint: Tint
     public var entries: [ListEntry]
+    public var folderID: UUID?
     public init(id: UUID = UUID(), name: String, symbol: String = "checklist", tint: Tint = .blue, entries: [ListEntry] = []) {
         self.id = id
         self.name = name
@@ -141,15 +157,29 @@ public struct TodoSections: Equatable, Sendable {
     public var today: [TodoItem] = []
     public var upcoming: [TodoItem] = []
     public var done: [TodoItem] = []
+    /// Lists outside any folder.
+    public var lists: [TodoList] = []
+    public var folders: [FolderSection] = []
 
-    public init(_ items: [TodoItem], now: Date, calendar: Calendar) {
+    /// To-dos in a folder show there, whatever their date, except those finished on an earlier day.
+    public init(_ data: AppData, now: Date, calendar: Calendar) {
         let start = calendar.startOfDay(for: now)
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
-        for item in items {
+        folders = data.folders.map { FolderSection(folder: $0, items: [], lists: [], dueCount: 0) }
+        let places = Dictionary(data.folders.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
+        for list in data.lists {
+            if let place = list.folderID.flatMap({ places[$0] }) { folders[place].lists.append(list) } else { lists.append(list) }
+        }
+        for item in data.todos {
             if let completed = item.completedAt, completed < start { done.append(item) }
+            else if let place = item.folderID.flatMap({ places[$0] }) {
+                folders[place].items.append(item)
+                if !item.isDone, let due = item.due, due < tomorrow { folders[place].dueCount += 1 }
+            }
             else if let due = item.due, due >= tomorrow { upcoming.append(item) }
             else { today.append(item) }
         }
+        for index in folders.indices { folders[index].items.sort(by: Self.order) }
         today.sort(by: Self.order)
         upcoming.sort(by: Self.order)
         done.sort { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }

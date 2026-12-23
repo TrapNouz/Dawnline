@@ -7,7 +7,7 @@ final class AppModel {
     enum Page { case routine, todo }
 
     enum Sheet: Identifiable {
-        case newTask, editTask(RoutineTask), routine, newTodo, editTodo(TodoItem), editList(TodoList), settings
+        case newTask, editTask(RoutineTask), routine, newTodo(folder: UUID?), editTodo(TodoItem), editList(TodoList), editFolder(TodoFolder), bin, preset(RoutinePreset), settings
         var id: String {
             switch self {
             case .newTask: "newTask"
@@ -16,6 +16,9 @@ final class AppModel {
             case .newTodo: "newTodo"
             case .editTodo(let item): item.id.uuidString
             case .editList(let list): list.id.uuidString
+            case .editFolder(let folder): folder.id.uuidString
+            case .bin: "bin"
+            case .preset(let preset): preset.id
             case .settings: "settings"
             }
         }
@@ -30,38 +33,52 @@ final class AppModel {
     var problem: String?
     /// Notifications are off for the app in iOS Settings.
     private(set) var notificationsBlocked = false
+    /// Reminders is switched on here, but iOS does not let the app see them.
+    private(set) var remindersBlocked = false
+    let trash = Trash()
 
     let calendar = Calendar.autoupdatingCurrent
     @ObservationIgnored private let file: DataFile?
     @ObservationIgnored private var lastPlan: [PlannedNotification]?
     @ObservationIgnored private var syncTask: Task<Void, Never>?
+    @ObservationIgnored private let reminders: any ReminderSource
+    @ObservationIgnored private var toReminders: [ReminderChange] = []
+    @ObservationIgnored private var isSyncing = false
+    @ObservationIgnored private var needsSync = false
 
     private init() {
         if TestSupport.isOn {
             file = nil
+            reminders = SampleReminders()
             data = TestSupport.data()
             page = TestSupport.page
             return
         }
         let store = DataFile(url: URL.applicationSupportDirectory.appending(path: "Dawnline/data.json"))
         file = store
+        reminders = AppleReminders()
         do {
-            data = try store.load() ?? .starter()
+            data = try store.load() ?? AppData()
         } catch {
-            data = .starter()
+            data = AppData()
             problem = "Your saved tasks could not be read, so Dawnline started fresh. The old file was kept."
         }
     }
 
     // MARK: Changes
 
-    func change(_ edit: (inout AppData) -> Void) {
+    /// `fromReminders` marks what Reminders already knows, so it is not sent back.
+    func change(fromReminders: Bool = false, _ edit: (inout AppData) -> Void) {
         var copy = data
         edit(&copy)
         guard copy != data else { return }
+        let news = fromReminders ? [] : copy.reminderChanges(since: data)
         data = copy
         save()
         updateNotifications()
+        guard !news.isEmpty else { return }
+        toReminders += news
+        Task { await syncReminders() }
     }
 
     /// Called a few times a second while the app is open.
@@ -111,6 +128,12 @@ final class AppModel {
         }
     }
 
+    func add(_ preset: RoutinePreset, replacing: Bool) {
+        change { $0.add(preset, replacing: replacing) }
+        sheet = nil
+        page = .routine
+    }
+
     func deleteTask(_ id: UUID) { change { $0.tasks.removeAll { $0.id == id } } }
 
     // MARK: Water
@@ -132,9 +155,28 @@ final class AppModel {
             guard let index = data.todos.firstIndex(where: { $0.id == item.id }) else { return }
             data.todos[index].setDone(!item.isDone, at: .now)
         }
+        guard data.binSettings.takesFinished, !item.isDone, item.repeats == .never, item.reminderID == nil else { return }
+        Task {
+            // Long enough to see the tick.
+            try? await Task.sleep(for: .seconds(0.7))
+            if data.todos.contains(where: { $0.id == item.id && $0.isDone }) { throwAway(item.id) }
+        }
     }
 
-    func deleteTodo(_ id: UUID) { change { $0.todos.removeAll { $0.id == id } } }
+    /// Puts a to-do or a list in the bin, where it can be brought back.
+    func throwAway(_ id: UUID) {
+        let start = trash.rows[id]
+        withAnimation(.smooth(duration: 0.4)) { change { $0.throwAway(id, at: .now) } }
+        if let item = data.bin.first(where: { $0.id == id }) { trash.throwIn(item, from: start) }
+    }
+
+    /// From an editor: waits until its sheet is out of the way, so the throw can be seen.
+    func throwAwayAfterClosing(_ id: UUID) {
+        Task {
+            try? await Task.sleep(for: .seconds(0.45))
+            throwAway(id)
+        }
+    }
 
     func saveList(_ list: TodoList) {
         change { data in
@@ -150,7 +192,67 @@ final class AppModel {
         }
     }
 
-    func deleteList(_ id: UUID) { change { $0.lists.removeAll { $0.id == id } } }
+    // MARK: Folders
+
+    func saveFolder(_ folder: TodoFolder) {
+        change { data in
+            if let index = data.folders.firstIndex(where: { $0.id == folder.id }) { data.folders[index] = folder } else { data.folders.append(folder) }
+        }
+    }
+
+    func toggleFolder(_ id: UUID) {
+        change { data in
+            if let index = data.folders.firstIndex(where: { $0.id == id }) { data.folders[index].isOpen.toggle() }
+        }
+    }
+
+    func removeFolder(_ id: UUID, throwingAwayContents: Bool) {
+        let before = Set(data.bin.map(\.id)), places = trash.rows
+        change { $0.removeFolder(id, throwingAwayContents: throwingAwayContents, at: .now) }
+        // A handful is enough to see where everything went.
+        for item in data.bin.filter({ !before.contains($0.id) }).prefix(4) { trash.throwIn(item, from: places[item.id]) }
+    }
+
+    // MARK: Reminders
+
+    func setReminders(on: Bool) async {
+        guard on else {
+            remindersBlocked = false
+            withAnimation(.smooth) { change { $0.disconnectReminders() } }
+            return
+        }
+        guard await reminders.askForAccess() else {
+            remindersBlocked = true
+            return
+        }
+        remindersBlocked = false
+        change { $0.reminders.isOn = true }
+        await syncReminders()
+    }
+
+    func reminderLists() async -> [ReminderListInfo] { data.reminders.isOn ? await reminders.lists() : [] }
+
+    /// Sends what was changed here first, then takes over what Reminders has.
+    func syncReminders() async {
+        guard data.reminders.isOn else { return }
+        needsSync = true
+        guard !isSyncing else { return }
+        isSyncing = true
+        defer { isSyncing = false }
+        while needsSync {
+            needsSync = false
+            while !toReminders.isEmpty {
+                let next = toReminders.removeFirst()
+                do { try await reminders.apply(next) } catch { problem = "Reminders did not take a change: \(error.localizedDescription)" }
+            }
+            remindersBlocked = !(await reminders.hasAccess())
+            guard let remote = await reminders.reminders(hiding: data.reminders.hiddenLists, known: data.linkedReminders) else { return }
+            guard data.reminders.isOn else { return }
+            // Something changed here meanwhile: send that before listening, or it would be undone.
+            if !toReminders.isEmpty { needsSync = true }
+            if !needsSync { withAnimation(.smooth) { change(fromReminders: true) { $0.merge(remote) } } }
+        }
+    }
 
     // MARK: Notifications
 

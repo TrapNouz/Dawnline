@@ -1,3 +1,4 @@
+import EventKit
 import SwiftUI
 import UserNotifications
 
@@ -30,20 +31,26 @@ struct RootView: View {
         .transition(.opacity)
         .safeAreaInset(edge: .bottom, spacing: 0) { BottomBar() }
         .tint(Palette.tick)
+        .overlay { FlightLayer(trash: model.trash) }
         .sheet(item: $model.sheet) { sheet in
             Group {
                 switch sheet {
                 case .newTask: TaskEditor(task: nil)
                 case .editTask(let task): TaskEditor(task: task)
                 case .routine: RoutineEditor()
-                case .newTodo: TodoEditor(item: nil, list: nil)
-                case .editTodo(let item): TodoEditor(item: item, list: nil)
-                case .editList(let list): TodoEditor(item: nil, list: list)
+                case .newTodo(let folder): TodoEditor(folderID: folder)
+                case .editTodo(let item): TodoEditor(item: item)
+                case .editList(let list): TodoEditor(list: list)
+                case .editFolder(let folder): TodoEditor(folder: folder)
+                case .bin: BinSheet()
+                case .preset(let preset):
+                    NavigationStack { PresetPage(preset: preset).toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } } }
                 case .settings: SettingsView()
                 }
             }
             .tint(Palette.tick)
         }
+        .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: DispatchQueue.main)) { _ in Task { await model.syncReminders() } }
         .alert("Something went wrong", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -52,6 +59,7 @@ struct RootView: View {
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             model.tick()
+            Task { await model.syncReminders() }
             await model.refreshNotifications()
             while !Task.isCancelled {
                 model.tick()

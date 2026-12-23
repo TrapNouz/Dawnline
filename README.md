@@ -4,10 +4,14 @@ An iPhone app that walks you through your morning one task at a time, with a to-
 
 - **Routine:** each task has a set time until the next one starts. Finish early and the rest is free time.
 - **Water:** a routine task that counts bottles towards a daily goal.
-- **To-do:** reminders, repeating to-dos and lists, each with its own icon.
+- **Ready-made routines:** ten to choose from in Settings. They are only suggested on the start screen if you switch that on.
+- **To-do:** reminders, repeating to-dos and lists, sorted into folders that open like sections.
+- **Apple's Reminders:** connect it, and each of its lists becomes a folder. Changes go both ways.
+- **Bin:** deleted to-dos drop into a bin, can be put back, and are deleted forever after a time you choose.
+- **Icons:** over 400, picked from the words you type: "clean my clothes" gets a washing machine.
 - **Mornings:** a reminder at your time, or a Shortcuts automation that opens the app and starts the routine.
 
-Needs iOS 26 or later. Everything stays on the phone: no account, no network.
+Needs iOS 26 or later. No account and no servers: what you write stays on the phone, and in Apple's Reminders if you connect it.
 
 ## Build
 

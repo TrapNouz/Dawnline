@@ -46,9 +46,22 @@ struct SettingsView: View {
                 } footer: {
                     Text("Use Apple's Shortcuts app to open Dawnline at a set time.")
                 }
+                Section {
+                    NavigationLink("Ready-made routines", destination: PresetList())
+                    Toggle("Suggest routines", isOn: Binding(get: { model.data.suggestsPresets }, set: { on in model.change { $0.suggestsPresets = on } }))
+                        .accessibilityIdentifier("suggestsPresets")
+                } header: {
+                    Text("Routine")
+                } footer: {
+                    Text("Shows ready-made routines on the start screen.")
+                }
+                Section("To-do") {
+                    NavigationLink { RemindersPage() } label: { LabeledContent("Reminders", value: model.data.reminders.isOn ? "On" : "Off") }
+                    NavigationLink { BinPage() } label: { LabeledContent("Bin", value: "\(model.data.bin.count)") }
+                }
                 Section("About") {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
-                    Text("Everything stays on this iPhone. No account, no tracking.").foregroundStyle(Palette.soft)
+                    Text("No account, no tracking. What you write stays on this iPhone, and in Reminders if you connect it.").foregroundStyle(Palette.soft)
                 }
             }
             .navigationTitle("Settings")

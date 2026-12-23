@@ -6,7 +6,7 @@ struct TodoScreen: View {
     @State private var showsDone = false
 
     var body: some View {
-        let sections = TodoSections(model.data.todos, now: .now, calendar: model.calendar)
+        let sections = TodoSections(model.data, now: .now, calendar: model.calendar)
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -16,18 +16,21 @@ struct TodoScreen: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 20)
 
-                if model.data.todos.isEmpty && model.data.lists.isEmpty {
+                if model.data.todos.isEmpty && model.data.lists.isEmpty && model.data.folders.isEmpty {
                     ContentUnavailableView {
                         Label("Nothing to do yet", systemImage: "checklist")
                     } description: {
-                        Text("Add a reminder, a to-do or a whole list.")
+                        Text("Add a reminder, a to-do, a list or a folder.")
                     } actions: {
-                        Button("Add a to-do") { model.sheet = .newTodo }.buttonStyle(MorphButtonStyle(kind: .tonal, height: 52)).frame(width: 200)
+                        Button("Add a to-do") { model.sheet = .newTodo(folder: nil) }.buttonStyle(MorphButtonStyle(kind: .tonal, height: 52)).frame(width: 200)
                     }
                     .padding(.top, 60)
                 } else {
                     group("Reminders", sections.today)
-                    ForEach(model.data.lists) { list in ListGroup(list: list) }
+                    if !sections.folders.isEmpty {
+                        VStack(spacing: 10) { ForEach(sections.folders) { FolderGroup(section: $0) } }
+                    }
+                    ForEach(sections.lists) { list in ListGroup(list: list) }
                     group("Upcoming", sections.upcoming)
                     if !sections.done.isEmpty { doneGroup(sections.done) }
                 }
@@ -79,7 +82,7 @@ struct TodoScreen: View {
     }
 }
 
-private struct TodoRow: View {
+struct TodoRow: View {
     @Environment(AppModel.self) private var model
     let item: TodoItem
     let index: Int
@@ -119,10 +122,11 @@ private struct TodoRow: View {
         .padding(.trailing, 4)
         .padding(.vertical, 9)
         .tile(index, of: count, single: item.isDone)
+        .tracksPlace(of: item.id, in: model.trash)
         .sensoryFeedback(.success, trigger: item.isDone) { _, done in done }
         .contextMenu {
             Button("Edit", systemImage: "pencil") { model.sheet = .editTodo(item) }
-            Button("Delete", systemImage: "trash", role: .destructive) { withAnimation { model.deleteTodo(item.id) } }
+            Button("Delete", systemImage: "trash", role: .destructive) { model.throwAway(item.id) }
         }
     }
 
@@ -168,7 +172,7 @@ extension Repeat {
     }
 }
 
-private struct ListGroup: View {
+struct ListGroup: View {
     @Environment(AppModel.self) private var model
     let list: TodoList
 
@@ -189,8 +193,9 @@ private struct ListGroup: View {
             .accessibilityHint("Opens the list to make changes")
             .contextMenu {
                 Button("Edit", systemImage: "pencil") { model.sheet = .editList(list) }
-                Button("Delete list", systemImage: "trash", role: .destructive) { withAnimation { model.deleteList(list.id) } }
+                Button("Delete list", systemImage: "trash", role: .destructive) { model.throwAway(list.id) }
             }
+            .tracksPlace(of: list.id, in: model.trash)
             VStack(spacing: 3) {
                 ForEach(Array(list.entries.enumerated()), id: \.element.id) { index, entry in
                     Button { withAnimation(.smooth(duration: 0.3)) { model.toggle(entry, in: list) } } label: {

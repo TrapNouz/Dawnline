@@ -1,0 +1,68 @@
+import Foundation
+
+/// A section of the to-do screen that opens and closes.
+public struct TodoFolder: Identifiable, Codable, Equatable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var symbol: String
+    public var tint: Tint
+    public var isOpen: Bool
+    /// Made for a list in Apple's Reminders, and removed again once nothing is left in it.
+    public var isFromReminders: Bool
+
+    public init(id: UUID = UUID(), name: String, symbol: String = "folder.fill", tint: Tint = .blue, isOpen: Bool = true, isFromReminders: Bool = false) {
+        self.id = id
+        self.name = name
+        self.symbol = symbol
+        self.tint = tint
+        self.isOpen = isOpen
+        self.isFromReminders = isFromReminders
+    }
+}
+
+/// A folder with what is in it, ready to show.
+public struct FolderSection: Equatable, Identifiable, Sendable {
+    public let folder: TodoFolder
+    public var items: [TodoItem]
+    public var lists: [TodoList]
+    /// Open to-dos that are for today or late.
+    public var dueCount: Int
+    public var id: UUID { folder.id }
+    /// Everything not ticked yet, list items included.
+    public var leftCount: Int { items.count { !$0.isDone } + lists.reduce(0) { $0 + $1.entries.count - $1.doneCount } }
+    public var isEmpty: Bool { items.isEmpty && lists.isEmpty }
+}
+
+extension AppData {
+    /// Takes a folder away. What was in it either stays on the screen or goes to the bin.
+    public mutating func removeFolder(_ id: UUID, throwingAwayContents: Bool, at now: Date) {
+        if throwingAwayContents {
+            let inside = todos.filter { $0.folderID == id }.map(\.id) + lists.filter { $0.folderID == id }.map(\.id)
+            for thing in inside { throwAway(thing, at: now) }
+        }
+        for index in todos.indices where todos[index].folderID == id { todos[index].folderID = nil }
+        for index in lists.indices where lists[index].folderID == id { lists[index].folderID = nil }
+        folders.removeAll { $0.id == id }
+    }
+
+    public mutating func moveFolder(_ id: UUID, by step: Int) {
+        guard let index = folders.firstIndex(where: { $0.id == id }), folders.indices.contains(index + step) else { return }
+        folders.swapAt(index, index + step)
+    }
+
+    /// The folder for a list in Reminders: one with the same name, or a new one with a fitting icon.
+    mutating func folder(forReminderList name: String) -> UUID? {
+        guard !name.isEmpty else { return nil }
+        if let known = folders.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) { return known.id }
+        let tints: [Tint] = [.blue, .orange, .green, .violet, .pink]
+        let folder = TodoFolder(name: name, symbol: IconCatalog.match(name) ?? "folder.fill", tint: tints[folders.count % tints.count],
+                                isOpen: false, isFromReminders: true)
+        folders.append(folder)
+        return folder.id
+    }
+
+    mutating func removeEmptyReminderFolders() {
+        let used = Set(todos.compactMap(\.folderID) + lists.compactMap(\.folderID))
+        folders.removeAll { $0.isFromReminders && !used.contains($0.id) }
+    }
+}

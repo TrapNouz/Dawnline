@@ -180,7 +180,7 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
         ticked.setDone(true, at: start)
         var old = TodoItem(title: "Old")
         old.setDone(true, at: day(2026, 12, 22, 12))
-        let s = TodoSections([someday, tomorrow, old, ticked, timed, urgent, late], now: start, calendar: calendar)
+        let s = TodoSections(AppData(todos: [someday, tomorrow, old, ticked, timed, urgent, late]), now: start, calendar: calendar)
         #expect(s.today.map(\.title) == ["Late", "Ticked", "Dentist", "Urgent", "Someday"])
         #expect(s.upcoming.map(\.title) == ["Tomorrow"])
         #expect(s.done.map(\.title) == ["Old"])
@@ -193,7 +193,8 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
     }
 
     @Test func savesAndLoadsEverything() throws {
-        var data = AppData.starter()
+        var data = AppData(tasks: RoutinePreset.all[1].makeTasks())
+        data.suggestsPresets = true
         data.run = RoutineRun(tasks: data.tasks, now: start)
         data.setWater(ml: 1000, on: start, calendar: calendar)
         data.todos = [TodoItem(title: "Dentist", due: start.addingTimeInterval(0.25), hasTime: true, reminds: true, repeats: .monthly, priority: .high)]

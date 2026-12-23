@@ -1,17 +1,59 @@
 import SwiftUI
 import DawnlineCore
 
-/// Adds or changes a to-do or a list. New ones can be either.
+/// Adds or changes a to-do, a list or a folder. New ones can be any of them.
 struct TodoEditor: View {
+    private enum Kind: CaseIterable {
+        case todo, list, folder
+
+        var fallback: String {
+            switch self {
+            case .todo: "checkmark.circle.fill"
+            case .list: "checklist"
+            case .folder: "folder.fill"
+            }
+        }
+        var label: LocalizedStringKey {
+            switch self {
+            case .todo: "To-do"
+            case .list: "List"
+            case .folder: "Folder"
+            }
+        }
+        var prompt: LocalizedStringKey {
+            switch self {
+            case .todo: "What to do"
+            case .list: "List name"
+            case .folder: "Folder name"
+            }
+        }
+        var newTitle: LocalizedStringKey {
+            switch self {
+            case .todo: "New to-do"
+            case .list: "New list"
+            case .folder: "New folder"
+            }
+        }
+        var editTitle: LocalizedStringKey {
+            switch self {
+            case .todo: "Edit to-do"
+            case .list: "Edit list"
+            case .folder: "Edit folder"
+            }
+        }
+    }
+
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
     private let item: TodoItem?
     private let list: TodoList?
-    @State private var isList: Bool
+    private let folder: TodoFolder?
+    @State private var kind: Kind
     @State private var name: String
-    @State private var symbol: String
+    @State private var icon: AutoIcon
     @State private var tint: Tint
+    @State private var folderID: UUID?
     @State private var notes: String
     @State private var hasDate: Bool
     @State private var hasTime: Bool
@@ -20,16 +62,19 @@ struct TodoEditor: View {
     @State private var repeats: Repeat
     @State private var priority: Priority
     @State private var entries: [ListEntry]
-    @State private var confirmsDelete = false
     @FocusState private var focused: UUID?
 
-    init(item: TodoItem?, list: TodoList?) {
+    init(item: TodoItem? = nil, list: TodoList? = nil, folder: TodoFolder? = nil, folderID: UUID? = nil) {
         self.item = item
         self.list = list
-        _isList = State(initialValue: list != nil)
-        _name = State(initialValue: item?.title ?? list?.name ?? "")
-        _symbol = State(initialValue: item?.symbol ?? list?.symbol ?? "checkmark.circle.fill")
-        _tint = State(initialValue: item?.tint ?? list?.tint ?? .orange)
+        self.folder = folder
+        let kind: Kind = list != nil ? .list : folder != nil ? .folder : .todo
+        let name = item?.title ?? list?.name ?? folder?.name ?? ""
+        _kind = State(initialValue: kind)
+        _name = State(initialValue: name)
+        _icon = State(initialValue: AutoIcon(symbol: item?.symbol ?? list?.symbol ?? folder?.symbol, name: name, fallback: kind.fallback))
+        _tint = State(initialValue: item?.tint ?? list?.tint ?? folder?.tint ?? .orange)
+        _folderID = State(initialValue: item?.folderID ?? list?.folderID ?? folderID)
         _notes = State(initialValue: item?.notes ?? "")
         _hasDate = State(initialValue: item?.due != nil)
         _hasTime = State(initialValue: item?.hasTime ?? false)
@@ -45,38 +90,40 @@ struct TodoEditor: View {
         return calendar.nextDate(after: .now, matching: DateComponents(minute: 0), matchingPolicy: .nextTime) ?? .now
     }
 
-    private var isNew: Bool { item == nil && list == nil }
+    private var isNew: Bool { item == nil && list == nil && folder == nil }
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 18) {
-                    EditorHeader(symbol: symbol, tint: tint, prompt: isList ? "List name" : "What to do", name: $name)
+                    EditorHeader(symbol: icon.symbol, tint: tint, prompt: kind.prompt, name: $name)
                     if isNew {
-                        Picker("Kind", selection: $isList) {
-                            Text("To-do").tag(false)
-                            Text("List").tag(true)
-                        }
+                        Picker("Kind", selection: $kind) { ForEach(Kind.allCases, id: \.self) { Text($0.label).tag($0) } }
                         .pickerStyle(.segmented)
                         .controlSize(.large)
                     }
-                    IconPicker(symbol: $symbol)
+                    IconPicker(name: name, icon: $icon)
                     colours
-                    if isList { listItems } else { schedule; details }
-                    if !isNew { deleteButton }
+                    switch kind {
+                    case .todo:
+                        schedule
+                        details
+                    case .list: listItems
+                    case .folder: EmptyView()
+                    }
+                    if kind != .folder, !model.data.folders.isEmpty { folderRow }
+                    if item != nil || list != nil { deleteButton }
                 }
                 .padding(16)
                 .animation(.smooth(duration: 0.3), value: hasDate)
                 .animation(.smooth(duration: 0.3), value: hasTime)
             }
-            .editorPage(title: isNew ? (isList ? "New list" : "New to-do") : (isList ? "Edit list" : "Edit to-do"),
+            .editorPage(title: isNew ? kind.newTitle : kind.editTitle,
                         top: Palette.skyTop, canSave: !trimmed.isEmpty, save: save)
         }
-        .onChange(of: isList) { _, list in
-            if list, symbol == "checkmark.circle.fill" { symbol = "checklist" }
-            if !list, symbol == "checklist" { symbol = "checkmark.circle.fill" }
-        }
+        .onChange(of: kind) { icon.update(name: name, fallback: kind.fallback) }
+        .onChange(of: name) { icon.update(name: name, fallback: kind.fallback) }
     }
 
     private var colours: some View {
@@ -173,18 +220,34 @@ struct TodoEditor: View {
         }
     }
 
+    private var folderRow: some View {
+        HStack {
+            Text("Folder")
+            Spacer()
+            Picker("Folder", selection: $folderID) {
+                Text("None").tag(UUID?.none)
+                ForEach(model.data.folders) { Label($0.name, systemImage: $0.symbol).tag(UUID?.some($0.id)) }
+            }
+            .accessibilityIdentifier("folderPicker")
+        }
+        .editorRow()
+        .tile()
+    }
+
+    /// No question first: it can be taken back out of the bin.
     private var deleteButton: some View {
-        Button(isList ? "Delete list" : "Delete to-do", role: .destructive) { confirmsDelete = true }
+        VStack(spacing: 10) {
+            Button(kind == .list ? "Delete list" : "Delete to-do", role: .destructive) {
+                if let id = item?.id ?? list?.id { model.throwAwayAfterClosing(id) }
+                dismiss()
+            }
             .frame(maxWidth: .infinity, minHeight: 54)
             .tint(.red)
             .tile()
-            .confirmationDialog(isList ? "Delete this list and its items?" : "Delete this to-do?", isPresented: $confirmsDelete, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) {
-                    if let item { model.deleteTodo(item.id) }
-                    if let list { model.deleteList(list.id) }
-                    dismiss()
-                }
-            }
+            Text(item?.reminderID == nil ? "It goes to the bin." : "It goes to the bin, and is deleted from Apple's Reminders app.")
+                .font(.subheadline)
+                .foregroundStyle(Palette.soft)
+        }
     }
 
     private func addEntry() {
@@ -198,24 +261,34 @@ struct TodoEditor: View {
     }
 
     private func save() {
-        if isList {
+        switch kind {
+        case .todo:
+            let date = hasDate ? (hasTime ? due : model.calendar.startOfDay(for: due)) : nil
+            var saved = item ?? TodoItem(title: trimmed)
+            saved.title = trimmed
+            saved.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+            saved.symbol = icon.symbol
+            saved.tint = tint
+            saved.folderID = folderID
+            saved.priority = priority
+            saved.reminds = hasDate && reminds
+            saved.schedule(due: date, hasTime: hasTime, repeats: repeats)
+            withAnimation(.smooth) { model.saveTodo(saved) }
+        case .list:
             let kept = entries.compactMap { entry -> ListEntry? in
                 var entry = entry
                 entry.title = entry.title.trimmingCharacters(in: .whitespacesAndNewlines)
                 return entry.title.isEmpty ? nil : entry
             }
-            model.saveList(TodoList(id: list?.id ?? UUID(), name: trimmed, symbol: symbol, tint: tint, entries: kept))
-        } else {
-            let date = hasDate ? (hasTime ? due : model.calendar.startOfDay(for: due)) : nil
-            var saved = item ?? TodoItem(title: trimmed)
-            saved.title = trimmed
-            saved.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
-            saved.symbol = symbol
+            var saved = TodoList(id: list?.id ?? UUID(), name: trimmed, symbol: icon.symbol, tint: tint, entries: kept)
+            saved.folderID = folderID
+            withAnimation(.smooth) { model.saveList(saved) }
+        case .folder:
+            var saved = folder ?? TodoFolder(name: trimmed)
+            saved.name = trimmed
+            saved.symbol = icon.symbol
             saved.tint = tint
-            saved.priority = priority
-            saved.reminds = hasDate && reminds
-            saved.schedule(due: date, hasTime: hasTime, repeats: repeats)
-            model.saveTodo(saved)
+            withAnimation(.smooth) { model.saveFolder(saved) }
         }
         dismiss()
     }

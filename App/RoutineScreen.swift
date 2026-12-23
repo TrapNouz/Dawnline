@@ -281,6 +281,7 @@ private struct StartScreen: View {
                     }
                 }
                 if !model.data.tasks.isEmpty { taskList }
+                if model.data.suggestsPresets { PresetSuggestions() }
             }
             .padding(.bottom, 8)
         }

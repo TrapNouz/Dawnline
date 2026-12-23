@@ -8,7 +8,7 @@ struct TaskEditor: View {
 
     private let original: RoutineTask?
     @State private var name: String
-    @State private var symbol: String
+    @State private var icon: AutoIcon
     @State private var minutes: Int
     @State private var isWater: Bool
     @State private var bottleML = 500
@@ -19,7 +19,7 @@ struct TaskEditor: View {
     init(task: RoutineTask?) {
         original = task
         _name = State(initialValue: task?.name ?? "")
-        _symbol = State(initialValue: task?.symbol ?? "book.fill")
+        _icon = State(initialValue: AutoIcon(symbol: task?.symbol, name: task?.name ?? "", fallback: Self.fallback))
         _minutes = State(initialValue: task?.minutes ?? 10)
         _weekdays = State(initialValue: task?.weekdays ?? RoutineTask.everyDay)
         if case .water(let ml, let count)? = task?.kind {
@@ -31,6 +31,7 @@ struct TaskEditor: View {
         }
     }
 
+    private static let fallback = "sun.max.fill"
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var canSave: Bool { !trimmed.isEmpty && !weekdays.isEmpty }
 
@@ -38,14 +39,14 @@ struct TaskEditor: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 18) {
-                    EditorHeader(symbol: symbol, tint: isWater ? .blue : .orange, prompt: "Task name", name: $name)
+                    EditorHeader(symbol: icon.symbol, tint: isWater ? .blue : .orange, prompt: "Task name", name: $name)
                     Picker("Kind", selection: $isWater) {
                         Text("Timed task").tag(false)
                         Text("Water").tag(true)
                     }
                     .pickerStyle(.segmented)
                     .controlSize(.large)
-                    IconPicker(symbol: $symbol)
+                    IconPicker(name: name, icon: $icon)
                     steps
                     days
                     if original != nil {
@@ -68,15 +69,17 @@ struct TaskEditor: View {
         .onChange(of: isWater) { _, water in
             if water {
                 if trimmed.isEmpty { name = "Drink water" }
-                symbol = "drop.fill"
                 if original == nil { minutes = 2 }
             } else {
                 if trimmed == "Drink water" { name = "" }
-                if symbol == "drop.fill" { symbol = "book.fill" }
                 if original == nil { minutes = 10 }
             }
+            followName()
         }
+        .onChange(of: name) { followName() }
     }
+
+    private func followName() { icon.update(name: name, fallback: isWater ? "drop.fill" : Self.fallback) }
 
     private var steps: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -124,7 +127,7 @@ struct TaskEditor: View {
     }
 
     private func save() {
-        model.saveTask(RoutineTask(id: original?.id ?? UUID(), name: trimmed, symbol: symbol, minutes: minutes,
+        model.saveTask(RoutineTask(id: original?.id ?? UUID(), name: trimmed, symbol: icon.symbol, minutes: minutes,
                                    kind: isWater ? .water(bottleML: bottleML, goal: goal) : .timed, weekdays: weekdays))
         dismiss()
     }

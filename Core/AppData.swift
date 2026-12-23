@@ -20,6 +20,12 @@ public struct AppData: Codable, Equatable, Sendable {
     public var todos: [TodoItem]
     public var lists: [TodoList]
     public var morning: MorningSettings
+    /// Shows ready-made routines on the start screen. Off until the person asks for it.
+    public var suggestsPresets = false
+    public var folders: [TodoFolder] = []
+    public var bin: [BinItem] = []
+    public var binSettings = BinSettings()
+    public var reminders = ReminderSettings()
 
     public init(tasks: [RoutineTask] = [], run: RoutineRun? = nil, water: [String: Int] = [:], todos: [TodoItem] = [],
                 lists: [TodoList] = [], morning: MorningSettings = MorningSettings()) {
@@ -31,15 +37,21 @@ public struct AppData: Codable, Equatable, Sendable {
         self.morning = morning
     }
 
-    /// A routine to start from, so the first morning is not an empty screen.
-    public static func starter() -> AppData {
-        AppData(tasks: [
-            RoutineTask(name: "Drink water", symbol: "drop.fill", minutes: 2, kind: .water(bottleML: 500, goal: 4)),
-            RoutineTask(name: "Stretch", symbol: "figure.flexibility", minutes: 5),
-            RoutineTask(name: "Shower", symbol: "shower.fill", minutes: 10),
-            RoutineTask(name: "Get dressed", symbol: "tshirt.fill", minutes: 5),
-            RoutineTask(name: "Breakfast", symbol: "cup.and.saucer.fill", minutes: 12)
-        ])
+    /// Written out so that files saved before a value existed still open.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        version = try values.decode(Int.self, forKey: .version)
+        tasks = try values.decode([RoutineTask].self, forKey: .tasks)
+        run = try values.decodeIfPresent(RoutineRun.self, forKey: .run)
+        water = try values.decode([String: Int].self, forKey: .water)
+        todos = try values.decode([TodoItem].self, forKey: .todos)
+        lists = try values.decode([TodoList].self, forKey: .lists)
+        morning = try values.decode(MorningSettings.self, forKey: .morning)
+        suggestsPresets = try values.decodeIfPresent(Bool.self, forKey: .suggestsPresets) ?? false
+        folders = try values.decodeIfPresent([TodoFolder].self, forKey: .folders) ?? []
+        bin = try values.decodeIfPresent([BinItem].self, forKey: .bin) ?? []
+        binSettings = try values.decodeIfPresent(BinSettings.self, forKey: .binSettings) ?? BinSettings()
+        reminders = try values.decodeIfPresent(ReminderSettings.self, forKey: .reminders) ?? ReminderSettings()
     }
 
     public func tasks(on date: Date, calendar: Calendar) -> [RoutineTask] {
@@ -55,6 +67,7 @@ public struct AppData: Codable, Equatable, Sendable {
             run = nil
             changed = true
         }
+        if emptyExpired(now: now, calendar: calendar) { changed = true }
         for i in todos.indices where todos[i].rollOver(now: now, calendar: calendar) { changed = true }
         return changed
     }

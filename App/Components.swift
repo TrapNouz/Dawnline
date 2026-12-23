@@ -4,9 +4,10 @@ import DawnlineCore
 // MARK: Icons
 
 enum Icons {
-    static let all = [
+    /// Shown in the picker before any words are typed.
+    static let popular = [
         "drop.fill", "figure.flexibility", "shower.fill", "tshirt.fill", "cup.and.saucer.fill", "fork.knife",
-        "bed.double.fill", "sun.max.fill", "book.fill", "pencil", "brain.head.profile", "figure.walk",
+        "bed.double.fill", "sun.max.fill", "book.fill", "pencil", "brain.head.profile.fill", "figure.walk",
         "figure.run", "dumbbell.fill", "pills.fill", "comb.fill", "mouth.fill", "sparkles",
         "pawprint.fill", "leaf.fill", "phone.fill", "envelope.fill", "calendar", "bell.fill",
         "cart.fill", "basket.fill", "bag.fill", "shippingbox.fill", "creditcard.fill", "house.fill",
@@ -14,11 +15,6 @@ enum Icons {
         "briefcase.fill", "graduationcap.fill", "laptopcomputer", "gamecontroller.fill", "music.note", "paintbrush.fill",
         "camera.fill", "gift.fill", "heart.fill", "star.fill", "checklist", "checkmark.circle.fill"
     ]
-
-    /// What VoiceOver reads: "cup.and.saucer.fill" becomes "cup and saucer".
-    static func label(_ symbol: String) -> String {
-        symbol.replacingOccurrences(of: ".fill", with: "").replacingOccurrences(of: ".", with: " ")
-    }
 }
 
 struct Badge: View {
@@ -37,37 +33,6 @@ struct Badge: View {
             .background { ScallopShape(amount: scalloped ? 1 : 0).fill(fill) }
             .animation(.spring(duration: 0.5, bounce: 0.35), value: scalloped)
             .accessibilityHidden(true)
-    }
-}
-
-struct IconPicker: View {
-    @Binding var symbol: String
-
-    var body: some View {
-        ScrollViewReader { scroller in
-            ScrollView(.horizontal) {
-                LazyHGrid(rows: [GridItem(.fixed(50), spacing: 6), GridItem(.fixed(50))], spacing: 6) {
-                    ForEach(Icons.all, id: \.self) { icon in
-                        let chosen = icon == symbol
-                        Button { symbol = icon } label: {
-                            Badge(symbol: icon, size: 50, scalloped: chosen, fill: chosen ? Palette.ink : .clear, ink: chosen ? Palette.onInk : Palette.quietInk)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Icon: \(Icons.label(icon))")
-                        .accessibilityAddTraits(chosen ? .isSelected : [])
-                        .id(icon)
-                    }
-                }
-                .padding(.horizontal, 12)
-            }
-            .scrollIndicators(.hidden)
-            .frame(height: 106)
-            .padding(.vertical, 10)
-            .background(Palette.tile, in: .rect(cornerRadius: 26))
-            .clipShape(.rect(cornerRadius: 26))
-            .onAppear { scroller.scrollTo(symbol, anchor: .center) }
-        }
-        .sensoryFeedback(.selection, trigger: symbol)
     }
 }
 
@@ -235,8 +200,10 @@ struct BottomBar: View {
             }
             .padding(4)
             .glassEffect(.regular.interactive(), in: .capsule)
-            Spacer()
-            Button { model.sheet = model.page == .routine ? .newTask : .newTodo } label: {
+            Spacer(minLength: 8)
+            BinButton()
+            Spacer(minLength: 8)
+            Button { model.sheet = model.page == .routine ? .newTask : .newTodo(folder: nil) } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 24, weight: .semibold))
                     .foregroundStyle(Palette.addInk)
@@ -263,7 +230,7 @@ struct BottomBar: View {
                 Text(title).font(.caption2.weight(.semibold))
             }
             .foregroundStyle(on ? Palette.toneInk : Palette.ink)
-            .frame(width: 104, height: 52)
+            .frame(width: 94, height: 52)
             .background { if on { Capsule().fill(Palette.tone).matchedGeometryEffect(id: "tab", in: space) } }
             .contentShape(.capsule)
         }
