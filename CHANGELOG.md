@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0
+
+- To-dos for later days wait in a new Upcoming section, sorted by day, and show in their folder by themselves on the day. The page moves on at midnight too.
+- Each folder can keep its later to-dos instead: Edit folder > Show upcoming tasks in this folder.
+- A button at the top of the to-do page chooses which sections show.
+
 ## 1.3.0
 
 - A start time for your routine. A notification says it is starting, and can come back every 2 minutes, for up to an hour, until you open Dawnline. The time only starts running once you open the app.

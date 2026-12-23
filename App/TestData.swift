@@ -36,6 +36,21 @@ extension TestSupport {
             for index in data.todos.indices { data.todos[index].folderID = index < 2 ? work.id : home.id }
             data.lists[0].folderID = home.id
         }
+        if arguments.contains("-upcoming") {
+            let personal = TodoFolder(name: "Personal", symbol: "person.fill", tint: .blue)
+            var trip = TodoFolder(name: "Vacation", symbol: "suitcase.fill", tint: .green)
+            trip.keepsUpcoming = true
+            data.folders = [personal, trip]
+            func add(_ title: String, _ symbol: String, _ tint: Tint, in folder: TodoFolder?, after days: Int?) {
+                var item = TodoItem(title: title, symbol: symbol, tint: tint, due: days.flatMap { calendar.date(byAdding: .day, value: $0, to: today) })
+                item.folderID = folder?.id
+                data.todos.append(item)
+            }
+            add("Pay rent", "house.fill", .orange, in: personal, after: 2)
+            add("Renew the passport", "person.text.rectangle.fill", .violet, in: personal, after: 45)
+            add("Pack the bags", "suitcase.fill", .green, in: trip, after: 3)
+            add("Find the passport", "magnifyingglass", .orange, in: trip, after: nil)
+        }
         if arguments.contains("-bin") {
             data.todos += [TodoItem(title: "Old receipt", symbol: "receipt.fill"), TodoItem(title: "Cancel the gym", symbol: "dumbbell.fill", tint: .pink)]
             for (index, item) in data.todos.suffix(2).enumerated() { data.throwAway(item.id, at: calendar.date(byAdding: .day, value: index * 8 - 10, to: now) ?? now) }

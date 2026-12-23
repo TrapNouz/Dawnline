@@ -116,7 +116,9 @@ private func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0) -> Date { calendar.
         var data = AppData()
         data.folders = [personal]
         data.folders[0].keepsUpcoming = true
-        data.todoView.hidden = [.upcoming, .done]
+        for part in [TodoPart.upcoming, .lists, .done] { data.todoView.show(part, false) }
+        data.todoView.show(.lists, true)
+        #expect(data.todoView.hidden == [.upcoming, .done])
         data.todoView.opensUpcoming = true
         let file = DataFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("dawnline-\(UUID().uuidString).json"))
         try file.save(data)

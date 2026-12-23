@@ -6,10 +6,14 @@ struct FolderGroup: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let section: FolderSection
+    let openUpcoming: () -> Void
     @State private var confirmsRemove = false
 
     private var folder: TodoFolder { section.folder }
-    private var rowCount: Int { section.items.count + 2 }
+    /// The folder keeps its later to-dos itself.
+    private var later: [TodoItem] { folder.keepsUpcoming ? section.upcoming : [] }
+    private var leadsToUpcoming: Bool { !folder.keepsUpcoming && section.upcomingCount > 0 }
+    private var rowCount: Int { section.items.count + later.count + (leadsToUpcoming ? 1 : 0) + 2 }
 
     var body: some View {
         VStack(spacing: 3) {
@@ -18,9 +22,21 @@ struct FolderGroup: View {
                 ForEach(Array(section.items.enumerated()), id: \.element.id) { index, item in
                     TodoRow(item: item, index: index + 1, count: rowCount).transition(unfold(index))
                 }
-                addRow.transition(unfold(section.items.count))
+                if !later.isEmpty {
+                    Text("Upcoming").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.soft).accessibilityAddTraits(.isHeader)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 10)
+                        .padding(.bottom, 4)
+                        .transition(unfold(section.items.count))
+                    ForEach(Array(later.enumerated()), id: \.element.id) { index, item in
+                        TodoRow(item: item, index: section.items.count + index + 1, count: rowCount).transition(unfold(section.items.count + index))
+                    }
+                }
+                if leadsToUpcoming { upcomingRow.transition(unfold(section.items.count)) }
+                addRow.transition(unfold(section.items.count + later.count))
                 ForEach(Array(section.lists.enumerated()), id: \.element.id) { index, list in
-                    ListGroup(list: list).padding(.top, 14).transition(unfold(section.items.count + 1 + index))
+                    ListGroup(list: list).padding(.top, 14).transition(unfold(section.items.count + later.count + 1 + index))
                 }
             }
         }
@@ -31,20 +47,30 @@ struct FolderGroup: View {
                 Button("Throw everything in the bin", role: .destructive) { withAnimation(.smooth) { model.removeFolder(folder.id, throwingAwayContents: true) } }
             }
         } message: {
-            if section.items.contains(where: { $0.reminderID != nil }) {
+            if (section.items + section.upcoming).contains(where: { $0.reminderID != nil }) {
                 Text("Throwing everything away also deletes its reminders from Apple's Reminders app.")
             }
         }
     }
 
-    /// Rows come out one after another, from behind the row above.
-    private func unfold(_ index: Int) -> AnyTransition {
-        guard !reduceMotion else { return .opacity }
-        let place = Double(min(index, 8))
-        return .asymmetric(
-            insertion: AnyTransition(Unfold(distance: 34 + 8 * place)).animation(.spring(duration: 0.5, bounce: 0.24).delay(0.035 * place)),
-            removal: AnyTransition(Unfold(distance: 26 + 6 * place)).animation(.smooth(duration: 0.26))
-        )
+    private func unfold(_ index: Int) -> AnyTransition { .unfold(index, reduceMotion: reduceMotion) }
+
+    /// Leads to what waits for a later day, so an empty folder never looks as if something got lost.
+    private var upcomingRow: some View {
+        Button(action: openUpcoming) {
+            HStack {
+                Label("\(section.upcomingCount) upcoming", systemImage: "calendar").font(.body.weight(.medium)).foregroundStyle(Palette.soft)
+                Spacer(minLength: 8)
+                Image(systemName: "arrow.down").font(.footnote.weight(.bold)).foregroundStyle(Palette.quietInk)
+            }
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .tile(section.items.count + 1, of: rowCount)
+        .accessibilityLabel("\(section.upcomingCount) upcoming in \(folder.name)")
+        .accessibilityHint("Goes to Upcoming")
     }
 
     private var header: some View {
@@ -109,8 +135,23 @@ struct FolderGroup: View {
 
     private var detail: String {
         if section.isEmpty { return "Empty" }
-        if section.leftCount == 0 { return "All done" }
+        if section.leftCount == 0 {
+            guard section.upcomingCount > 0 else { return "All done" }
+            return "\(section.items.isEmpty && section.lists.isEmpty ? "Nothing today" : "All done"), \(section.upcomingCount) upcoming"
+        }
         return section.dueCount > 0 ? "\(section.leftCount) left, \(section.dueCount) for today" : "\(section.leftCount) left"
+    }
+}
+
+extension AnyTransition {
+    /// Rows come out one after another, from behind the row above.
+    static func unfold(_ index: Int, reduceMotion: Bool) -> AnyTransition {
+        guard !reduceMotion else { return .opacity }
+        let place = Double(min(index, 8))
+        return .asymmetric(
+            insertion: AnyTransition(Unfold(distance: 34 + 8 * place)).animation(.spring(duration: 0.5, bounce: 0.24).delay(0.035 * place)),
+            removal: AnyTransition(Unfold(distance: 26 + 6 * place)).animation(.smooth(duration: 0.26))
+        )
     }
 }
 

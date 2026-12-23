@@ -14,6 +14,10 @@ public struct TodoView: Codable, Equatable, Sendable {
 
     public func shows(_ part: TodoPart) -> Bool { !hidden.contains(part) }
 
+    public mutating func show(_ part: TodoPart, _ on: Bool) {
+        if on { hidden.remove(part) } else { hidden.insert(part) }
+    }
+
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         // A part that only a later version knows is left out, instead of making the whole file unreadable.

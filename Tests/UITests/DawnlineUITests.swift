@@ -579,4 +579,76 @@ final class DawnlineUITests: XCTestCase {
             XCTAssertTrue(app.buttons["icon \(name)"].waitForExistence(timeout: 5))
         }
     }
+
+    // MARK: Upcoming
+
+    private var upcoming: XCUIElement { app.buttons["Upcoming"].firstMatch }
+
+    private func reach(_ element: XCUIElement) {
+        for _ in 0..<5 where !(element.exists && element.isHittable) { app.swipeUp() }
+    }
+
+    func testLaterTasksWaitInUpcoming() {
+        launch("-todo", "-upcoming")
+        shows("Return the parcel")
+        XCTAssertFalse(app.staticTexts["Pay rent"].exists, "a later task must not show for today")
+        XCTAssertFalse(app.staticTexts["Book the train"].exists, "a later task must not show for today")
+        XCTAssertEqual(folder("Personal").value as? String, "Nothing today, 2 upcoming, open")
+        XCTAssertTrue(app.staticTexts["Pack the bags"].exists, "this folder keeps its later tasks")
+        shot("74 today only")
+
+        let link = app.buttons["2 upcoming in Personal"]
+        reach(link)
+        link.tap()
+        XCTAssertTrue(app.staticTexts["Pay rent"].waitForExistence(timeout: 5))
+        XCTAssertEqual(upcoming.value as? String, "3, open")
+        XCTAssertTrue(app.staticTexts["Tomorrow"].exists)
+        XCTAssertEqual(app.staticTexts.matching(identifier: "Pack the bags").count, 1, "never twice")
+        Thread.sleep(forTimeInterval: 1)
+        shot("75 upcoming")
+
+        // Without its date it belongs to now, so it goes back to its folder.
+        let rent = app.staticTexts["Pay rent"]
+        reach(rent)
+        rent.tap()
+        let date = app.switches["dateToggle"].firstMatch
+        for _ in 0..<4 where !(date.exists && date.isHittable) { app.swipeUp() }
+        toggle("dateToggle").tap()
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.buttons["save"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(folder("Personal").value as? String, "1 left, open")
+        XCTAssertEqual(upcoming.value as? String, "2, open")
+    }
+
+    func testChoosingWhatShows() {
+        launch("-todo", "-upcoming")
+        shows("Return the parcel")
+        app.buttons["sectionMenu"].tap()
+        XCTAssertTrue(app.buttons["Folders"].waitForExistence(timeout: 5))
+        shot("76 section menu")
+        app.buttons["Folders"].tap()
+        XCTAssertTrue(app.buttons["Lists"].waitForExistence(timeout: 5), "the menu stays open for the next choice")
+        app.buttons["Lists"].tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.95)).tap()
+        XCTAssertTrue(folder("Personal").waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Groceries"].exists)
+        shows("Return the parcel")
+        XCTAssertEqual(app.buttons["sectionMenu"].value as? String, "2 hidden")
+        shot("77 folders hidden")
+    }
+
+    func testAFolderKeepsItsLaterTasksWhenAsked() {
+        launch("-todo", "-upcoming", "-dark")
+        app.buttons["Options for Personal"].tap()
+        app.buttons["Edit folder"].tap()
+        let choice = app.switches["keepsUpcoming"].firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !choice.isHittable { app.swipeUp() }
+        XCTAssertEqual(toggle("keepsUpcoming").value as? String, "0")
+        toggle("keepsUpcoming").tap()
+        shot("78 folder choice")
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.staticTexts["Pay rent"].waitForExistence(timeout: 5))
+        shot("79 later tasks in the folder")
+    }
 }

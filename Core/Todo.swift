@@ -197,6 +197,16 @@ public struct TodoSections: Equatable, Sendable {
         done.sort { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
     }
 
+    public func has(_ part: TodoPart) -> Bool {
+        switch part {
+        case .today: !today.isEmpty
+        case .folders: !folders.isEmpty
+        case .lists: !lists.isEmpty
+        case .upcoming: !upcoming.isEmpty
+        case .done: !done.isEmpty
+        }
+    }
+
     /// Earliest first, then the most important. To-dos without a date come last. Ticking one does not move it.
     private static func order(_ a: TodoItem, _ b: TodoItem) -> Bool {
         let first = a.due ?? .distantFuture, second = b.due ?? .distantFuture

@@ -71,6 +71,8 @@ final class AppModel {
     @ObservationIgnored private var vaultData: AppData?
     /// The app was opened and has not yet looked whether to start the routine.
     @ObservationIgnored private var isJustOpened = true
+    /// Changes at midnight, so whatever is sorted by day moves by itself while the app is open.
+    private(set) var today = Calendar.current.startOfDay(for: .now)
 
     private init() {
         if TestSupport.isOn {
@@ -122,6 +124,8 @@ final class AppModel {
     /// Called a few times a second while the app is open.
     func tick() {
         let now = Date.now
+        let day = calendar.startOfDay(for: now)
+        if day != today { withAnimation(.smooth) { today = day } }
         showEvents(at: now)
         var copy = data
         let hasNews = copy.refresh(now: now, calendar: calendar)
@@ -140,8 +144,14 @@ final class AppModel {
     // MARK: Routine
 
     var run: RoutineRun? { data.run }
-    var todaysTasks: [RoutineTask] { data.tasks(on: .now, calendar: calendar) }
-    var todaysProfile: RoutineProfile { data.profile(on: .now, calendar: calendar) }
+    var todaysTasks: [RoutineTask] {
+        _ = today
+        return data.tasks(on: .now, calendar: calendar)
+    }
+    var todaysProfile: RoutineProfile {
+        _ = today
+        return data.profile(on: .now, calendar: calendar)
+    }
 
     func useProfile(_ id: UUID) { change { $0.use(id, now: .now, calendar: calendar) } }
 
@@ -232,7 +242,10 @@ final class AppModel {
 
     // MARK: Water
 
-    var waterToday: Int { data.waterML(on: .now, calendar: calendar) }
+    var waterToday: Int {
+        _ = today
+        return data.waterML(on: .now, calendar: calendar)
+    }
     func setWater(ml: Int) { change { $0.setWater(ml: ml, on: .now, calendar: calendar) } }
 
     // MARK: To-do

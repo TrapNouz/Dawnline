@@ -6,37 +6,52 @@ struct TodoScreen: View {
     @State private var showsDone = false
 
     var body: some View {
+        // Reading the day makes the page sort itself again at midnight.
+        let today = model.today
         let sections = TodoSections(model.data, now: .now, calendar: model.calendar)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Today").font(.largeTitle.weight(.bold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
-                    Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.body).foregroundStyle(Palette.soft)
+        ScrollViewReader { scroller in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 26) {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Today").font(.largeTitle.weight(.bold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
+                            Text(today.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.body).foregroundStyle(Palette.soft)
+                        }
+                        .padding(.leading, 16)
+                        .padding(.top, 12)
+                        Spacer(minLength: 8)
+                        if !isEmpty { SectionMenu() }
+                    }
+                    .padding(.trailing, 4)
+                    .padding(.top, 8)
+
+                    if isEmpty {
+                        ContentUnavailableView {
+                            Label("Nothing to do yet", systemImage: "checklist")
+                        } description: {
+                            Text("Add a reminder, a to-do, a list or a folder.")
+                        } actions: {
+                            Button("Add a to-do") { model.sheet = .newTodo(folder: nil) }.buttonStyle(MorphButtonStyle(kind: .tonal, height: 52)).frame(width: 200)
+                        }
+                        .padding(.top, 60)
+                    } else {
+                        content(sections) {
+                            withAnimation(.smooth) {
+                                model.change {
+                                    $0.todoView.show(.upcoming, true)
+                                    $0.todoView.opensUpcoming = true
+                                }
+                            }
+                            Task {
+                                try? await Task.sleep(for: .milliseconds(80))
+                                withAnimation(.smooth(duration: 0.5)) { scroller.scrollTo(TodoPart.upcoming, anchor: .top) }
+                            }
+                        }
+                    }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 20)
-
-                if model.data.todos.isEmpty && model.data.lists.isEmpty && model.data.folders.isEmpty {
-                    ContentUnavailableView {
-                        Label("Nothing to do yet", systemImage: "checklist")
-                    } description: {
-                        Text("Add a reminder, a to-do, a list or a folder.")
-                    } actions: {
-                        Button("Add a to-do") { model.sheet = .newTodo(folder: nil) }.buttonStyle(MorphButtonStyle(kind: .tonal, height: 52)).frame(width: 200)
-                    }
-                    .padding(.top, 60)
-                } else {
-                    group("Reminders", sections.today)
-                    if !sections.folders.isEmpty {
-                        VStack(spacing: 10) { ForEach(sections.folders) { FolderGroup(section: $0) } }
-                    }
-                    ForEach(sections.lists) { list in ListGroup(list: list) }
-                    group("Upcoming", sections.upcoming)
-                    if !sections.done.isEmpty { doneGroup(sections.done) }
-                }
+                .padding(.bottom, 24)
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 24)
         }
         .scrollIndicators(.hidden)
         .coversStatusBar()
@@ -47,11 +62,41 @@ struct TodoScreen: View {
         }
     }
 
-    @ViewBuilder private func group(_ title: LocalizedStringKey, _ items: [TodoItem]) -> some View {
-        if !items.isEmpty {
+    private var isEmpty: Bool { model.data.todos.isEmpty && model.data.lists.isEmpty && model.data.folders.isEmpty }
+
+    @ViewBuilder private func content(_ sections: TodoSections, openUpcoming: @escaping () -> Void) -> some View {
+        let view = model.data.todoView
+        let shown = TodoPart.allCases.filter { view.shows($0) && sections.has($0) }
+        if shown.isEmpty {
+            ContentUnavailableView {
+                Label("Nothing to show", systemImage: "eye.slash")
+            } description: {
+                Text(view.hidden.isEmpty ? "Everything is done." : "Some sections are hidden.")
+            } actions: {
+                if !view.hidden.isEmpty {
+                    Button("Show everything") { withAnimation(.smooth) { model.change { $0.todoView.hidden = [] } } }
+                        .buttonStyle(MorphButtonStyle(kind: .tonal, height: 52)).frame(width: 220)
+                }
+            }
+            .padding(.top, 60)
+        } else if shown.allSatisfy({ $0 == .upcoming || $0 == .done }) {
+            Text("Nothing for today").foregroundStyle(Palette.soft).padding(.horizontal, 16)
+        }
+        if shown.contains(.today) {
             VStack(alignment: .leading, spacing: 10) {
-                Text(title).sectionTitle().padding(.horizontal, 16)
-                rows(items)
+                Text("Reminders").sectionTitle().padding(.horizontal, 16)
+                rows(sections.today)
+            }
+        }
+        if shown.contains(.folders) {
+            VStack(spacing: 10) { ForEach(sections.folders) { FolderGroup(section: $0, openUpcoming: openUpcoming) } }
+        }
+        if shown.contains(.lists) { ForEach(sections.lists) { list in ListGroup(list: list) } }
+        if shown.contains(.upcoming) { UpcomingSection(items: sections.upcoming).id(TodoPart.upcoming) }
+        if shown.contains(.done) {
+            VStack(alignment: .leading, spacing: 10) {
+                FoldingTitle(title: "Done", count: sections.done.count, isOpen: showsDone) { showsDone.toggle() }
+                if showsDone { rows(sections.done) }
             }
         }
     }
@@ -61,25 +106,6 @@ struct TodoScreen: View {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in TodoRow(item: item, index: index, count: items.count) }
         }
     }
-
-    private func doneGroup(_ items: [TodoItem]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Button { withAnimation(.smooth) { showsDone.toggle() } } label: {
-                HStack {
-                    Text("Done").sectionTitle()
-                    Text("\(items.count)").foregroundStyle(Palette.soft)
-                    Spacer()
-                    Image(systemName: "chevron.down").font(.footnote.weight(.bold)).foregroundStyle(Palette.quietInk).rotationEffect(.degrees(showsDone ? 180 : 0))
-                }
-                .padding(.horizontal, 16)
-                .frame(minHeight: 44)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityValue(showsDone ? "Shown" : "Hidden")
-            if showsDone { rows(items) }
-        }
-    }
 }
 
 struct TodoRow: View {
@@ -87,6 +113,10 @@ struct TodoRow: View {
     let item: TodoItem
     let index: Int
     let count: Int
+    /// Where it goes on its day, for a row outside its folder.
+    var folder: TodoFolder?
+    /// False under a heading that already names the day.
+    var namesDay = true
 
     var body: some View {
         HStack(spacing: 14) {
@@ -102,6 +132,10 @@ struct TodoRow: View {
                             Text(item.title).foregroundStyle(Palette.ink)
                         }
                         .font(.body.weight(.medium))
+                        if let folder {
+                            Text("\(Image(systemName: folder.symbol)) \(folder.name)").font(.subheadline.weight(.medium)).foregroundStyle(folder.tint.ink)
+                                .accessibilityLabel("In \(folder.name)")
+                        }
                         if let detail { Text(detail).font(.subheadline).foregroundStyle(isLate ? Tint.pink.ink : Palette.soft) }
                     }
                     .opacity(item.isDone ? 0.65 : 1)
@@ -138,13 +172,13 @@ struct TodoRow: View {
     private var detail: String? {
         guard let due = item.due else { return item.notes.isEmpty ? nil : item.notes }
         var parts: [String] = []
-        if !model.calendar.isDateInToday(due) {
+        if namesDay, !model.calendar.isDateInToday(due) {
             parts.append(model.calendar.isDateInTomorrow(due) ? "Tomorrow" : model.calendar.isDateInYesterday(due) ? "Yesterday"
                          : due.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
         }
         if item.hasTime { parts.append(due.formatted(date: .omitted, time: .shortened)) }
         if item.repeats != .never { parts.append(item.repeats.label(for: due, calendar: model.calendar)) }
-        if parts.isEmpty { parts.append("Today") }
+        if parts.isEmpty { return namesDay ? "Today" : nil }
         return parts.joined(separator: ", ")
     }
 }
