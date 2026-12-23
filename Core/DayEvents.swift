@@ -34,6 +34,15 @@ public struct OwnEvent: Equatable, Sendable {
     public let isAllDay: Bool
 
     public static let scheme = "dawnline://"
+
+    public init(link: String, title: String, notes: String, start: Date, end: Date, isAllDay: Bool) {
+        self.link = link
+        self.title = title
+        self.notes = notes
+        self.start = start
+        self.end = end
+        self.isAllDay = isAllDay
+    }
 }
 
 extension AppData {
