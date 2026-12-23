@@ -59,7 +59,7 @@ struct FolderGroup: View {
     private var upcomingRow: some View {
         Button(action: openUpcoming) {
             HStack {
-                Label("\(section.upcomingCount) upcoming", systemImage: "calendar").font(.body.weight(.medium)).foregroundStyle(Palette.soft)
+                Label("See them in Upcoming", systemImage: "calendar").font(.body.weight(.medium)).foregroundStyle(Palette.soft)
                 Spacer(minLength: 8)
                 Image(systemName: "arrow.down").font(.footnote.weight(.bold)).foregroundStyle(Palette.quietInk)
             }

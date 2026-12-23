@@ -215,9 +215,9 @@ final class DawnlineUITests: XCTestCase {
         shows("2 left")
         chicken.tap()
         XCTAssertTrue(chicken.waitForNonExistence(timeout: 10), "a ticked item must leave this list")
-        XCTAssertTrue(app.buttons["Rice"].exists)
-        shows("1 left")
         shot("81 item gone")
+        XCTAssertTrue(app.buttons["Rice"].waitForExistence(timeout: 5), "only the ticked item may leave")
+        shows("1 left")
         // The other list keeps its ticked items.
         XCTAssertTrue(app.buttons["Oat milk"].exists)
     }
