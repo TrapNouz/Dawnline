@@ -11,6 +11,7 @@
 - The routine page greets by the time of day: morning, afternoon or evening.
 - A button at the top of the to-do page chooses which sections show.
 - Lists can remove items when they are done, for groceries and the like. A ticked item leaves after 2 seconds; tap it again to keep it.
+- **Copy my reminders** (Settings > Reminders): your open reminders become to-dos of Dawnline's own, for using one app instead of two. You choose the lists, and nothing is deleted from Reminders.
 - Over 500 new icons, 925 in all, and thousands of words that lead to them: "fix the fence" gets a gate, "bake cookies" a cake.
 - Fixed: some words led to the wrong icon. "Win" showed a wine glass and "leaves" a door.
 - Fixed: a name with "%%" in it made the tasks after it double in a connected Obsidian vault.

@@ -139,7 +139,8 @@ actor SampleEvents: EventSource {
 actor SampleReminders: ReminderSource {
     private var stored = [
         RemoteReminder(id: "1", listName: "Groceries", title: "Buy milk"), RemoteReminder(id: "2", listName: "Groceries", title: "Buy bread"),
-        RemoteReminder(id: "3", listName: "Family", title: "Call grandma", due: .now, priority: .high)
+        RemoteReminder(id: "3", listName: "Family", title: "Call grandma", due: .now, priority: .high),
+        RemoteReminder(id: "4", listName: "Family", title: "Water grandpa's plants", due: .now.addingTimeInterval(86400 * 3), extras: [.repeats])
     ]
 
     func hasAccess() -> Bool { true }

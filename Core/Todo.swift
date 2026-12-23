@@ -29,6 +29,8 @@ public struct TodoItem: Identifiable, Codable, Equatable, Sendable {
     public var folderID: UUID?
     /// Set when this to-do is one of Apple's reminders.
     public var reminderID: String?
+    /// The one of Apple's reminders this was copied from. The two have nothing to do with each other any more.
+    public private(set) var copiedFrom: String?
     /// Its line in the Obsidian vault.
     public var vaultID: String?
     /// The list it is in there.
@@ -72,6 +74,15 @@ public struct TodoItem: Identifiable, Codable, Equatable, Sendable {
         completedAt = reminder.completedAt
         listName = reminder.listName
         schedule(due: reminder.due, hasTime: reminder.hasTime, repeats: reminder.repeats)
+    }
+
+    /// Cuts the tie to its reminder.
+    mutating func becomeOwn() {
+        copiedFrom = reminderID
+        reminderID = nil
+        listName = nil
+        // Reminders has the next one already, which is copied by itself.
+        if isDone { repeats = .never }
     }
 
     /// The next date of a repeating to-do, after both its current date and the day it was done.

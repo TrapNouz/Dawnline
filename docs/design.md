@@ -37,6 +37,7 @@ Bottles can also be added outside the routine, from the start screen.
 
 **Apple's Reminders** (off by default)
 - Reminders is always right: changes made here are sent first, then its state is taken over.
+- Copying makes own to-dos and turns the connection off. Reminders stays as it was. What was copied is remembered, so copying or connecting again shows nothing twice.
 - Only fields that were changed are written, so places, subtasks and unusual repeats survive.
 - Icon, colour and folder exist only in Dawnline. A list becomes a folder once; moving a to-do to another folder here is kept.
 - Apple's app does the reminding for these, so nothing rings twice.

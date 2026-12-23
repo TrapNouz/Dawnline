@@ -405,6 +405,34 @@ final class AppModel {
         await syncReminders()
     }
 
+    enum OpenReminders {
+        case blocked, failed, found([RemoteReminder])
+    }
+
+    /// Everything in Reminders that could be copied.
+    func openReminders() async -> OpenReminders {
+        guard await reminders.askForAccess() else { return .blocked }
+        await sendToReminders()
+        guard let all = await reminders.reminders(hiding: [], known: []) else { return .failed }
+        return .found(data.newToCopy(all))
+    }
+
+    /// Copies the open reminders of these lists, as they are right now. Nil when Reminders can't be read.
+    func copyReminders(from lists: Set<String>) async -> [RemoteReminder]? {
+        await sendToReminders()
+        guard let all = await reminders.reminders(hiding: [], known: data.linkedReminders) else { return nil }
+        var copied: [RemoteReminder] = []
+        change(fromReminders: true) { copied = $0.copyReminders(all.filter { lists.contains($0.listID) }) }
+        if copied.contains(where: \.reminds) { Task { await askForNotifications() } }
+        return copied
+    }
+
+    /// Changes made here that are still on their way must arrive first, or copying would undo them.
+    private func sendToReminders() async {
+        await syncReminders()
+        while isSyncing { try? await Task.sleep(for: .milliseconds(50)) }
+    }
+
     func reminderLists() async -> [ReminderListInfo] { data.reminders.isOn ? await reminders.lists() : [] }
 
     /// Sends what was changed here first, then takes over what Reminders has.

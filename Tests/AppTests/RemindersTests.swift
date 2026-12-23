@@ -53,6 +53,27 @@ import DawnlineCore
         }
     }
 
+    /// The model with the real Reminders: the to-dos come in, and nothing changes there.
+    @Test func copyingLeavesRemindersAsTheyAre() async throws {
+        try await withList("Dawnline copy") { store, list, apple in
+            let id = try add("Lamp", to: list, in: store) { reminder in
+                reminder.dueDateComponents = DateComponents(year: 2027, month: 3, day: 4)
+                reminder.recurrenceRules = [EKRecurrenceRule(recurrenceWith: .weekly, interval: 2, end: nil)]
+            }
+            let all = try #require(await apple.reminders(hiding: [], known: []))
+            #expect(all.first { $0.id == id }?.extras == [.repeats])
+            #expect(all.first { $0.id == id }?.listID == list.calendarIdentifier)
+            var data = AppData()
+            data.copyReminders(all.filter { $0.listID == list.calendarIdentifier })
+            #expect(data.todos.map(\.title) == ["Lamp"])
+            let before = data
+            data.todos.removeAll()
+            #expect(data.reminderChanges(since: before).isEmpty)
+            let saved = try #require(EKEventStore().calendarItem(withIdentifier: id) as? EKReminder)
+            #expect(saved.title == "Lamp" && saved.recurrenceRules?.first?.interval == 2 && !saved.isCompleted)
+        }
+    }
+
     @Test func sendsChangesAndKeepsWhatItDoesNotKnow() async throws {
         try await withList("Dawnline home") { store, list, apple in
             let id = try add("Lamp", to: list, in: store) { reminder in

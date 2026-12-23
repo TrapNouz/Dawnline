@@ -495,6 +495,43 @@ final class DawnlineUITests: XCTestCase {
         shot("42 reminders as folders")
     }
 
+    func testCopyingMyReminders() {
+        launch("-empty", "-todo")
+        app.buttons["Routine"].tap()
+        openSettings("Reminders")
+        app.buttons["copyReminders"].tap()
+        XCTAssertTrue(app.buttons["Copy 4 reminders"].waitForExistence(timeout: 5))
+        shot("A6 copy my reminders")
+        toggle("copy-Groceries").tap()
+        XCTAssertTrue(app.buttons["Copy 2 reminders"].waitForExistence(timeout: 3))
+        app.buttons["copyNow"].tap()
+        shows("2 reminders copied")
+        shows("Water grandpa's plants")
+        shot("A7 reminders copied")
+        app.buttons["copyDone"].tap()
+
+        // Once more: only what was left out before.
+        XCTAssertTrue(app.buttons["copyReminders"].waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle("syncReminders").value as? String, "0")
+        app.buttons["copyReminders"].tap()
+        XCTAssertTrue(app.buttons["Copy 2 reminders"].waitForExistence(timeout: 5))
+        app.buttons["copyNow"].tap()
+        shows("2 reminders copied")
+        app.buttons["copyDone"].tap()
+        app.buttons["copyReminders"].tap()
+        shows("Nothing to copy")
+        app.buttons["Close"].firstMatch.tap()
+
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Done"].tap()
+        app.buttons["To-do"].tap()
+        XCTAssertTrue(folder("Family").waitForExistence(timeout: 5))
+        XCTAssertTrue(folder("Groceries").exists)
+        folder("Groceries").tap()
+        XCTAssertTrue(app.buttons["Mark Buy milk done"].waitForExistence(timeout: 5))
+        shot("A8 copied reminders in To-do")
+    }
+
     // MARK: Calendar
 
     func testTodaysEventsShowUnderTheRoutine() {
