@@ -56,13 +56,16 @@ final class DawnlineUITests: XCTestCase {
         return inner.exists ? inner : row
     }
 
-    /// Switches it on and makes sure it is: a busy simulator now and then loses a tap.
-    private func turnOn(_ identifier: String) {
+    /// Taps the switch and makes sure it took it: a busy simulator now and then loses a tap.
+    private func turnOn(_ identifier: String) { turn(identifier, to: "1") }
+    private func turnOff(_ identifier: String) { turn(identifier, to: "0") }
+
+    private func turn(_ identifier: String, to value: String) {
         toggle(identifier).tap()
-        let isOn = NSPredicate(format: "value == '1'")
-        if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: isOn, object: toggle(identifier))], timeout: 3) == .completed { return }
+        let isDone = NSPredicate(format: "value == %@", value)
+        if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: isDone, object: toggle(identifier))], timeout: 3) == .completed { return }
         XCTContext.runActivity(named: "The first tap on \(identifier) was lost") { _ in toggle(identifier).tap() }
-        XCTAssertEqual(toggle(identifier).value as? String, "1", "\(identifier) does not switch on")
+        XCTAssertEqual(toggle(identifier).value as? String, value, "\(identifier) does not switch")
     }
 
     func testMorningFromStartToFinish() {
@@ -951,7 +954,7 @@ final class DawnlineUITests: XCTestCase {
         rent.tap()
         let date = app.switches["dateToggle"].firstMatch
         for _ in 0..<4 where !(date.exists && date.isHittable) { app.swipeUp() }
-        turnOn("dateToggle")
+        turnOff("dateToggle")
         app.buttons["save"].tap()
         XCTAssertTrue(app.buttons["save"].waitForNonExistence(timeout: 5))
         XCTAssertEqual(folder("Personal").value as? String, "1 left, open")
