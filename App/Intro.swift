@@ -62,7 +62,7 @@ struct IntroView: View {
     }
 
     private var promise: some View {
-        Text("Give each task its own time. When that time is up, the next one starts by itself. Finish early, and the rest is free time.")
+        Text("Give each task its own time. After it comes a short cooldown, as long as you like, and then the next one starts by itself.")
             .foregroundStyle(Palette.soft)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)

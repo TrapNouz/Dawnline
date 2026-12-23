@@ -77,20 +77,19 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
         #expect(over.isOver && !over.isPaused)
     }
 
-    @Test func freeTimeCanBePausedToo() {
-        var run = newRun()
+    @Test func aCooldownCanBePausedToo() {
+        var run = cooling(180)
         run.markDone(stretch.id, at: after(2))
         run.pause(at: after(3))
         run.resume(at: after(13))
         #expect(run.isResting && run.remaining(at: after(13)) == 120)
     }
 
-    @Test func aPausedRunIsSavedAndSendsNothing() throws {
+    @Test func aPausedRunIsSaved() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
         var data = AppData(tasks: [stretch, shower, eat], run: newRun())
         data.run?.pause(at: after(1))
-        #expect(NotificationPlan.make(for: data, now: after(1), calendar: calendar).isEmpty)
         #expect(try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(data)) == data)
         data.refresh(now: after(60), calendar: calendar)
         #expect(data.run?.isPaused == true, "an hour is fine")
@@ -98,25 +97,86 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
         #expect(data.run == nil, "the next day starts fresh")
     }
 
-    @Test func finishingEarlyGivesFreeTimeThenMovesOn() {
-        var run = newRun()
+    /// 5, 10 and 12 minutes, with a cooldown between them.
+    private func cooling(_ seconds: Int) -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], cooldown: seconds, now: start)! }
+
+    @Test func doneStartsTheCooldownAndDropsTheTimeThatWasLeft() {
+        var run = cooling(60)
         run.markDone(stretch.id, at: after(2))
         #expect(run.isResting)
         #expect(run.current == stretch)
-        #expect(run.remaining(at: after(2)) == 180)
-        run.catchUp(to: after(5))
-        #expect(run.current == shower)
-        #expect(!run.isResting)
         #expect(run.finished == [stretch.id])
+        #expect(run.remaining(at: after(2)) == 60, "not the three minutes that were left")
+        #expect(run.progress(at: after(2.5)) == 0.5)
+        #expect(run.expectedEnd == after(3 + 10 + 1 + 12))
+        run.catchUp(to: after(2.9))
+        #expect(run.isResting)
+        run.catchUp(to: after(3))
+        #expect(!run.isResting && run.current == shower)
+        #expect(run.endsAt == after(13))
     }
 
-    @Test func startingTheNextTaskEarlyPullsEverythingForward() {
+    @Test func aTaskWhoseTimeIsUpGetsACooldownToo() {
+        var run = cooling(120)
+        #expect(run.upcoming.map(\.start) == [after(7), after(19)])
+        #expect(run.expectedEnd == after(31))
+        run.catchUp(to: after(5))
+        #expect(run.isResting && run.current == stretch && run.finished.isEmpty)
+        #expect(run.remaining(at: after(5)) == 120)
+        #expect(run.upcoming.map(\.start) == [after(7), after(19)], "nothing moves")
+        run.catchUp(to: after(18))
+        #expect(run.isResting && run.current == shower, "right after the app was closed for a while")
+        run.catchUp(to: after(500))
+        #expect(run.endedAt == after(31), "and none after the last task")
+    }
+
+    @Test func withoutACooldownTheNextTaskStartsAtOnce() {
         var run = newRun()
         run.markDone(stretch.id, at: after(2))
+        #expect(!run.isResting && run.current == shower)
+        #expect(run.finished == [stretch.id])
+        #expect(run.endsAt == after(12))
+    }
+
+    @Test func aCooldownCanBeLongerOrCutShort() {
+        var run = cooling(60)
+        run.markDone(stretch.id, at: after(2))
+        run.addMinute(to: stretch.id, at: after(2.5))
+        #expect(run.isResting && run.endsAt == after(4))
         run.startNext(after: stretch.id, at: after(3))
-        #expect(run.current == shower)
+        #expect(run.current == shower && !run.isResting)
         #expect(run.endsAt == after(13))
-        #expect(run.expectedEnd == after(25))
+        #expect(run.expectedEnd == after(26))
+        run.startNext(after: shower.id, at: after(4))
+        #expect(run.current == eat && !run.isResting, "skipping goes straight on")
+        run.markDone(eat.id, at: after(5))
+        #expect(run.endedAt == after(5))
+    }
+
+    @Test func changingTheCooldownCountsFromTheNextOne() {
+        var data = AppData(tasks: [stretch, shower, eat], run: cooling(60))
+        #expect(data.minutes(of: data.tasks) == 29)
+        data.run?.markDone(stretch.id, at: after(2))
+        data.setCooldown(300)
+        #expect(data.run?.endsAt == after(3), "the one going on stays")
+        #expect(data.run?.expectedEnd == after(3 + 10 + 5 + 12))
+        #expect(data.minutes(of: data.tasks) == 37)
+        #expect(data.minutes(of: []) == 0)
+        data.setCooldown(30)
+        #expect(data.minutes(of: [stretch, shower]) == 16, "half a minute counts as one")
+    }
+
+    @Test func aRunSavedBeforeCooldownsStillOpens() throws {
+        let data = AppData(tasks: [stretch], run: newRun())
+        var object = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(data)) as? [String: Any])
+        var run = try #require(object["run"] as? [String: Any])
+        run["cooldown"] = nil
+        object["run"] = run
+        object["running"] = nil
+        let old = try JSONDecoder().decode(AppData.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(old.running == RunSettings())
+        #expect(old.run?.cooldown == 60)
+        #expect(old.run?.endsAt == data.run?.endsAt)
     }
 
     @Test func addingAMinutePushesEverythingBack() {
@@ -347,6 +407,62 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
         #expect(plan.count == 64)
         #expect(plan.filter { $0.id.hasPrefix(NotificationPlan.todoPrefix) }.first?.title == "1")
         #expect(Set(plan.map(\.id)).count == 64)
+    }
+}
+
+@Suite struct RunNotificationTests {
+    private func plan(_ data: AppData, at now: Date) -> [PlannedNotification] { NotificationPlan.make(for: data, now: now, calendar: calendar) }
+    private func data(cooldown: Int) -> AppData {
+        var data = AppData(tasks: [stretch, shower], run: RoutineRun(tasks: [stretch, shower], cooldown: cooldown, now: start))
+        data.running.cooldown = cooldown
+        return data
+    }
+
+    @Test func saysWhenATaskIsOverAndWhenTheNextStarts() {
+        var data = data(cooldown: 120)
+        #expect(plan(data, at: after(1)).map(\.trigger) == [.at(after(5)), .at(after(7)), .at(after(17))])
+        #expect(plan(data, at: after(1)).map(\.title) == ["Stretch: time is up", "Shower", "Routine finished"])
+        #expect(plan(data, at: after(1)).first?.body == "Shower starts in 2 min.")
+        data.run?.markDone(stretch.id, at: after(2))
+        #expect(plan(data, at: after(2)).map(\.trigger) == [.at(after(4)), .at(after(14))], "the person knows it is done")
+        #expect(plan(self.data(cooldown: 0), at: after(1)).map(\.trigger) == [.at(after(5)), .at(after(15))])
+    }
+
+    @Test func aPauseRemindsEveryFiveMinutes() {
+        var data = data(cooldown: 60)
+        data.run?.pause(at: after(2))
+        let all = plan(data, at: after(2))
+        #expect(all.count == 24)
+        #expect(all.first?.trigger == .at(after(7)))
+        #expect(all.dropFirst().first?.trigger == .at(after(12)))
+        #expect(all.last?.trigger == .at(after(122)))
+        #expect(all.first?.title == "Your routine is paused")
+        #expect(all.first?.body == "3 min left for Stretch. Tap to go on.")
+        #expect(all.allSatisfy { $0.id.hasPrefix(NotificationPlan.pausedPrefix) && $0.id.hasPrefix(NotificationPlan.runPrefix) })
+        // Looking at the app without going on does not start the five minutes again.
+        #expect(plan(data, at: after(8)).first?.trigger == .at(after(12)))
+
+        var off = data
+        off.running.remindsWhenPaused = false
+        #expect(plan(off, at: after(2)).isEmpty)
+        data.run?.resume(at: after(20))
+        #expect(!plan(data, at: after(20)).contains { $0.id.hasPrefix(NotificationPlan.pausedPrefix) })
+
+        data.run?.markDone(stretch.id, at: after(20))
+        data.run?.pause(at: after(20.5))
+        #expect(plan(data, at: after(21)).first?.body == "Shower is next. Tap to go on.")
+    }
+
+    @Test func aLongRoutineLeavesRoom() {
+        let tasks = (1...40).map { RoutineTask(name: "\($0)", symbol: "s", minutes: 5) }
+        var data = AppData(tasks: tasks, run: RoutineRun(tasks: tasks, cooldown: 60, now: start), morning: MorningSettings(reminds: true, repeats: true))
+        data.todos = (1...40).map { TodoItem(title: "\($0)", due: after(Double($0) * 60), hasTime: true, reminds: true) }
+        let all = plan(data, at: start)
+        #expect(all.count <= NotificationPlan.limit)
+        #expect(Set(all.map(\.id)).count == all.count)
+        #expect(all.filter { $0.id.hasPrefix(NotificationPlan.todoPrefix) }.count >= 16)
+        data.run?.pause(at: start)
+        #expect(plan(data, at: start).count <= NotificationPlan.limit)
     }
 }
 

@@ -263,7 +263,7 @@ final class AppModel {
         guard !tasks.isEmpty else { return }
         withAnimation(.smooth(duration: 0.5)) {
             change {
-                $0.run = RoutineRun(tasks: tasks, now: .now)
+                $0.run = RoutineRun(tasks: tasks, cooldown: $0.running.cooldown, now: .now)
                 $0.morning.lastStart = .now
             }
         }
@@ -590,7 +590,7 @@ final class AppModel {
         guard data.events.isOn || !events.isEmpty else { return }
         let left = data.events.isOn ? readEvents.left(at: now, calendar: calendar) : []
         if left != events { withAnimation(.smooth) { events = left } }
-        let next = left.firstClash(startingAt: now, minutes: todaysTasks.reduce(0) { $0 + $1.minutes })
+        let next = left.firstClash(startingAt: now, minutes: data.minutes(of: todaysTasks))
         if next != clash { withAnimation(.smooth) { clash = next } }
         if let eventsDay, eventsDay != calendar.startOfDay(for: now) {
             self.eventsDay = nil
@@ -733,7 +733,7 @@ final class AppModel {
         // Something is waiting to be sent, but on a new iPhone nobody may have been asked yet.
         let isNeeded = data.hasSeenIntro && !NotificationPlan.make(for: data, now: .now, calendar: calendar).isEmpty
         notificationsBlocked = isNeeded ? !(await Notifications.ask()) : await Notifications.isBlocked()
-        await Notifications.clearMornings()
+        await Notifications.clearAnswered()
         updateNotifications(force: true)
     }
 

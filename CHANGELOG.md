@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0
+
+- A cooldown between tasks. Tapping Done no longer waits for the rest of the task's time: your cooldown starts, and then the next task. Choose how long in Settings or Edit routine, from 30 seconds to 30 minutes, or Off. It is 1 minute at first.
+- While a cooldown runs you can add a minute or start the next task right away. Skip still goes straight on.
+- When a task's time runs out, a notification says so and when the next one starts.
+- A paused routine reminds you every 5 minutes, for up to 2 hours, until you go on. Settings can switch that off.
+- The length of a routine, on the start page and in Calendar, now counts the cooldowns.
+
 ## 1.4.0
 
 - Packs: put your routines in a file and send it to anyone with Dawnline. Tapping a pack shows what is in it first; then its routines become profiles, join a routine you have, or replace one. Settings > Packs.

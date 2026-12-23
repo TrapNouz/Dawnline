@@ -83,6 +83,7 @@ public struct AppData: Codable, Equatable, Sendable {
     public var todos: [TodoItem]
     public var lists: [TodoList]
     public var morning: MorningSettings
+    public var running = RunSettings()
     /// Shows ready-made routines on the start screen. Off until the person asks for it.
     public var suggestsPresets = false
     public var folders: [TodoFolder] = []
@@ -126,6 +127,7 @@ public struct AppData: Codable, Equatable, Sendable {
         todos = try values.decode([TodoItem].self, forKey: .todos)
         lists = try values.decode([TodoList].self, forKey: .lists)
         morning = try values.decode(MorningSettings.self, forKey: .morning)
+        running = try values.decodeIfPresent(RunSettings.self, forKey: .running) ?? RunSettings()
         suggestsPresets = try values.decodeIfPresent(Bool.self, forKey: .suggestsPresets) ?? false
         folders = try values.decodeIfPresent([TodoFolder].self, forKey: .folders) ?? []
         bin = try values.decodeIfPresent([BinItem].self, forKey: .bin) ?? []
@@ -146,6 +148,20 @@ public struct AppData: Codable, Equatable, Sendable {
     public func tasks(on date: Date, calendar: Calendar) -> [RoutineTask] {
         let weekday = calendar.component(.weekday, from: date)
         return tasks(in: profile(on: date, calendar: calendar).id).filter { $0.weekdays.contains(weekday) }
+    }
+
+    /// How long these take one after another, in seconds, with the cooldowns between them.
+    public func duration(of tasks: [RoutineTask]) -> TimeInterval {
+        tasks.reduce(0) { $0 + $1.duration } + Double(max(0, tasks.count - 1) * running.cooldown)
+    }
+
+    /// The same in minutes, rounded up.
+    public func minutes(of tasks: [RoutineTask]) -> Int { Int((duration(of: tasks) / 60).rounded(.up)) }
+
+    /// Also counts for a routine that is going, from its next cooldown on.
+    public mutating func setCooldown(_ seconds: Int) {
+        running.cooldown = max(0, seconds)
+        run?.cooldown = running.cooldown
     }
 
     /// Moves the run and repeating to-dos to where they should be now. Returns true when something changed.

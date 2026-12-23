@@ -16,9 +16,15 @@ public struct PlannedNotification: Equatable, Sendable {
 public enum NotificationPlan {
     public static let limit = 64
     public static let runPrefix = "run."
+    public static let pausedPrefix = "run.paused."
     public static let morningPrefix = "morning."
     public static let todoPrefix = "todo."
     public static let repeatMinutes = 2
+    public static let pausedMinutes = 5
+    /// Two hours' worth. After that the routine was probably forgotten on purpose.
+    static let pausedCount = 24
+    /// The most a routine that is going plans ahead. More follow whenever the app is open.
+    static let runCount = 30
     private static let title = "Your routine is starting"
     /// An hour's worth. iOS has no "until opened", so each one is planned ahead.
     static let repeatCount = 30
@@ -28,12 +34,11 @@ public enum NotificationPlan {
     public static func make(for data: AppData, now: Date, calendar: Calendar) -> [PlannedNotification] {
         var plan: [PlannedNotification] = []
 
-        if let run = data.run, !run.isOver, !run.isPaused {
-            for (task, start) in run.upcoming.prefix(24) where start > now {
-                plan.append(.init(id: runPrefix + task.id.uuidString, title: task.name, body: "\(task.minutes) min, starting now.", trigger: .at(start)))
-            }
-            if run.expectedEnd > now {
-                plan.append(.init(id: runPrefix + "end", title: "Routine finished", body: "That was the last task.", trigger: .at(run.expectedEnd)))
+        if let run = data.run, !run.isOver {
+            if run.isPaused {
+                if data.running.remindsWhenPaused { plan += pauses(of: run, now: now) }
+            } else {
+                plan += steps(of: run, now: now).prefix(runCount)
             }
         }
 
@@ -54,12 +59,39 @@ public enum NotificationPlan {
         return plan
     }
 
+    /// The end of each task, and the start of the next one after its cooldown.
+    private static func steps(of run: RoutineRun, now: Date) -> [PlannedNotification] {
+        var plan: [PlannedNotification] = []
+        var last = run.current, end = run.isResting ? nil : run.endsAt
+        for (task, start) in run.upcoming {
+            if let end, run.cooldown > 0 {
+                plan.append(.init(id: runPrefix + last.id.uuidString + ".over", title: "\(last.name): time is up",
+                                  body: "\(task.name) starts in \(RunSettings.text(run.cooldown)).", trigger: .at(end)))
+            }
+            plan.append(.init(id: runPrefix + task.id.uuidString, title: task.name, body: "\(task.minutes) min, starting now.", trigger: .at(start)))
+            (last, end) = (task, start.addingTimeInterval(task.duration))
+        }
+        plan.append(.init(id: runPrefix + "end", title: "Routine finished", body: "That was the last task.", trigger: .at(run.expectedEnd)))
+        return plan.filter { if case .at(let date) = $0.trigger { date > now } else { true } }
+    }
+
+    /// Every five minutes until the routine goes on.
+    private static func pauses(of run: RoutineRun, now: Date) -> [PlannedNotification] {
+        guard let paused = run.pausedAt else { return [] }
+        let left = Int((run.remaining(at: paused) / 60).rounded(.up))
+        let body = run.isResting ? "\(run.next?.name ?? run.current.name) is next. Tap to go on." : "\(left) min left for \(run.current.name). Tap to go on."
+        return (1...pausedCount).compactMap { turn in
+            let time = paused.addingTimeInterval(Double(turn * pausedMinutes) * 60)
+            return time > now ? .init(id: "\(pausedPrefix)\(turn)", title: "Your routine is paused", body: body, trigger: .at(time)) : nil
+        }
+    }
+
     /// One a week for each day with tasks, so mornings keep coming when the app is not opened for a while.
     /// A weekday with an exception soon gets its dates one by one instead, since a weekly one can't skip a week.
     private static func mornings(for data: AppData, now: Date, calendar: Calendar) -> [PlannedNotification] {
         guard data.morning.reminds else { return [] }
         let today = calendar.startOfDay(for: now), isAnswered = data.morningIsAnswered(at: now, calendar: calendar)
-        func text(_ tasks: [RoutineTask]) -> String { "\(tasks[0].name) is first. \(tasks.reduce(0) { $0 + $1.minutes }) min in all. Tap to start." }
+        func text(_ tasks: [RoutineTask]) -> String { "\(tasks[0].name) is first. \(data.minutes(of: tasks)) min in all. Tap to start." }
 
         return (0..<7).flatMap { offset -> [PlannedNotification] in
             let days = (0...4).compactMap { calendar.date(byAdding: .day, value: offset + $0 * 7, to: today) }

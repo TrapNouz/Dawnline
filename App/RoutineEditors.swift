@@ -96,7 +96,7 @@ struct TaskEditor: View {
                 StepRow(title: "Time to finish", value: "\(minutes) min", amount: $minutes, range: 1...180).tile(isWater ? 2 : 0, of: isWater ? 3 : 1)
             }
             Text(isWater ? "That is \(WaterText.litres(bottleML * goal)) L a day. You can add bottles any time."
-                         : "The next task starts when this time is up. Finish early and the rest is free time.")
+                         : "When this time is up or you tap Done, your cooldown starts. Then comes the next task.")
                 .font(.subheadline)
                 .foregroundStyle(Palette.soft)
                 .contentTransition(.opacity)
@@ -180,6 +180,18 @@ struct DoneButton: View {
 }
 
 /// The whole routine of one profile: drag to reorder, swipe to delete, tap to change.
+/// How long the break between two tasks is. The same everywhere.
+struct CooldownPicker: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Picker("Cooldown", selection: Binding(get: { model.data.running.cooldown }, set: { new in withAnimation(.smooth) { model.change { $0.setCooldown(new) } } })) {
+            ForEach(RunSettings.cooldowns, id: \.self) { Text($0 == 0 ? "Off" : RunSettings.text($0)).tag($0) }
+        }
+        .accessibilityIdentifier("cooldown")
+    }
+}
+
 struct RoutineEditor: View {
     @Environment(AppModel.self) private var model
     @State private var editing: RoutineTask?
@@ -227,6 +239,11 @@ struct RoutineEditor: View {
                     Button("Add a task", systemImage: "plus") { adding = true }
                 } footer: {
                     Text("Touch and hold a task to move it. Changes apply the next time you start.")
+                }
+                Section {
+                    CooldownPicker()
+                } footer: {
+                    Text("The break between two tasks. You can cut it short or add a minute while it runs.")
                 }
                 if !model.data.usesProfiles {
                     Section {

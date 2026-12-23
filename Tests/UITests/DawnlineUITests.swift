@@ -78,7 +78,8 @@ final class DawnlineUITests: XCTestCase {
         shot("02 water")
         app.buttons["done"].tap()
         XCTAssertTrue(app.buttons["Start Stretch now"].waitForExistence(timeout: 5))
-        shot("03 free time")
+        shows("Cooldown")
+        shot("03 cooldown")
         app.buttons["Start Stretch now"].tap()
         shows("Stretch")
         app.buttons["Skip"].tap()
@@ -163,9 +164,53 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["resume"].tap()
         XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
         shows("Stretch")
-        XCTAssertTrue(timer.label.hasSuffix("starts"), timer.label)
+        XCTAssertTrue(timer.label.hasSuffix("then Shower"), timer.label)
         XCTAssertTrue(app.buttons["Pause"].exists)
         shot("93 resumed")
+    }
+
+    /// Done drops the time that was left. The cooldown is as long as the person chose, and can be changed while it runs.
+    func testTheCooldownBetweenTasks() {
+        launch("-running")
+        shows("Stretch")
+        let timer = app.descendants(matching: .any)["timer"].firstMatch
+        XCTAssertTrue(timer.label.hasPrefix("2 minutes"), timer.label)
+        app.buttons["done"].tap()
+        shows("Cooldown")
+        XCTAssertFalse(timer.label.hasPrefix("2 minutes"), "the time that was left has to go: \(timer.label)")
+        XCTAssertTrue(timer.label.hasSuffix("until Shower starts"), timer.label)
+        app.buttons["Add 1 minute"].tap()
+        XCTAssertTrue(timer.label.hasPrefix("1 minute"), timer.label)
+        shot("B1 cooldown")
+        app.buttons["Pause"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'left of your cooldown'")).firstMatch.waitForExistence(timeout: 5))
+        shot("B2 cooldown paused")
+        app.buttons["resume"].tap()
+        XCTAssertTrue(app.buttons["Start Shower now"].waitForExistence(timeout: 5))
+        app.buttons["Start Shower now"].tap()
+        shows("Shower")
+        XCTAssertTrue(timer.waitForExistence(timeout: 5) && timer.label.hasSuffix("until your cooldown, then Get dressed"), timer.label)
+    }
+
+    func testChoosingTheCooldown() {
+        launch("-dark")
+        app.buttons["Settings"].tap()
+        let choice = app.buttons["cooldown"].firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !choice.isHittable { app.swipeUp() }
+        shot("B3 cooldown setting")
+        choice.tap()
+        XCTAssertTrue(app.buttons["Off"].waitForExistence(timeout: 5))
+        shot("B4 cooldown choices")
+        app.buttons["Off"].tap()
+        turnOff("remindsWhenPaused")
+        app.buttons["Done"].tap()
+        shows("5 tasks, 34 min")
+        app.buttons["start"].tap()
+        shows("Drink water")
+        app.buttons["done"].tap()
+        shows("Stretch")
+        XCTAssertFalse(app.staticTexts["Cooldown"].exists, "without a cooldown the next task starts at once")
     }
 
     func testAddingAWaterTask() {
@@ -294,7 +339,7 @@ final class DawnlineUITests: XCTestCase {
     /// The real thing: the app is closed, iOS shows the notification, and a tap on it starts the routine.
     func testTheStartTimeSendsANotification() {
         launch("-notify")
-        shows("5 tasks, 34 min")
+        shows("5 tasks, 38 min with cooldowns")
         app.buttons["Settings"].tap()
         turnOn("startTime")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -501,6 +546,8 @@ final class DawnlineUITests: XCTestCase {
         shows("Nothing planned for today")
         XCTAssertFalse(app.staticTexts["Ready-made routines"].exists)
         app.buttons["Settings"].tap()
+        let choice = app.switches["suggestsPresets"].firstMatch
+        for _ in 0..<4 where !(choice.exists && choice.isHittable) { app.swipeUp() }
         XCTAssertEqual(toggle("suggestsPresets").value as? String, "0")
         turnOn("suggestsPresets")
         shot("28 settings")
@@ -511,7 +558,7 @@ final class DawnlineUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Quick start'")).firstMatch.tap()
         shot("30 preset")
         app.buttons["addPreset"].tap()
-        shows("4 tasks, 10 min")
+        shows("4 tasks, 13 min with cooldowns")
     }
 
     // MARK: Folders
@@ -810,12 +857,12 @@ final class DawnlineUITests: XCTestCase {
 
     func testSwitchingProfiles() {
         launch("-profiles")
-        shows("5 tasks, 34 min")
+        shows("5 tasks, 38 min with cooldowns")
         app.buttons["profileMenu"].tap()
         XCTAssertTrue(app.buttons["Work"].waitForExistence(timeout: 5))
         shot("66 profile menu")
         app.buttons["Work"].tap()
-        shows("4 tasks, 10 min")
+        shows("4 tasks, 13 min with cooldowns")
         shot("67 switched to work")
         app.swipeUp()
         app.buttons["editRoutine"].tap()
@@ -894,7 +941,7 @@ final class DawnlineUITests: XCTestCase {
         shot("A4 replace")
         app.buttons["addPack"].tap()
         app.buttons["Replace"].firstMatch.tap()
-        shows("5 tasks, 46 min")
+        shows("5 tasks, 50 min with cooldowns")
         XCTAssertFalse(app.buttons["profileMenu"].exists)
     }
 
@@ -904,7 +951,7 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["Add Rest day"].tap()
         XCTAssertEqual(app.buttons["addPack"].label, "Add to my routine")
         app.buttons["addPack"].tap()
-        shows("7 tasks, 84 min")
+        shows("7 tasks, 90 min with cooldowns")
     }
 
     func testAFileThatIsNoPack() {
@@ -912,7 +959,7 @@ final class DawnlineUITests: XCTestCase {
         shows("This pack can't be opened")
         shot("A5 not a pack")
         app.buttons["Close"].tap()
-        shows("5 tasks, 34 min")
+        shows("5 tasks, 38 min with cooldowns")
     }
 
     func testChoosingAnIcon() {

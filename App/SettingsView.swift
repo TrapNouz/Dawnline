@@ -40,6 +40,14 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    CooldownPicker()
+                    Toggle("Remind me when paused", isOn: setting(\.running.remindsWhenPaused)).accessibilityIdentifier("remindsWhenPaused")
+                } header: {
+                    Text("During your routine")
+                } footer: {
+                    Text("The cooldown is the break between two tasks. While your routine is paused, a notification comes every 5 minutes, for up to 2 hours, until you go on.")
+                }
+                Section {
                     NavigationLink("Open by itself", destination: ShortcutGuide())
                 } footer: {
                     Text("Use Apple's Shortcuts app to open Dawnline at a set time.")

@@ -70,7 +70,7 @@ extension AppData {
             let date = calendar.dateComponents([.year, .month, .day], from: day)
             events.append(OwnEvent(link: "\(OwnEvent.scheme)routine/\(date.year ?? 0)-\(date.month ?? 0)-\(date.day ?? 0)", title: usesProfiles ? "\(profile(on: day, calendar: calendar).name) routine" : "Morning routine",
                                    notes: tasks.map { "\($0.name), \($0.minutes) min" }.joined(separator: "\n"), start: start,
-                                   end: start.addingTimeInterval(Double(tasks.reduce(0) { $0 + $1.minutes }) * 60), isAllDay: false))
+                                   end: start.addingTimeInterval(duration(of: tasks)), isAllDay: false))
         }
         return events
     }

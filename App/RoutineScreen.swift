@@ -25,6 +25,8 @@ struct RoutineScreen: View {
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: run?.index) { _, new in new != nil }
         .sensoryFeedback(.impact(weight: .light), trigger: run?.isPaused ?? false)
+        // A tap on Done has its own.
+        .sensoryFeedback(.impact(weight: .medium), trigger: run?.isResting ?? false) { _, new in new && !(run.map { $0.finished.contains($0.current.id) } ?? false) }
         .sensoryFeedback(.success, trigger: run?.finished.count ?? 0) { old, new in new > old }
     }
 }
@@ -101,12 +103,20 @@ private struct RunTop: View {
 
     private var caption: String {
         guard let next = run.next else { return "until your routine ends" }
-        return run.isResting ? "free time until \(next.name) starts" : "until \(next.name) starts"
+        return run.isResting || run.cooldown == 0 ? "until \(next.name) starts" : "until your cooldown, then \(next.name)"
     }
 
     private var pausedCaption: String {
         let left = Self.clock(run.remaining(at: .now))
-        return run.isResting ? "\(left) of free time left" : "\(left) left for \(task.name)"
+        return run.isResting ? "\(left) left of your cooldown" : "\(left) left for \(task.name)"
+    }
+
+    private var title: String { run.isPaused ? "Paused" : run.isResting ? "Cooldown" : task.name }
+
+    private var symbol: String {
+        if run.isPaused { return "pause.fill" }
+        guard run.isResting else { return task.symbol }
+        return run.finished.contains(task.id) ? "checkmark" : "cup.and.saucer.fill"
     }
 
     var body: some View {
@@ -123,14 +133,14 @@ private struct RunTop: View {
                 }
             }
             Spacer(minLength: 8)
-            Badge(symbol: run.isPaused ? "pause.fill" : run.isResting ? "checkmark" : task.symbol, size: 64, scalloped: true, fill: Palette.ground.opacity(0.6), ink: Palette.ink)
+            Badge(symbol: symbol, size: 64, scalloped: true, fill: Palette.ground.opacity(0.6), ink: Palette.ink)
             ZStack {
-                Text(run.isPaused ? "Paused" : task.name)
+                Text(title)
                     .font(.title.weight(.semibold))
                     .foregroundStyle(Palette.ink)
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
-                    .id(run.isPaused ? nil : task.id)
+                    .id("\(title) \(run.index)")
                     .transition(.swap(reduceMotion))
             }
             .padding(.top, 10)
@@ -191,16 +201,17 @@ private struct RunBottom: View {
                 .accessibilityIdentifier("resume")
                 .transition(.swap(reduceMotion))
         } else if run.isResting {
-            Button { withAnimation(.smooth) { model.startNext(after: task.id) } } label: { Text("Start \(run.next?.name ?? "") now") }
-                .buttonStyle(MorphButtonStyle())
-                .accessibilityIdentifier("startNext")
-                .transition(.swap(reduceMotion))
+            HStack(spacing: 8) {
+                addMinute
+                Button("Start now") { withAnimation(.smooth) { model.startNext(after: task.id) } }
+                    .buttonStyle(MorphButtonStyle())
+                    .accessibilityLabel("Start \(run.next?.name ?? "") now")
+                    .accessibilityIdentifier("startNext")
+            }
+            .transition(.swap(reduceMotion))
         } else {
             HStack(spacing: 8) {
-                Button("+1 min") { withAnimation(.smooth) { model.addMinute(to: task.id) } }
-                    .buttonStyle(MorphButtonStyle(kind: .tonal))
-                    .accessibilityLabel("Add 1 minute")
-                    .frame(maxWidth: 104)
+                addMinute
                 Button("Done") { withAnimation(.smooth) { model.finish(task.id) } }
                     .buttonStyle(MorphButtonStyle())
                     .accessibilityIdentifier("done")
@@ -210,6 +221,15 @@ private struct RunBottom: View {
             }
             .transition(.swap(reduceMotion))
         }
+    }
+}
+
+private extension RunBottom {
+    var addMinute: some View {
+        Button("+1 min") { withAnimation(.smooth) { model.addMinute(to: task.id) } }
+            .buttonStyle(MorphButtonStyle(kind: .tonal))
+            .accessibilityLabel("Add 1 minute")
+            .frame(maxWidth: 104)
     }
 }
 
@@ -347,8 +367,8 @@ private struct StartTop: View {
         }
         let tasks = model.todaysTasks
         guard !tasks.isEmpty else { return "Nothing planned for today" }
-        let minutes = tasks.reduce(0) { $0 + $1.minutes }
-        return "\(tasks.count) \(tasks.count == 1 ? "task" : "tasks"), \(minutes) min"
+        let hasBreaks = tasks.count > 1 && model.data.running.cooldown > 0
+        return "\(tasks.count) \(tasks.count == 1 ? "task" : "tasks"), \(model.data.minutes(of: tasks)) min\(hasBreaks ? " with cooldowns" : "")"
     }
 }
 

@@ -125,8 +125,8 @@ private func sample(weekdays: Set<Int> = [], minutes: Int? = nil) -> (data: AppD
         #expect(!data.startsOnOpening(at: at(26, 5, 30), calendar: calendar))
         let plan = NotificationPlan.make(for: data, now: at(23, 5), calendar: calendar)
         #expect(plan.count == 7)
-        #expect(plan.contains { $0.trigger == .weekly(weekday: 4, hour: 6, minute: 0) && $0.body.hasPrefix("Shower is first. 9 min") })
-        #expect(plan.contains { $0.trigger == .weekly(weekday: 7, hour: 9, minute: 0) && $0.body.hasPrefix("Stretch is first. 15 min") })
+        #expect(plan.contains { $0.trigger == .weekly(weekday: 4, hour: 6, minute: 0) && $0.body.hasPrefix("Shower is first. 10 min") })
+        #expect(plan.contains { $0.trigger == .weekly(weekday: 7, hour: 9, minute: 0) && $0.body.hasPrefix("Stretch is first. 16 min") })
 
         // A day off on Thursday the 31st: that weekday is planned by date, and goes on after it.
         data.plan(RoutineProfile.mainID, on: at(31), calendar: calendar)

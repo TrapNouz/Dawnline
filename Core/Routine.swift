@@ -33,21 +33,43 @@ public struct RoutineTask: Identifiable, Codable, Hashable, Sendable {
     public var duration: TimeInterval { TimeInterval(max(1, minutes) * 60) }
 }
 
-/// One morning in progress. It is driven by the clock: `catchUp` moves through every task whose time is up,
+/// How a routine goes from one task to the next.
+public struct RunSettings: Codable, Equatable, Sendable {
+    /// Seconds between two tasks. None at 0.
+    public var cooldown = 60
+    /// A paused routine sends a notification every few minutes.
+    public var remindsWhenPaused = true
+
+    /// What can be chosen, in seconds.
+    public static let cooldowns = [0, 30] + (1...10).map { $0 * 60 } + [15, 20, 30].map { $0 * 60 }
+
+    public init(cooldown: Int = 60, remindsWhenPaused: Bool = true) {
+        self.cooldown = cooldown
+        self.remindsWhenPaused = remindsWhenPaused
+    }
+
+    /// "30 sec" or "5 min"
+    public static func text(_ seconds: Int) -> String { seconds < 60 ? "\(seconds) sec" : "\(seconds / 60) min" }
+}
+
+/// One morning in progress. It is driven by the clock: `catchUp` moves through every task and cooldown whose time is up,
 /// so the run is right even after the app was closed for a while.
 public struct RoutineRun: Codable, Equatable, Sendable {
     public private(set) var tasks: [RoutineTask]
     public private(set) var index: Int
+    /// When the current task or cooldown started and will end.
     public private(set) var startedAt: Date
     public private(set) var endsAt: Date
     public private(set) var finished: Set<UUID>
-    /// The current task was finished early and its remaining time is free time.
+    /// The current task is over, and the cooldown before the next one is running.
     public private(set) var isResting: Bool
+    /// Seconds between two tasks.
+    public var cooldown: Int
     public private(set) var endedAt: Date?
     /// While it is paused, no time passes for the run.
     public private(set) var pausedAt: Date?
 
-    public init?(tasks: [RoutineTask], now: Date) {
+    public init?(tasks: [RoutineTask], cooldown: Int = 0, now: Date) {
         guard let first = tasks.first else { return nil }
         self.tasks = tasks
         index = 0
@@ -55,6 +77,21 @@ public struct RoutineRun: Codable, Equatable, Sendable {
         endsAt = now.addingTimeInterval(first.duration)
         finished = []
         isResting = false
+        self.cooldown = max(0, cooldown)
+    }
+
+    /// Written out so that a run saved before cooldowns existed still opens.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        tasks = try values.decode([RoutineTask].self, forKey: .tasks)
+        index = try values.decode(Int.self, forKey: .index)
+        startedAt = try values.decode(Date.self, forKey: .startedAt)
+        endsAt = try values.decode(Date.self, forKey: .endsAt)
+        finished = try values.decode(Set<UUID>.self, forKey: .finished)
+        isResting = try values.decode(Bool.self, forKey: .isResting)
+        cooldown = try values.decodeIfPresent(Int.self, forKey: .cooldown) ?? RunSettings().cooldown
+        endedAt = try values.decodeIfPresent(Date.self, forKey: .endedAt)
+        pausedAt = try values.decodeIfPresent(Date.self, forKey: .pausedAt)
     }
 
     public var isOver: Bool { endedAt != nil }
@@ -67,7 +104,7 @@ public struct RoutineRun: Codable, Equatable, Sendable {
     /// How long the pause has lasted so far.
     public func pauseLength(at now: Date) -> TimeInterval { pausedAt.map { max(0, now.timeIntervalSince($0)) } ?? 0 }
 
-    /// How much of the current task's time has passed, 0 to 1.
+    /// How much of the current task's or cooldown's time has passed, 0 to 1.
     public func progress(at now: Date) -> Double {
         if isOver { return 1 }
         let total = endsAt.timeIntervalSince(startedAt)
@@ -75,12 +112,12 @@ public struct RoutineRun: Codable, Equatable, Sendable {
         return min(1, max(0, (pausedAt ?? now).timeIntervalSince(startedAt) / total))
     }
 
-    /// Starts every task whose turn has come. Returns true when something changed.
+    /// Starts every task and cooldown whose turn has come. Returns true when something changed.
     @discardableResult
     public mutating func catchUp(to now: Date) -> Bool {
         var changed = false
         while !isOver, !isPaused, now >= endsAt {
-            advance(at: endsAt)
+            if isResting { advance(at: endsAt) } else { leave(at: endsAt) }
             changed = true
         }
         return changed
@@ -102,24 +139,26 @@ public struct RoutineRun: Codable, Equatable, Sendable {
         endsAt = endsAt.addingTimeInterval(length)
     }
 
-    /// Marks a task done. The id guards against a tap that lands just after the next task started.
+    /// Marks a task done. What is left of its time is gone; the cooldown starts now.
+    /// The id guards against a tap that lands just after the next task started.
     public mutating func markDone(_ id: UUID, at now: Date) {
         catchUp(to: now)
         guard !isOver, !isPaused, !isResting, current.id == id else { return }
         finished.insert(id)
-        if next == nil { endedAt = now } else { isResting = true }
+        leave(at: now)
     }
 
-    /// Leaves the given task (skipped, or done early) and starts the next one now.
+    /// Leaves the given task (skipped) or the cooldown after it, and starts the next one now.
     public mutating func startNext(after id: UUID, at now: Date) {
         catchUp(to: now)
         guard !isOver, !isPaused, current.id == id else { return }
         advance(at: now)
     }
 
+    /// A minute more for the task, or for the cooldown after it.
     public mutating func addMinute(to id: UUID, at now: Date) {
         catchUp(to: now)
-        guard !isOver, !isPaused, !isResting, current.id == id else { return }
+        guard !isOver, !isPaused, current.id == id else { return }
         endsAt = endsAt.addingTimeInterval(60)
     }
 
@@ -132,16 +171,25 @@ public struct RoutineRun: Codable, Equatable, Sendable {
     /// The tasks still to come, with the time each will start if nothing changes.
     public var upcoming: [(task: RoutineTask, start: Date)] {
         guard !isOver else { return [] }
-        var start = endsAt
+        let pause = TimeInterval(cooldown)
+        var start = isResting ? endsAt : endsAt.addingTimeInterval(pause)
         return tasks.dropFirst(index + 1).map { task in
-            defer { start = start.addingTimeInterval(task.duration) }
+            defer { start = start.addingTimeInterval(task.duration + pause) }
             return (task, start)
         }
     }
 
     /// When the whole run will end if nothing changes.
     public var expectedEnd: Date {
-        endedAt ?? tasks.dropFirst(index + 1).reduce(endsAt) { $0.addingTimeInterval($1.duration) }
+        endedAt ?? upcoming.last.map { $0.start.addingTimeInterval($0.task.duration) } ?? endsAt
+    }
+
+    /// The current task is over: on to the cooldown, or straight on when there is none.
+    private mutating func leave(at time: Date) {
+        guard next != nil, cooldown > 0 else { return advance(at: time) }
+        isResting = true
+        startedAt = time
+        endsAt = time.addingTimeInterval(TimeInterval(cooldown))
     }
 
     private mutating func advance(at time: Date) {

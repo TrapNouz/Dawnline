@@ -12,9 +12,11 @@ enum Notifications {
     }
 
     /// Once the app is open, the ones that asked for it are done.
-    static func clearMornings() async {
+    static func clearAnswered() async { await clear([NotificationPlan.morningPrefix, NotificationPlan.pausedPrefix]) }
+
+    private static func clear(_ prefixes: [String]) async {
         let center = UNUserNotificationCenter.current()
-        let old = await center.deliveredNotifications().map(\.request.identifier).filter { $0.hasPrefix(NotificationPlan.morningPrefix) }
+        let old = await center.deliveredNotifications().map(\.request.identifier).filter { id in prefixes.contains { id.hasPrefix($0) } }
         if !old.isEmpty { center.removeDeliveredNotifications(withIdentifiers: old) }
     }
 
@@ -26,9 +28,10 @@ enum Notifications {
             content.title = item.title
             content.body = item.body
             content.sound = .default
-            // Like Calendar's: a start time or a reminder should not wait for a summary or the end of a Focus.
+            // Like Calendar's: a start time, a reminder or a forgotten pause should not wait for a summary or the end of a Focus.
             // iOS treats it as a normal one in a build that is signed without that permission.
-            content.interruptionLevel = item.id.hasPrefix(NotificationPlan.runPrefix) ? .active : .timeSensitive
+            let isStep = item.id.hasPrefix(NotificationPlan.runPrefix) && !item.id.hasPrefix(NotificationPlan.pausedPrefix)
+            content.interruptionLevel = isStep ? .active : .timeSensitive
             let trigger: UNCalendarNotificationTrigger
             switch item.trigger {
             case .at(let date):

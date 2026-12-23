@@ -73,7 +73,7 @@ private func event(_ title: String, _ start: Date, _ end: Date, isAllDay: Bool =
         let events = data.eventsForCalendar(now: at(9), calendar: calendar, within: window)
         #expect(events.count == 4)
         #expect(events[0].start == at(6, 45))
-        #expect(events[0].end == at(7))
+        #expect(events[0].end == at(7, 1), "with a minute of cooldown between the two")
         #expect(events[0].notes == "Stretch, 5 min\nShower, 10 min")
         #expect(events[1].start == at(6, 45, day: 25))
         #expect(events[1].end == at(6, 50, day: 25))
