@@ -134,7 +134,7 @@ struct FolderGroup: View {
         }
         .buttonStyle(.press(0.98))
         .tile(rowCount - 1, of: rowCount)
-        .opensPage("newTodo \(folder.id)", radius: 20)
+        .opensPage("newTodo \(folder.id)", fill: Palette.tile)
     }
 
     private var detail: String {

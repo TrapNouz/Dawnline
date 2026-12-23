@@ -37,30 +37,8 @@ struct RootView: View {
         .tint(Palette.tick)
         .overlay { FlightLayer(trash: model.trash) }
         .environment(\.pageSpace, pageSpace)
-        .sheet(item: $model.sheet) { sheet in
-            Group {
-                switch sheet {
-                case .newTask: TaskEditor(task: nil, profile: model.todaysProfile.id)
-                case .editTask(let task): TaskEditor(task: task)
-                case .routine: RoutineEditor()
-                case .profiles: NavigationStack { ProfileList().toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } } }
-                case .newTodo(let folder): TodoEditor(folderID: folder)
-                case .editTodo(let item): TodoEditor(item: item)
-                case .editList(let list): TodoEditor(list: list)
-                case .editFolder(let folder): TodoEditor(folder: folder)
-                case .bin: BinSheet()
-                case .preset(let preset):
-                    NavigationStack { PresetPage(preset: preset).toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } } }
-                case .pack(let opened): OpenedPackSheet(opened: opened)
-                case .settings: SettingsView()
-                case .startTime: NavigationStack { StartTimePage() }
-                }
-            }
-            .tint(Palette.tick)
-            .showsProblems(when: true)
-            .environment(\.pageSpace, nil)
-            .growsOutOf(sheet.id, in: reduceMotion || !sheet.hasOrigin ? nil : pageSpace)
-        }
+        .sheet(item: page(asCover: false)) { page($0) }
+        .fullScreenCover(item: page(asCover: true)) { page($0) }
         .task(id: scenePhase) {
             if scenePhase == .active { await model.watchVault() } else if scenePhase == .background { model.closed() }
         }
@@ -89,6 +67,39 @@ struct RootView: View {
         }
     }
 
+    private func page(asCover: Bool) -> Binding<AppModel.Sheet?> {
+        Binding {
+            guard let sheet = model.sheet else { return nil }
+            return (TestSupport.way == "cover" && sheet.hasOrigin) == asCover ? sheet : nil
+        } set: { if $0 == nil { model.sheet = nil } }
+    }
+
+    private func page(_ sheet: AppModel.Sheet) -> some View {
+        Group {
+            switch sheet {
+            case .newTask: TaskEditor(task: nil, profile: model.todaysProfile.id)
+            case .editTask(let task): TaskEditor(task: task)
+            case .routine: RoutineEditor()
+            case .profiles: NavigationStack { ProfileList().toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } } }
+            case .newTodo(let folder): TodoEditor(folderID: folder)
+            case .editTodo(let item): TodoEditor(item: item)
+            case .editList(let list): TodoEditor(list: list)
+            case .editFolder(let folder): TodoEditor(folder: folder)
+            case .bin: BinSheet()
+            case .preset(let preset):
+                NavigationStack { PresetPage(preset: preset).toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } } }
+            case .pack(let opened): OpenedPackSheet(opened: opened)
+            case .settings: SettingsView()
+            case .startTime: NavigationStack { StartTimePage() }
+            }
+        }
+        .tint(Palette.tick)
+        .showsProblems(when: true)
+        .environment(\.pageSpace, nil)
+        .growsOutOf(sheet.id, in: reduceMotion || !sheet.hasOrigin || TestSupport.way == "sheet" ? nil : pageSpace)
+        .modifier(PageWay())
+    }
+
     private var screens: some View {
         // Next to each other, like pages.
         ZStack {
@@ -98,6 +109,16 @@ struct RootView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { BottomBar() }
+    }
+}
+
+private struct PageWay: ViewModifier {
+    func body(content: Content) -> some View {
+        switch TestSupport.way {
+        case "large": content.presentationDetents([.large])
+        case "paint": content.presentationBackground(Palette.page)
+        default: content
+        }
     }
 }
 

@@ -183,7 +183,7 @@ struct TodoRow: View {
         .padding(.trailing, 4)
         .padding(.vertical, 9)
         .tile(index, of: count, single: item.isDone)
-        .opensPage(item.id.uuidString, radius: 20)
+        .opensPage(item.id.uuidString, fill: Palette.tile)
         .tracksPlace(of: item.id, in: model.trash)
         .sensoryFeedback(.success, trigger: item.isDone) { _, done in done }
         .contextMenu {

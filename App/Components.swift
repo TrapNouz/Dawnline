@@ -55,8 +55,8 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// The page with this id grows out of here, and goes back in here.
-    func opensPage(_ id: String, radius: CGFloat = 26) -> some View { modifier(PageOrigin(id: id, radius: radius)) }
+    /// The page with this id grows out of here, and goes back in here. `fill` is the button's own colour, if it isn't see-through.
+    func opensPage(_ id: String, radius: CGFloat = 26, fill: Color = .clear) -> some View { modifier(PageOrigin(id: id, radius: radius, fill: fill)) }
 
     /// `space` is nil when the page should just slide up.
     @ViewBuilder func growsOutOf(_ id: String, in space: Namespace.ID?) -> some View {
@@ -74,39 +74,21 @@ extension View {
 }
 
 /// iOS hides what a page grows out of while the page is open, and some versions forget to show it again.
-/// So that is a clear copy behind the button, never the button itself.
+/// So that is a copy behind the button, never the button itself.
 private struct PageOrigin: ViewModifier {
     @Environment(\.pageSpace) private var space
     let id: String
     let radius: CGFloat
+    let fill: Color
 
     func body(content: Content) -> some View {
-        if let space {
-            switch TestSupport.way {
-            case "faint": content.background { source(Color.black.opacity(0.01), space) }
-            case "solid": content.background { source(RoundedRectangle(cornerRadius: radius).fill(Palette.tile), space) }
-            case "itself": source(content, space)
-            case "view": content.background { source(EmptyPlatformView(), space) }
-            case "front": content.overlay { source(Color.black.opacity(0.01), space).allowsHitTesting(false) }
-            default: content.background { source(Color.clear, space) }
+        content.background {
+            if let space {
+                // Not quite clear: iOS doesn't find an empty view, and lets the page grow out of the middle of the screen.
+                Color.black.opacity(0.01).matchedTransitionSource(id: id, in: space) { $0.background(fill).clipShape(.rect(cornerRadius: radius)) }
             }
-        } else {
-            content
         }
     }
-
-    private func source(_ view: some View, _ space: Namespace.ID) -> some View {
-        view.matchedTransitionSource(id: id, in: space) { $0.background(Palette.tile).clipShape(.rect(cornerRadius: radius)) }
-    }
-}
-
-private struct EmptyPlatformView: UIViewRepresentable {
-    func makeUIView(context: Context) -> UIView {
-        let view = UIView()
-        view.isUserInteractionEnabled = false
-        return view
-    }
-    func updateUIView(_ view: UIView, context: Context) {}
 }
 
 struct TickMark: View {
@@ -271,7 +253,7 @@ struct BottomBar: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.press(0.9))
-            .opensPage(model.page == .routine ? "newTask" : "newTodo", radius: 22)
+            .opensPage(model.page == .routine ? "newTask" : "newTodo", radius: 22, fill: Palette.add)
             .accessibilityLabel(model.page == .routine ? "Add a task" : "Add a to-do")
             .accessibilityIdentifier("addButton")
         }
