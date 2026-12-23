@@ -145,6 +145,8 @@ public struct TodoList: Identifiable, Codable, Equatable, Sendable {
     public var entries: [ListEntry]
     public var folderID: UUID?
     public var vaultID: String?
+    /// Ticked items leave the list, as on a shopping list.
+    public var removesDone = false
     public init(id: UUID = UUID(), name: String, symbol: String = "checklist", tint: Tint = .blue, entries: [ListEntry] = []) {
         self.id = id
         self.name = name
@@ -152,7 +154,34 @@ public struct TodoList: Identifiable, Codable, Equatable, Sendable {
         self.tint = tint
         self.entries = entries
     }
+
+    /// Written out so that files saved before a value existed still open.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        symbol = try values.decode(String.self, forKey: .symbol)
+        tint = try values.decode(Tint.self, forKey: .tint)
+        entries = try values.decode([ListEntry].self, forKey: .entries)
+        folderID = try values.decodeIfPresent(UUID.self, forKey: .folderID)
+        vaultID = try values.decodeIfPresent(String.self, forKey: .vaultID)
+        removesDone = try values.decodeIfPresent(Bool.self, forKey: .removesDone) ?? false
+    }
+
     public var doneCount: Int { entries.filter(\.isDone).count }
+}
+
+extension AppData {
+    /// `recent` were ticked a moment ago and can still be unticked.
+    public func hasDoneEntriesToRemove(except recent: Set<UUID>) -> Bool {
+        lists.contains { list in list.removesDone && list.entries.contains { $0.isDone && !recent.contains($0.id) } }
+    }
+
+    public mutating func removeDoneEntries(except recent: Set<UUID>) {
+        for index in lists.indices where lists[index].removesDone {
+            lists[index].entries.removeAll { $0.isDone && !recent.contains($0.id) }
+        }
+    }
 }
 
 /// The to-do screen's groups.

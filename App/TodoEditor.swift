@@ -55,6 +55,7 @@ struct TodoEditor: View {
     @State private var tint: Tint
     @State private var folderID: UUID?
     @State private var keepsUpcoming: Bool
+    @State private var removesDone: Bool
     @State private var notes: String
     @State private var hasDate: Bool
     @State private var hasTime: Bool
@@ -75,6 +76,7 @@ struct TodoEditor: View {
         _name = State(initialValue: name)
         _icon = State(initialValue: AutoIcon(symbol: item?.symbol ?? list?.symbol ?? folder?.symbol, name: name, fallback: kind.fallback))
         _tint = State(initialValue: item?.tint ?? list?.tint ?? folder?.tint ?? .orange)
+        _removesDone = State(initialValue: list?.removesDone ?? false)
         _keepsUpcoming = State(initialValue: folder?.keepsUpcoming ?? false)
         _folderID = State(initialValue: item?.folderID ?? list?.folderID ?? folderID)
         _notes = State(initialValue: item?.notes ?? "")
@@ -111,7 +113,9 @@ struct TodoEditor: View {
                     case .todo:
                         schedule
                         details
-                    case .list: listItems
+                    case .list:
+                        listItems
+                        doneChoice
                     case .folder: upcomingChoice
                     }
                     if kind != .folder, !model.data.folders.isEmpty { folderRow }
@@ -222,6 +226,16 @@ struct TodoEditor: View {
         }
     }
 
+    private var doneChoice: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle("Remove items when done", isOn: $removesDone).editorRow().tile().accessibilityIdentifier("removesDone")
+            Text(removesDone ? "A ticked item leaves the list after 2 seconds. Tap it again before that to keep it." : "Ticked items stay on the list.")
+                .font(.footnote)
+                .foregroundStyle(Palette.soft)
+                .padding(.horizontal, 18)
+        }
+    }
+
     private var upcomingChoice: some View {
         VStack(alignment: .leading, spacing: 8) {
             Toggle("Show upcoming tasks in this folder", isOn: $keepsUpcoming).editorRow().tile().accessibilityIdentifier("keepsUpcoming")
@@ -294,6 +308,7 @@ struct TodoEditor: View {
             }
             var saved = TodoList(id: list?.id ?? UUID(), name: trimmed, symbol: icon.symbol, tint: tint, entries: kept)
             saved.folderID = folderID
+            saved.removesDone = removesDone
             withAnimation(.smooth) { model.saveList(saved) }
         case .folder:
             var saved = folder ?? TodoFolder(name: trimmed)

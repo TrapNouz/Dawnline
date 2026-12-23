@@ -71,6 +71,8 @@ final class AppModel {
     @ObservationIgnored private var vaultData: AppData?
     /// The app was opened and has not yet looked whether to start the routine.
     @ObservationIgnored private var isJustOpened = true
+    /// Items ticked a moment ago in a list that removes them, and until when they stay.
+    @ObservationIgnored private var leaving: [UUID: Date] = [:]
     /// Changes at midnight, so whatever is sorted by day moves by itself while the app is open.
     private(set) var today = Calendar.current.startOfDay(for: .now)
 
@@ -127,6 +129,10 @@ final class AppModel {
         let day = calendar.startOfDay(for: now)
         if day != today { withAnimation(.smooth) { today = day } }
         showEvents(at: now)
+        leaving = leaving.filter { $0.value > now }
+        if data.hasDoneEntriesToRemove(except: Set(leaving.keys)) {
+            withAnimation(.smooth(duration: 0.4)) { change { $0.removeDoneEntries(except: Set(leaving.keys)) } }
+        }
         var copy = data
         let hasNews = copy.refresh(now: now, calendar: calendar)
         guard copy.answerMorning(at: now, calendar: calendar) || hasNews else { return }
@@ -309,6 +315,8 @@ final class AppModel {
             guard let l = data.lists.firstIndex(where: { $0.id == list.id }),
                   let e = data.lists[l].entries.firstIndex(where: { $0.id == entry.id }) else { return }
             data.lists[l].entries[e].isDone.toggle()
+            // Long enough to take back a tick on the wrong one.
+            if data.lists[l].removesDone { leaving[entry.id] = .now.addingTimeInterval(2) }
         }
     }
 

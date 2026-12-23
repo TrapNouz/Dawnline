@@ -208,6 +208,7 @@ extension Repeat {
 
 struct ListGroup: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let list: TodoList
 
     var body: some View {
@@ -217,7 +218,7 @@ struct ListGroup: View {
                     Image(systemName: list.symbol).font(.body.weight(.semibold)).foregroundStyle(list.tint.ink).accessibilityHidden(true)
                     Text(list.name).sectionTitle().multilineTextAlignment(.leading)
                     Spacer()
-                    Text("\(list.doneCount) of \(list.entries.count)").font(.subheadline).foregroundStyle(Palette.soft).contentTransition(.numericText())
+                    Text(list.entries.isEmpty ? "Empty" : list.removesDone ? "\(list.entries.count - list.doneCount) left" : "\(list.doneCount) of \(list.entries.count)").font(.subheadline).foregroundStyle(Palette.soft).contentTransition(.numericText())
                 }
                 .padding(.horizontal, 16)
                 .frame(minHeight: 32)
@@ -245,9 +246,10 @@ struct ListGroup: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(entry.isDone ? .isSelected : [])
+                    .transition(reduceMotion ? .opacity : .asymmetric(insertion: .opacity, removal: .scale(scale: 0.9).combined(with: .opacity)))
                 }
                 if list.entries.isEmpty {
-                    Button("Add the first item", systemImage: "plus") { model.sheet = .editList(list) }
+                    Button("Add an item", systemImage: "plus") { model.sheet = .editList(list) }
                         .padding(.horizontal, 20)
                         .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
                         .tile()

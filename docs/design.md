@@ -27,6 +27,7 @@ Bottles can also be added outside the routine, from the start screen.
 - The page is called Today, so it shows what is for today, late or without a date.
 - Later to-dos wait in Upcoming: closed at first, with a count, then by day for a week, next week, and by month. It is a view, not a folder: a to-do keeps its folder all along and shows there on its day, at midnight if the app is open.
 - Folders are sections. The folder says how much is left and how much is for today, or that only later ones are left, with a row that leads to them. A folder can also be set to keep its later to-dos.
+- A list can remove its ticked items. They leave after 2 seconds, so a tick on the wrong one can be taken back, and do not go to the bin: a week of groceries would bury everything else in it.
 - The button at the top hides sections. Nothing in them changes, and their notifications still come. The button is orange while something is hidden.
 - Deleting puts things in the bin, with no question first, because they can be put back. The bin's place in the bottom bar is fixed, so the row can fly into it. A shorter time that would delete something at once asks first.
 - Finished to-dos can drop into the bin as well. Off by default; repeating ones and ones from Reminders never do.

@@ -157,6 +157,36 @@ final class DawnlineUITests: XCTestCase {
         shows("0 of 1")
     }
 
+    func testAListThatRemovesWhatIsDone() {
+        launch("-todo")
+        app.buttons["addButton"].tap()
+        app.buttons["List"].tap()
+        typeName("Shopping")
+        app.swipeUp()
+        for item in ["Chicken", "Rice"] {
+            app.buttons["addItem"].tap()
+            app.typeText(item)
+        }
+        let choice = app.switches["removesDone"].firstMatch
+        for _ in 0..<4 where !(choice.exists && choice.isHittable) { app.swipeUp() }
+        XCTAssertEqual(toggle("removesDone").value as? String, "0")
+        toggle("removesDone").tap()
+        XCTAssertEqual(toggle("removesDone").value as? String, "1")
+        shot("80 list option")
+        app.buttons["save"].tap()
+        let chicken = app.buttons["Chicken"]
+        XCTAssertTrue(chicken.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !chicken.isHittable { app.swipeUp() }
+        shows("2 left")
+        chicken.tap()
+        XCTAssertTrue(chicken.waitForNonExistence(timeout: 10), "a ticked item must leave this list")
+        XCTAssertTrue(app.buttons["Rice"].exists)
+        shows("1 left")
+        shot("81 item gone")
+        // The other list keeps its ticked items.
+        XCTAssertTrue(app.buttons["Oat milk"].exists)
+    }
+
     func testSettingsAndRoutineEditor() {
         launch()
         app.buttons["Settings"].tap()
