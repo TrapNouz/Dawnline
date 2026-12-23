@@ -471,7 +471,7 @@ private struct TodoFields: Equatable {
 
     init(item: TodoItem, folder: String?, days: Days) {
         title = item.title.oneLine
-        notes = Self.tidy(item.notes)
+        notes = Self.tidy(item.notes).withoutOpenComment
         isDone = item.isDone
         date = item.due.map(days.day)
         time = item.hasTime ? item.due.map(days.time) : nil
@@ -653,10 +653,12 @@ private struct RoutineFields: Equatable {
 
 private extension String {
     /// A name as it stands in a note. "%%" would start a comment there and hide every line after it, so its signs are kept apart.
-    var oneLine: String {
-        components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
-            .replacingOccurrences(of: "%(?=%)", with: #"%\\"#, options: .regularExpression)
-    }
+    var oneLine: String { components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces).withoutComments }
+
+    /// A comment that ends inside the text hides nothing else, so it may stay.
+    var withoutOpenComment: String { components(separatedBy: "%%").count.isMultiple(of: 2) ? withoutComments : self }
+
+    private var withoutComments: String { replacingOccurrences(of: "%(?=%)", with: #"%\\"#, options: .regularExpression) }
 }
 
 private extension BinItem {

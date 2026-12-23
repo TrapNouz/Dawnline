@@ -71,6 +71,15 @@ struct Bench {
         bench.sync()
         #expect(bench.todo("After")?.isDone == true)
     }
+
+    @Test func commentSignsInNotesHideNothing() {
+        let notes = ["Code: 20%% off\nUntil Friday", "Seen %% by nobody %% here"]
+        var bench = Bench(AppData(todos: [TodoItem(title: "Shoes", notes: notes[0]), TodoItem(title: "Socks", notes: notes[1]), TodoItem(title: "After")]))
+        for _ in 0..<3 { bench.sync() }
+        #expect(bench.data.todos.map(\.notes) == notes + [""])
+        let file = bench.tasks ?? ""
+        #expect(file.contains("20%\\% off") && file.contains("Seen %% by nobody %% here"))
+    }
 }
 
 @Suite struct VaultNoteTests {

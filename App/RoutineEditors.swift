@@ -236,7 +236,8 @@ struct RoutineEditor: View {
                     }
                 }
             }
-            .animation(.smooth, value: tasks)
+            .animation(.smooth, value: tasks.count)
+            .animation(.smooth, value: profile)
             .navigationTitle("Routine")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -20,7 +20,7 @@
 - The moon is the right way round south of the equator.
 - Over 500 new icons, 925 in all, and thousands of words that lead to them: "fix the fence" gets a gate, "bake cookies" a cake.
 - Fixed: some words led to the wrong icon. "Win" showed a wine glass and "leaves" a door.
-- Fixed: a name with "%%" in it made the tasks after it double in a connected Obsidian vault.
+- Fixed: a name with "%%" in it made the tasks after it double in a connected Obsidian vault. In the notes of a to-do it hid the ones after it.
 
 ## 1.3.0
 
