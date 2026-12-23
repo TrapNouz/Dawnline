@@ -36,8 +36,17 @@ struct IconPicker: View {
         VStack(spacing: 0) {
             ScrollViewReader { scroller in
                 ScrollView(.horizontal) {
-                    LazyHGrid(rows: [GridItem(.fixed(50), spacing: 6), GridItem(.fixed(50))], spacing: 6) {
-                        ForEach(choices, id: \.self) { symbol in IconButton(symbol: symbol, isChosen: symbol == icon.symbol) { icon.pick(symbol) } }
+                    // Not a lazy grid: iOS may fill those in the background while something moves, which Swift stops the app for.
+                    let columns = choices.count / 2 + choices.count % 2
+                    VStack(alignment: .leading, spacing: 6) {
+                        // The best matches fill the first columns, top to bottom.
+                        ForEach(0..<2, id: \.self) { row in
+                            HStack(spacing: 6) {
+                                ForEach((0..<columns).map { $0 * 2 + row }.filter(choices.indices.contains).map { choices[$0] }, id: \.self) { symbol in
+                                    IconButton(symbol: symbol, isChosen: symbol == icon.symbol) { icon.pick(symbol) }
+                                }
+                            }
+                        }
                     }
                     .padding(.horizontal, 12)
                 }
@@ -94,23 +103,17 @@ struct IconLibrary: View {
     var body: some View {
         NavigationStack {
             ScrollViewReader { scroller in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 22) {
-                        if query.trimmingCharacters(in: .whitespaces).isEmpty {
-                            ForEach(IconCatalog.categories) { section in
-                                VStack(alignment: .leading, spacing: 10) {
-                                    Text(section.name).sectionTitle().padding(.horizontal, 16)
-                                    grid(section.icons)
-                                }
-                                .id(section.name)
-                            }
-                        } else {
-                            let found = IconCatalog.search(query)
-                            if found.isEmpty { ContentUnavailableView.search(text: query).padding(.top, 40) } else { grid(found) }
+                List {
+                    if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                        ForEach(IconCatalog.categories) { section in
+                            Section { rows(section.icons) } header: { Text(section.name).sectionTitle().textCase(nil) }.id(section.name)
                         }
+                    } else {
+                        rows(IconCatalog.search(query))
                     }
-                    .padding(16)
                 }
+                .scrollContentBackground(.hidden)
+                .overlay { if !query.isEmpty, IconCatalog.search(query).isEmpty { ContentUnavailableView.search(text: query) } }
                 .onAppear {
                     if let section = IconCatalog.categories.first(where: { $0.icons.contains { $0.symbol == chosen } }) { scroller.scrollTo(section.name, anchor: .top) }
                 }
@@ -124,16 +127,24 @@ struct IconLibrary: View {
         }
     }
 
-    private func grid(_ icons: [CatalogIcon]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 50), spacing: 6)], spacing: 6) {
-            ForEach(icons) { icon in
-                IconButton(symbol: icon.symbol, isChosen: icon.symbol == chosen) {
-                    pick(icon.symbol)
-                    dismiss()
+    private func rows(_ icons: [CatalogIcon]) -> some View {
+        ForEach(Array(stride(from: 0, to: icons.count, by: 6)), id: \.self) { start in
+            HStack(spacing: 0) {
+                ForEach(0..<6, id: \.self) { column in
+                    if let icon = icons.dropFirst(start + column).first {
+                        IconButton(symbol: icon.symbol, isChosen: icon.symbol == chosen) {
+                            pick(icon.symbol)
+                            dismiss()
+                        }
+                        .frame(maxWidth: .infinity)
+                    } else {
+                        Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                    }
                 }
             }
+            .listRowInsets(EdgeInsets(top: 4, leading: 6, bottom: 4, trailing: 6))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Palette.tile)
         }
-        .padding(10)
-        .tile()
     }
 }

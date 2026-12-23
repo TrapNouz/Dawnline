@@ -225,9 +225,14 @@ private struct StatusBarCover: ViewModifier {
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 8 } action: { _, now in scrolled = now }
             .overlay(alignment: .top) {
                 Color.clear
-                    .frame(height: 0)
+                    .frame(height: 16)
                     .frame(maxWidth: .infinity)
-                    .background(.bar, ignoresSafeAreaEdges: .top)
+                    .background(.ultraThinMaterial, ignoresSafeAreaEdges: .top)
+                    .mask {
+                        LinearGradient(stops: [.init(color: .black, location: 0.7), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
+                            .ignoresSafeArea(edges: .top)
+                    }
+                    .allowsHitTesting(false)
                     .opacity(scrolled ? 1 : 0)
                     .animation(.easeInOut(duration: 0.2), value: scrolled)
                     .accessibilityHidden(true)

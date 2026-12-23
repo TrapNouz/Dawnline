@@ -160,20 +160,11 @@ struct WaterDrops: View {
         let ml = model.waterToday
         let had = ml / max(1, bottleML)
         VStack(spacing: 4) {
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(46), spacing: 4), count: min(6, max(1, goal))), spacing: 0) {
-                ForEach(0..<max(1, goal), id: \.self) { index in
-                    let full = index < had
-                    Button { model.setWater(ml: (had == index + 1 ? index : index + 1) * bottleML) } label: {
-                        Image(systemName: "drop.fill")
-                            .font(.system(size: 30))
-                            .foregroundStyle(full ? Palette.water : Palette.waterEmpty)
-                            .scaleEffect(full ? 1 : 0.88)
-                            .frame(width: 46, height: 48)
-                            .contentShape(.rect)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(stride(from: 0, to: max(1, goal), by: 6)), id: \.self) { start in
+                    HStack(spacing: 4) {
+                        ForEach(start..<min(start + 6, max(1, goal)), id: \.self) { index in drop(index, had: had) }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Bottle \(index + 1) of \(goal)")
-                    .accessibilityAddTraits(full ? .isSelected : [])
                 }
             }
             Text("\(WaterText.litres(ml)) of \(WaterText.litres(goal * bottleML)) L today")
@@ -183,6 +174,21 @@ struct WaterDrops: View {
         }
         .animation(.spring(duration: 0.35, bounce: 0.45), value: ml)
         .sensoryFeedback(.increase, trigger: ml)
+    }
+
+    private func drop(_ index: Int, had: Int) -> some View {
+        let full = index < had
+        return Button { model.setWater(ml: (had == index + 1 ? index : index + 1) * bottleML) } label: {
+            Image(systemName: "drop.fill")
+                .font(.system(size: 30))
+                .foregroundStyle(full ? Palette.water : Palette.waterEmpty)
+                .scaleEffect(full ? 1 : 0.88)
+                .frame(width: 46, height: 48)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Bottle \(index + 1) of \(goal)")
+        .accessibilityAddTraits(full ? .isSelected : [])
     }
 }
 

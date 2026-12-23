@@ -71,6 +71,18 @@ jobs:
         run: |
           mkdir -p Screenshots
           if [ -d TestResults.xcresult ]; then xcrun xcresulttool export attachments --path TestResults.xcresult --output-path Screenshots; fi
+          # Recordings are large: only the animations and failed tests are worth keeping.
+          python3 - <<'PY'
+          import json, os
+          if os.path.exists('Screenshots/manifest.json'):
+              for test in json.load(open('Screenshots/manifest.json')):
+                  wanted = any(name in test['testIdentifier'] for name in ('testFolders', 'testThrowingAway', 'testFinishedOnes'))
+                  wanted = wanted or any(item.get('isAssociatedWithFailure') for item in test['attachments'])
+                  for item in test['attachments']:
+                      path = 'Screenshots/' + item['exportedFileName']
+                      if path.endswith('.mp4') and not wanted and os.path.exists(path):
+                          os.remove(path)
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:

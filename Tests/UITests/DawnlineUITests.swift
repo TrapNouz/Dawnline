@@ -36,17 +36,6 @@ final class DawnlineUITests: XCTestCase {
         name.typeText(text)
     }
 
-    /// Pictures in quick succession, without waiting for the animation to end.
-    private func frames(_ name: String, count: Int = 16) {
-        let pictures = (0..<count).map { _ in XCUIScreen.main.screenshot() }
-        for (index, picture) in pictures.enumerated() {
-            let attachment = XCTAttachment(screenshot: picture)
-            attachment.name = "\(name) \(index + 10)"
-            attachment.lifetime = .keepAlways
-            add(attachment)
-        }
-    }
-
     private func folder(_ name: String) -> XCUIElement { app.descendants(matching: .any)["folder \(name)"].firstMatch }
 
     private func toggle(_ identifier: String) -> XCUIElement {
@@ -103,6 +92,11 @@ final class DawnlineUITests: XCTestCase {
         shot("07 empty")
         app.buttons["addButton"].tap()
         shot("08 new task")
+        // Back and forth while the icons move: this once stopped the app.
+        for _ in 0..<4 {
+            app.buttons["Water"].tap()
+            app.buttons["Timed task"].tap()
+        }
         app.buttons["Water"].tap()
         shot("09 new water task")
         app.buttons["save"].tap()
@@ -262,7 +256,6 @@ final class DawnlineUITests: XCTestCase {
         shot("31 folders")
         XCTAssertFalse(app.staticTexts["Fix the lamp"].exists, "a closed folder must hide its to-dos")
         folder("Home").tap()
-        frames("open")
         shows("Fix the lamp")
         shot("32 both folders open")
         folder("Work").tap()
@@ -304,7 +297,6 @@ final class DawnlineUITests: XCTestCase {
         launch("-todo")
         app.staticTexts["Return the parcel"].press(forDuration: 1.2)
         app.buttons["Delete"].tap()
-        frames("throw")
         XCTAssertTrue(app.buttons["Mark Return the parcel done"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["bin"].waitForExistence(timeout: 5))
         shot("37 after throwing away")
