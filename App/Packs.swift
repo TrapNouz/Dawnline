@@ -332,6 +332,7 @@ struct PackHeader: View {
 /// One routine shows its tasks. Several fold open, so a large pack stays short.
 struct PackRoutines: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let routines: [Pack.Routine]
     /// Which ones to add. Nil when there is nothing to choose.
     let chosen: Binding<Set<Int>>?
@@ -348,8 +349,8 @@ struct PackRoutines: View {
                 ForEach(Array(routines.enumerated()), id: \.offset) { index, routine in
                     let isOpen = open.contains(index)
                     VStack(spacing: 3) {
-                        header(routine, index: index, isOpen: isOpen).tile(0, of: isOpen ? routine.tasks.count + 1 : 1)
-                        if isOpen { tasks(of: routine, after: 1).transition(.opacity) }
+                        header(routine, index: index, isOpen: isOpen).tile(0, of: isOpen ? routine.tasks.count + 1 : 1).zIndex(1)
+                        if isOpen { tasks(of: routine, after: 1) }
                     }
                 }
             }
@@ -395,6 +396,7 @@ struct PackRoutines: View {
         ForEach(Array(routine.tasks.enumerated()), id: \.offset) { index, task in
             TaskPreview(name: task.name, symbol: task.symbol, minutes: task.minutes, isWater: task.kind != .timed, detail: detail(task))
                 .tile(index + offset, of: routine.tasks.count + offset)
+                .transition(.unfold(index, reduceMotion: reduceMotion))
         }
     }
 

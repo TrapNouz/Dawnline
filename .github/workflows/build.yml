@@ -39,6 +39,20 @@ jobs:
           xcrun actool App/*.icon --compile Compiled --platform iphoneos --minimum-deployment-target 26.0 --target-device iphone \
             --app-icon AppIcon --include-all-app-icons --output-partial-info-plist Compiled/icons.plist --errors --warnings
           plutil -p Compiled/icons.plist
+          # iOS 26 and later draw the icons themselves. This shows what leaving out the finished pictures for older versions saves.
+          mkdir Small
+          xcrun actool App/*.icon --compile Small --platform iphoneos --minimum-deployment-target 26.0 --target-device iphone \
+            --app-icon AppIcon --include-all-app-icons --output-partial-info-plist Small/icons.plist --errors --warnings \
+            --enable-icon-stack-fallback-generation=disabled || true
+          ls -l Compiled Small
+          for car in Compiled/Assets.car Small/Assets.car; do
+            echo "$car"
+            xcrun assetutil --info "$car" | python3 -c '
+          import collections, json, sys
+          sizes = collections.Counter()
+          for i in json.load(sys.stdin): sizes[(i.get("AssetType"), i.get("Idiom"), i.get("PixelWidth"))] += i.get("SizeOnDisk", 0)
+          for kind, size in sizes.most_common(12): print(size, *kind)' || true
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
