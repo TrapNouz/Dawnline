@@ -15,6 +15,7 @@
 - Everything moves smoothly now: the sun glides to the start of each task, pages slide, buttons give way under your finger, and new things settle into place.
 - Fixed: the phone did not tap back when you finished the last task.
 - Fixed: a message about a problem could get lost while a page was open on top.
+- Fixed: when the next task started while you were on the to-do page, there was only a sound. Now a banner says which one.
 - Fixed: a to-do only turned late after something else changed.
 - Fixed: Reminders that were still loading could make connected to-dos lose their icons.
 - The moon is the right way round south of the equator.

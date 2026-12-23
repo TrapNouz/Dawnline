@@ -43,9 +43,10 @@ enum Notifications {
 final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        // A running routine is already on screen, so its changes only make a sound.
+        // While the routine is on screen, its changes only make a sound. On the to-do page or under a sheet they would be missed.
         let isRun = notification.request.identifier.hasPrefix(NotificationPlan.runPrefix)
-        completionHandler(isRun ? [.sound] : [.banner, .list, .sound])
+        let isSeen = isRun && Thread.isMainThread && MainActor.assumeIsolated { AppModel.shared.page == .routine && AppModel.shared.sheet == nil }
+        completionHandler(isSeen ? [.sound] : [.banner, .list, .sound])
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
