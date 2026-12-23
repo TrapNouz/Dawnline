@@ -66,6 +66,12 @@ extension TestSupport {
             let parts = calendar.dateComponents([.hour, .minute], from: now)
             data.morning = MorningSettings(minutes: (parts.hour ?? 0) * 60 + (parts.minute ?? 0), reminds: true, repeats: true, startsOnOpen: true)
         }
+        // The start time is off and two minutes away, and an earlier one was answered today.
+        if arguments.contains("-notify") {
+            let soon = calendar.dateComponents([.hour, .minute], from: now.addingTimeInterval(150))
+            data.morning = MorningSettings(minutes: (soon.hour ?? 0) * 60 + (soon.minute ?? 0))
+            data.morning.lastAnswer = now
+        }
 
         if arguments.contains("-done") {
             data.routineResults = [data.finishedForToday(at: now, calendar: calendar)]

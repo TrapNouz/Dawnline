@@ -91,6 +91,21 @@ import DawnlineCore
         #expect(store.calendar(withIdentifier: id) == nil)
     }
 
+    /// Dawnline sends its own notifications, so an alert of Calendar's is one too many.
+    @Test func eventsHaveNoAlertOfTheirOwn() async throws {
+        let apple = AppleCalendar(), wanted = [own("A", title: "Dentist", at(9))]
+        let made = try await apple.write(wanted, to: nil, within: days)
+        let id = try #require(made), event = try #require(events(in: id).first)
+        #expect(!event.hasAlarms)
+        event.addAlarm(EKAlarm(relativeOffset: 0))
+        try store.save(event, span: .thisEvent, commit: true)
+        #expect(events(in: id).first?.hasAlarms == true)
+        _ = try await apple.write(wanted, to: id, within: days)
+        #expect(events(in: id).map(\.title) == ["Dentist"])
+        #expect(events(in: id).first?.hasAlarms == false)
+        try await apple.removeOwn(id, within: days)
+    }
+
     @Test func deletingTheCalendarSwitchesItOff() async throws {
         let model = AppModel(data: AppData(todos: [TodoItem(title: "Rent", due: today)]), reminders: SampleReminders())
         await model.setAddsTasks(true)

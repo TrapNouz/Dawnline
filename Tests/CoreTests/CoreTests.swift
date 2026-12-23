@@ -400,6 +400,41 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
         #expect(tomorrow)
     }
 
+    /// Switched on at 10:00 it stands at 7:00, which is over. Then the time is set to 10:05.
+    @Test func aTimeChosenForLaterTodayStillComesToday() {
+        var data = data()
+        data.morning.reminds = false
+        func choose(at now: Date, _ edit: (inout AppData) -> Void) {
+            let old = data
+            edit(&data)
+            data.renewMorning(since: old, at: now, calendar: calendar)
+            data.answerMorning(at: now, calendar: calendar)
+        }
+        choose(at: at(10)) { $0.morning.reminds = true }
+        #expect(data.morningIsAnswered(at: at(10), calendar: calendar))
+        choose(at: at(10, 1)) { $0.morning.minutes = 10 * 60 + 5 }
+        #expect(!data.morningIsAnswered(at: at(10, 1), calendar: calendar))
+        let plan = NotificationPlan.make(for: data, now: at(10, 1), calendar: calendar)
+        #expect(plan.contains { $0.trigger == .weekly(weekday: 4, hour: 10, minute: 5) })
+        #expect(times(plan).min() == at(10, 7))
+        #expect(data.startsOnOpening(at: at(10, 5), calendar: calendar))
+
+        // Also after today's routine was done.
+        data.morning.lastStart = at(10, 6)
+        choose(at: at(12)) { $0.morning.minutes = 13 * 60 }
+        #expect(NotificationPlan.make(for: data, now: at(12), calendar: calendar).contains { $0.trigger == .weekly(weekday: 4, hour: 13, minute: 0) })
+
+        // Other changes, a time that is over, and a routine that is still going leave today as it is.
+        data.morning.lastStart = at(12, 30)
+        choose(at: at(12, 31)) { $0.tasks.removeLast() }
+        #expect(data.morningIsAnswered(at: at(12, 31), calendar: calendar))
+        choose(at: at(12, 32)) { $0.morning.minutes = 8 * 60 }
+        #expect(data.morningIsAnswered(at: at(12, 32), calendar: calendar))
+        data.run = RoutineRun(tasks: [stretch, shower], now: at(12, 30))
+        choose(at: at(12, 33)) { $0.morning.minutes = 14 * 60 }
+        #expect(data.morningIsAnswered(at: at(12, 33), calendar: calendar))
+    }
+
     @Test func startedEarlyMeansNoNotificationThatDay() {
         var data = data()
         data.morning.lastStart = at(6, 30)

@@ -57,6 +57,14 @@ extension AppData {
         return true
     }
 
+    /// A start time that was just moved to later today counts today, even after an earlier one was answered.
+    public mutating func renewMorning(since old: AppData, at now: Date, calendar: Calendar) {
+        guard run?.isOver ?? true, let start = morningStart(on: now, calendar: calendar), start > now,
+              start != old.morningStart(on: now, calendar: calendar) else { return }
+        morning.lastStart = nil
+        morning.lastAnswer = nil
+    }
+
     /// Opening the app now should start the routine: around its start time, once a day.
     public func startsOnOpening(at now: Date, calendar: Calendar) -> Bool {
         guard morning.startsOnOpen, run == nil, let start = morningStart(on: now, calendar: calendar) else { return false }

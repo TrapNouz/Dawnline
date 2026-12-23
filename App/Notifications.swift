@@ -26,6 +26,9 @@ enum Notifications {
             content.title = item.title
             content.body = item.body
             content.sound = .default
+            // Like Calendar's: a start time or a reminder should not wait for a summary or the end of a Focus.
+            // iOS treats it as a normal one in a build that is signed without that permission.
+            content.interruptionLevel = item.id.hasPrefix(NotificationPlan.runPrefix) ? .active : .timeSensitive
             let trigger: UNCalendarNotificationTrigger
             switch item.trigger {
             case .at(let date):

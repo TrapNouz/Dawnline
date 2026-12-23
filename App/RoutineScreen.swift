@@ -354,6 +354,7 @@ private struct StartTop: View {
 
 private struct StartBottom: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
 
     private var tasks: [RoutineTask] { model.todaysTasks }
     private var isDone: Bool { model.routineResult != nil }
@@ -371,7 +372,13 @@ private struct StartBottom: View {
                     .buttonStyle(MorphButtonStyle(kind: isDone ? .tonal : .main))
                     .accessibilityIdentifier("start")
             }
-            if !model.data.morning.reminds { setUpCard }
+            if !model.data.morning.reminds {
+                card("Set a start time", "Be told when your routine starts") { model.sheet = .settings }
+            } else if model.notificationsBlocked {
+                card("Turn on notifications", "They are off, so your start time can't reach you") {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                }
+            }
             if let water {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Water").sectionTitle()
@@ -388,13 +395,13 @@ private struct StartBottom: View {
         .padding(.bottom, 8)
     }
 
-    private var setUpCard: some View {
-        Button { model.sheet = .settings } label: {
+    private func card(_ title: String, _ text: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: 14) {
                 Badge(symbol: "bell.fill", fill: Tint.orange.fill, ink: Tint.orange.ink)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Set a start time").font(.body.weight(.medium)).foregroundStyle(Palette.ink)
-                    Text("Be told when your routine starts").font(.subheadline).foregroundStyle(Palette.soft)
+                    Text(title).font(.body.weight(.medium)).foregroundStyle(Palette.ink)
+                    Text(text).font(.subheadline).foregroundStyle(Palette.soft)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.quietInk).accessibilityHidden(true)

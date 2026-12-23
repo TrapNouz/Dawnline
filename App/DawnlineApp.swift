@@ -115,6 +115,8 @@ enum TestSupport {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-uiTest")
     /// Nothing moves by itself, so screenshots can be compared. "-motion" is for filming.
     static let isCalm = isOn && !has("-motion")
+    /// Notifications stay off, except in the test that waits for one.
+    static let isSilent = isOn && !has("-notify")
     private static func has(_ flag: String) -> Bool { ProcessInfo.processInfo.arguments.contains(flag) }
     /// Nil follows the phone.
     static var colorScheme: ColorScheme? { isOn && has("-dark") ? .dark : nil }

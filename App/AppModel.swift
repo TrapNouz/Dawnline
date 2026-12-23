@@ -120,6 +120,7 @@ final class AppModel {
     func change(fromReminders: Bool = false, fromVault: Bool = false, _ edit: (inout AppData) -> Void) {
         var copy = data
         edit(&copy)
+        copy.renewMorning(since: data, at: .now, calendar: calendar)
         guard copy != data else { return }
         let news = fromReminders ? [] : copy.reminderChanges(since: data)
         data = copy
@@ -721,21 +722,23 @@ final class AppModel {
     // MARK: Notifications
 
     func askForNotifications() async {
-        guard !TestSupport.isOn else { return }
+        guard !TestSupport.isSilent else { return }
         notificationsBlocked = !(await Notifications.ask())
         updateNotifications(force: true)
     }
 
     /// Called when the app comes to the front: the permission may have changed in Settings.
     func refreshNotifications() async {
-        guard !TestSupport.isOn else { return }
-        notificationsBlocked = await Notifications.isBlocked()
+        guard !TestSupport.isSilent else { return }
+        // Something is waiting to be sent, but on a new iPhone nobody may have been asked yet.
+        let isNeeded = data.hasSeenIntro && !NotificationPlan.make(for: data, now: .now, calendar: calendar).isEmpty
+        notificationsBlocked = isNeeded ? !(await Notifications.ask()) : await Notifications.isBlocked()
         await Notifications.clearMornings()
         updateNotifications(force: true)
     }
 
     private func updateNotifications(force: Bool = false) {
-        guard !TestSupport.isOn else { return }
+        guard !TestSupport.isSilent else { return }
         let plan = NotificationPlan.make(for: data, now: .now, calendar: calendar)
         guard force || plan != lastPlan else { return }
         lastPlan = plan

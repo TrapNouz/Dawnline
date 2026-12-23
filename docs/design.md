@@ -49,6 +49,7 @@ Bottles can also be added outside the routine, from the start screen.
 - When a routine started now would end after the next event begins, a line says so. It never moves or shortens the routine.
 - Tasks go one way, into a calendar of their own named Dawnline. No other calendar is ever written to.
 - In there: open to-dos with a date (30 minutes when they have a time) and the next 14 mornings once there is a start time. Items from Apple's Reminders stay out, since Calendar shows those itself.
+- They have no alert. The notification comes from Dawnline, and Calendar would add its own default one.
 - Each event carries a `dawnline://` link, which opens the app and is how it is recognised. Anything else in that calendar is left alone.
 - Deleting the calendar switches this off. Switching it off removes the events, and the calendar if nothing else is in it.
 
@@ -91,7 +92,8 @@ Bottles can also be added outside the routine, from the start screen.
 - Off until switched on, in the introduction or in Settings. The introduction shows once and can be skipped.
 - A notification at the start time says the routine is starting. The routine itself begins when the app is opened, so no time is lost while the phone lies there.
 - It can come back every 2 minutes until the app is opened. iOS has no such thing and keeps at most 64 notifications, so 30 are planned ahead (an hour) for each of the next two mornings, and 16 places are kept for to-dos. Every morning gets the first one, however long the app stays closed.
-- Opening the app at or after the start time answers them for that day.
+- Opening the app at or after the start time answers them for that day. A start time moved to later the same day counts again.
+- They are time sensitive, like Calendar's, so that a Focus or a summary does not hold them back in the morning. That needs the Time Sensitive permission when the app is signed; without it iOS treats them as normal ones.
 - Optionally, opening the app starts the routine: once a day, from an hour before the start time until four hours after. Not when it was opened for a to-do.
 - A "Start routine" action for Shortcuts, so an automation can open the app at a set time. The app shows how to set it up.
 - No alarm. iOS may refuse to open an app while the phone is locked; the notification covers that.

@@ -291,6 +291,27 @@ final class DawnlineUITests: XCTestCase {
         shot("23 started by itself")
     }
 
+    /// The real thing: the app is closed, iOS shows the notification, and a tap on it starts the routine.
+    func testTheStartTimeSendsANotification() {
+        launch("-notify")
+        shows("5 tasks, 34 min")
+        app.buttons["Settings"].tap()
+        turnOn("startTime")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: 10) { allow.tap() }
+        shot("A8 start time on")
+        XCUIDevice.shared.press(.home)
+        let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Your routine is starting'")).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 200), "no notification came")
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = "A9 notification"
+        picture.lifetime = .keepAlways
+        add(picture)
+        banner.tap()
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 15), "a tap must start the routine")
+    }
+
     func testDateAndReminder() {
         launch("-todo")
         app.buttons["addButton"].tap()
