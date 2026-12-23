@@ -48,7 +48,10 @@ struct SettingsView: View {
                     NavigationLink { AppIconPage() } label: { LabeledContent("App icon") { Text(AppIcon.current.title) } }
                 }
                 Section {
-                    NavigationLink { ProfileList() } label: { LabeledContent("Profiles", value: model.data.usesProfiles ? model.todaysProfile.name : "") }
+                    NavigationLink { ProfileList() } label: {
+                        // With an empty value VoiceOver would have no name for the row.
+                        if model.data.usesProfiles { LabeledContent("Profiles", value: model.todaysProfile.name) } else { Text("Profiles") }
+                    }
                     NavigationLink("Ready-made routines", destination: PresetList())
                     Toggle("Suggest routines", isOn: Binding(get: { model.data.suggestsPresets }, set: { on in model.change { $0.suggestsPresets = on } }))
                         .accessibilityIdentifier("suggestsPresets")

@@ -187,7 +187,7 @@ struct BinButton: View {
         Button { model.sheet = .bin } label: {
             BinIcon(isOpen: trash.isOpen)
                 .frame(width: 52, height: 52)
-                .contentShape(.circle)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .circle)

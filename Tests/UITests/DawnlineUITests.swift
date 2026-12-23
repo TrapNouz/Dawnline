@@ -129,6 +129,19 @@ final class DawnlineUITests: XCTestCase {
         shows("Buy stamps")
     }
 
+    /// The to-dos scroll behind these buttons, so a tap on a corner must not reach them.
+    func testButtonsReactUpToTheirCorners() {
+        launch("-todo", "-bin")
+        shows("Call the dentist")
+        let corner = CGVector(dx: 0.08, dy: 0.08)
+        app.buttons["bin"].coordinate(withNormalizedOffset: corner).tap()
+        XCTAssertTrue(app.buttons["Put back Old receipt"].waitForExistence(timeout: 5))
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Put back Old receipt"].waitForNonExistence(timeout: 5))
+        app.buttons["addButton"].coordinate(withNormalizedOffset: corner).tap()
+        XCTAssertTrue(app.buttons["List"].waitForExistence(timeout: 5))
+    }
+
     func testANewList() {
         launch("-todo")
         app.buttons["addButton"].tap()

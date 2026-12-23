@@ -21,7 +21,7 @@ struct ProfileMenu: View {
             .foregroundStyle(Palette.ink)
             .padding(.horizontal, 16)
             .frame(minHeight: 46)
-            .contentShape(.capsule)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .capsule)

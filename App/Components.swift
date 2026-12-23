@@ -216,6 +216,8 @@ struct BottomBar: View {
                     .frame(width: 62, height: 62)
                     .background(Palette.add, in: .rect(cornerRadius: 22))
                     .shadow(color: Palette.line.opacity(0.28), radius: 12, y: 6)
+                    // A tap on a corner would otherwise reach what scrolls behind it.
+                    .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(model.page == .routine ? "Add a task" : "Add a to-do")
@@ -238,7 +240,7 @@ struct BottomBar: View {
             .foregroundStyle(on ? Palette.toneInk : Palette.ink)
             .frame(width: 94, height: 52)
             .background { if on { Capsule().fill(Palette.tone).matchedGeometryEffect(id: "tab", in: space) } }
-            .contentShape(.capsule)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])

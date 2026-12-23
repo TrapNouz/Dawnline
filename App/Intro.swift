@@ -23,7 +23,7 @@ struct IntroView: View {
                 .frame(minHeight: 46)
                 Spacer(minLength: 16)
                 words.id(page).transition(.opacity)
-                Spacer(minLength: 72)
+                Spacer(minLength: 56)
             }
         } line: {
             HorizonView(progress: [0.14, 0.5, 0.86][page])
@@ -97,7 +97,7 @@ struct IntroView: View {
                 DatePicker("Start time", selection: $morning.minutes.time(in: model.calendar), displayedComponents: .hourAndMinute)
                     .fontWeight(.medium)
                     .modifier(QuestionRow(index: 0))
-                Toggle(isOn: $morning.repeats) { label("Remind me every 2 minutes", "Until you open Dawnline, for up to an hour") }
+                Toggle(isOn: $morning.repeats) { label("Remind me every 2 minutes", "For up to an hour, until you open it") }
                     .modifier(QuestionRow(index: 1))
                     .accessibilityIdentifier("introRepeats")
                 Toggle(isOn: $morning.startsOnOpen) { label("Start when I open the app", "In the morning, without tapping Start") }
@@ -115,7 +115,7 @@ struct IntroView: View {
     private func label(_ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).fontWeight(.medium)
-            Text(detail).font(.subheadline).foregroundStyle(Palette.soft)
+            Text(detail).font(.subheadline).foregroundStyle(Palette.soft).fixedSize(horizontal: false, vertical: true)
         }
     }
 

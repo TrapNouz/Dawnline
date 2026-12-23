@@ -114,7 +114,7 @@ struct TaskEditor: View {
             Text("Profile").foregroundStyle(Palette.ink)
             Spacer()
             Picker("Profile", selection: $profile) {
-                ForEach(model.data.allProfiles) { Label($0.name, systemImage: $0.symbol).tag($0.id) }
+                ForEach(model.data.allProfiles) { Text($0.name).tag($0.id) }
             }
             .accessibilityIdentifier("taskProfile")
         }
@@ -196,7 +196,7 @@ struct RoutineEditor: View {
                 if model.data.usesProfiles {
                     Section {
                         Picker("Profile", selection: Binding(get: { profile }, set: { chosen = $0 })) {
-                            ForEach(model.data.allProfiles) { Label($0.name, systemImage: $0.symbol).tag($0.id) }
+                            ForEach(model.data.allProfiles) { Text($0.name).tag($0.id) }
                         }
                         .accessibilityIdentifier("routineProfile")
                     }
