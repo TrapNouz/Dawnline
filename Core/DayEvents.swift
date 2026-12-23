@@ -65,11 +65,10 @@ extension AppData {
         let today = calendar.startOfDay(for: now)
         for offset in 0..<Self.mornings {
             guard let day = calendar.date(byAdding: .day, value: offset, to: today),
-                  let start = calendar.date(bySettingHour: morning.minutes / 60, minute: morning.minutes % 60, second: 0, of: day) else { continue }
+                  let start = morningStart(on: day, calendar: calendar) else { continue }
             let tasks = tasks(on: day, calendar: calendar)
-            guard !tasks.isEmpty else { continue }
             let date = calendar.dateComponents([.year, .month, .day], from: day)
-            events.append(OwnEvent(link: "\(OwnEvent.scheme)routine/\(date.year ?? 0)-\(date.month ?? 0)-\(date.day ?? 0)", title: "Morning routine",
+            events.append(OwnEvent(link: "\(OwnEvent.scheme)routine/\(date.year ?? 0)-\(date.month ?? 0)-\(date.day ?? 0)", title: usesProfiles ? "\(profile(on: day, calendar: calendar).name) routine" : "Morning routine",
                                    notes: tasks.map { "\($0.name), \($0.minutes) min" }.joined(separator: "\n"), start: start,
                                    end: start.addingTimeInterval(Double(tasks.reduce(0) { $0 + $1.minutes }) * 60), isAllDay: false))
         }

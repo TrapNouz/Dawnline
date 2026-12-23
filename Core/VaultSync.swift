@@ -15,6 +15,8 @@ public struct VaultLink: Codable, Equatable, Sendable {
     public var lastRoutine: String?
     /// Headings that were folders here. Any other heading is the writer's own.
     var lastFolders: [String] = []
+    /// The names profiles had then. Optional, so links saved before profiles existed still open.
+    var lastProfiles: [String: UUID]?
 
     public init(bookmark: Data, name: String, subfolder: String = "", path: String = VaultSync.folder) {
         self.bookmark = bookmark
@@ -92,6 +94,7 @@ public enum VaultSync {
         data.vault?.lastTasks = newTasks
         data.vault?.lastFolders = data.folders.map(\.name.oneLine)
         data.vault?.lastRoutine = newRoutine
+        data.vault?.lastProfiles = data.profiles.isEmpty ? nil : Dictionary(data.profiles.map { ($0.name.oneLine, $0.id) }, uniquingKeysWith: { first, _ in first })
         return Notes(tasks: newTasks, routine: newRoutine)
     }
 
@@ -292,29 +295,42 @@ public enum VaultSync {
         var note = VaultNote(isNew ? newRoutine : file ?? "")
         let base = VaultNote(isNew ? "" : last ?? "")
         dropCopiedIDs(&data)
+        let lastProfiles = data.vault?.lastProfiles ?? [:]
+        renameProfiles(note: &note, base: base, last: lastProfiles, data: &data)
+        /// Only a heading with the name of a profile is one. Any other is the writer's own. One deleted here is still recognised.
+        func profile(_ heading: String?) -> UUID? {
+            guard let heading else { return nil }
+            return data.profiles.first { $0.name.oneLine.isSameName(as: heading) }?.id
+                ?? lastProfiles.first { last in last.key.isSameName(as: heading) && !data.profiles.contains { $0.id == last.value } }?.value
+        }
         let onDisk = note.ids
         var used = onDisk.union(base.ids).union(data.tasks.compactMap(\.vaultID))
         var before: [String: RoutineFields] = [:], baseOrder: [String] = []
-        for case .block(let block) in base.elements {
-            if let id = block.id, let line = RoutineLine(block.head) {
-                before[id] = RoutineFields(line)
+        let baseSections = base.sections, sections = note.sections
+        for (index, element) in base.elements.enumerated() {
+            if case .block(let block) = element, let id = block.id, let line = RoutineLine(block.head) {
+                let heading = baseSections[index]
+                let old = heading.flatMap { heading in lastProfiles.first { $0.key.isSameName(as: heading) }?.value }
+                before[id] = RoutineFields(line, profile: old)
                 baseOrder.append(id)
             }
         }
 
         var kept: [VaultNote.Element] = []
         var diskOrder: [String] = []
-        for element in note.elements {
+        /// The profile whose heading each line is under.
+        var written: [String: UUID?] = [:]
+        for (index, element) in note.elements.enumerated() {
             guard case .block(var block) = element, var line = RoutineLine(block.head) else {
                 kept.append(element)
                 continue
             }
-            let disk = RoutineFields(line)
+            let disk = RoutineFields(line, profile: profile(sections[index]))
             let old = block.id.flatMap { before[$0] }
             var place = block.id.flatMap { id in data.tasks.firstIndex { $0.vaultID == id } }
             if place == nil, let old, old == disk { continue }
             place = place ?? data.tasks.firstIndex { task in
-                (task.vaultID.map { !onDisk.contains($0) && before[$0] == nil } ?? true) && task.name.oneLine == disk.name
+                (task.vaultID.map { !onDisk.contains($0) && before[$0] == nil } ?? true) && task.name.oneLine == disk.name && task.profileID == disk.profile
             }
             if place == nil { data.tasks.append(RoutineTask(name: disk.name, symbol: IconCatalog.match(disk.name) ?? "sun.max.fill", minutes: disk.minutes)) }
             let i = place ?? data.tasks.count - 1
@@ -322,13 +338,17 @@ public enum VaultSync {
             data.tasks[i].vaultID = id
             block.id = id
             diskOrder.append(id)
+            written[id] = disk.profile
 
             let local = RoutineFields(data.tasks[i])
             let merged = old.map { disk.merged(base: $0, local: local) } ?? disk
-            if merged != local { merged.apply(to: &data.tasks[i], was: local) }
+            if merged != local {
+                merged.apply(to: &data.tasks[i], was: local)
+                if !data.profiles.contains(where: { $0.id == merged.profile }) { data.tasks[i].profileID = nil }
+            }
             if merged != disk {
                 merged.write(to: &line)
-                block.head = line.head
+                if line.head != RoutineLine(block.head)?.head { block.head = line.head }
             }
             kept.append(.block(block))
         }
@@ -350,21 +370,54 @@ public enum VaultSync {
             }
         }
 
-        // The side that changed the order decides it. New tasks go right after the one they followed.
-        let localOrder = data.tasks.compactMap(\.vaultID)
-        let wasMoved = diskOrder.filter(baseOrder.contains) != baseOrder.filter(diskOrder.contains)
-        let isFirstTime = baseOrder.isEmpty
-        let order = wasMoved || isFirstTime ? merge(diskOrder, with: localOrder) : merge(localOrder, with: diskOrder)
-        let rank = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($0.element, $0.offset) })
-        data.tasks.sort { (rank[$0.vaultID ?? ""] ?? 0) < (rank[$1.vaultID ?? ""] ?? 0) }
-
-        var waiting = order[...]
-        note.elements = kept.map { element in
-            guard case .block(let block) = element, let id = block.id, diskOrder.contains(id), let next = waiting.popFirst(), let moved = blocks[next] else { return element }
-            return .block(moved)
+        // Each profile has its own part of the note, and so its own order.
+        let place = Dictionary(data.tasks.compactMap { task in task.vaultID.map { ($0, task.profileID) } }, uniquingKeysWith: { first, _ in first })
+        note.elements = kept.filter { element in
+            guard case .block(let block) = element, let id = block.id, let old = written[id], let new = place[id] else { return true }
+            return old == new
         }
-        for id in waiting { if let block = blocks[id] { note.insert(block, inFolder: nil) } }
+        var rank: [String: Int] = [:]
+        for profile in [nil] + data.profiles.map({ Optional($0.id) }) {
+            // The side that changed the order decides it. New tasks go right after the one they followed, on either side.
+            let onDisk = diskOrder.filter { place[$0] == .some(profile) && written[$0] == .some(profile) }
+            let inBase = baseOrder.filter { before[$0]?.profile == profile }
+            let local = data.tasks.filter { $0.profileID == profile }.compactMap(\.vaultID)
+            let wasMoved = onDisk.filter(inBase.contains) != inBase.filter(onDisk.contains)
+            let order = wasMoved || inBase.isEmpty ? merge(onDisk, with: local) : merge(local.filter { inBase.contains($0) || !onDisk.contains($0) }, with: onDisk)
+            for id in order { rank[id] = rank.count }
+
+            var waiting = order[...]
+            note.elements = note.elements.map { element in
+                guard case .block(let block) = element, let id = block.id, onDisk.contains(id), let next = waiting.popFirst(), let moved = blocks[next] else { return element }
+                return .block(moved)
+            }
+            for id in waiting { if let block = blocks[id] { note.insert(block, inFolder: profile.map { data.profile($0).name.oneLine }) } }
+        }
+        data.tasks.sort { (rank[$0.vaultID ?? ""] ?? 0) < (rank[$1.vaultID ?? ""] ?? 0) }
+        for (name, id) in lastProfiles where !data.profiles.contains(where: { $0.id == id }) { note.removeHeadingIfEmpty(name) }
         return note.text
+    }
+
+    /// A heading and its profile keep the same name, whichever side renames it.
+    private static func renameProfiles(note: inout VaultNote, base: VaultNote, last: [String: UUID], data: inout AppData) {
+        let before = base.sections, now = note.sections
+        for (old, id) in last {
+            guard let i = data.profiles.firstIndex(where: { $0.id == id }) else { continue }
+            if let heading = note.headingIndex(old) {
+                let name = data.profiles[i].name.oneLine
+                if name != old, note.headingIndex(name).map({ $0 == heading }) ?? true { note.elements[heading] = .text("## \(name)") }
+                continue
+            }
+            let ids = Set(base.elements.enumerated().compactMap { index, element -> String? in
+                guard case .block(let block) = element, before[index]?.isSameName(as: old) ?? false else { return nil }
+                return block.id
+            })
+            let names = Set(note.elements.enumerated().compactMap { index, element -> String?? in
+                guard case .block(let block) = element, let id = block.id, ids.contains(id) else { return nil }
+                return .some(now[index])
+            })
+            if names.count == 1, let new = names.first ?? nil, !data.profiles.contains(where: { $0.name.oneLine.isSameName(as: new) }) { data.profiles[i].name = new }
+        }
     }
 
     private static func merge(_ main: [String], with other: [String]) -> [String] {
@@ -574,9 +627,11 @@ private struct RoutineFields: Equatable {
     var minutes: Int
     var kind: TaskKind
     var weekdays: Set<Int>
+    /// Nil is the main one.
+    var profile: UUID?
 
-    init(_ line: RoutineLine) { (name, minutes, kind, weekdays) = (line.name, line.minutes, line.kind, line.weekdays) }
-    init(_ task: RoutineTask) { (name, minutes, kind, weekdays) = (task.name.oneLine, task.minutes, task.kind, task.weekdays) }
+    init(_ line: RoutineLine, profile: UUID?) { (name, minutes, kind, weekdays, self.profile) = (line.name, line.minutes, line.kind, line.weekdays, profile) }
+    init(_ task: RoutineTask) { (name, minutes, kind, weekdays, profile) = (task.name.oneLine, task.minutes, task.kind, task.weekdays, task.profileID) }
 
     func merged(base: RoutineFields, local: RoutineFields) -> RoutineFields {
         var result = self
@@ -584,12 +639,13 @@ private struct RoutineFields: Equatable {
         if base.minutes == minutes { result.minutes = local.minutes }
         if base.kind == kind { result.kind = local.kind }
         if base.weekdays == weekdays { result.weekdays = local.weekdays }
+        if base.profile == profile { result.profile = local.profile }
         return result
     }
 
     func apply(to task: inout RoutineTask, was local: RoutineFields) {
         if name != local.name { task.name = name }
-        (task.minutes, task.kind, task.weekdays) = (minutes, kind, weekdays)
+        (task.minutes, task.kind, task.weekdays, task.profileID) = (minutes, kind, weekdays, profile)
     }
 
     func write(to line: inout RoutineLine) { (line.name, line.minutes, line.kind, line.weekdays) = (name, minutes, kind, weekdays) }

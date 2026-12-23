@@ -40,7 +40,8 @@ extension AppData {
     /// When the routine should start on that day. Nil without a start time, or on a day without tasks.
     public func morningStart(on day: Date, calendar: Calendar) -> Date? {
         guard morning.reminds, !tasks(on: day, calendar: calendar).isEmpty else { return nil }
-        return calendar.date(bySettingHour: morning.minutes / 60, minute: morning.minutes % 60, second: 0, of: day)
+        let minutes = profile(on: day, calendar: calendar).minutes ?? morning.minutes
+        return calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day)
     }
 
     /// Today's routine was started, or the app was opened after its notification. No more are needed today.
@@ -84,6 +85,13 @@ public struct AppData: Codable, Equatable, Sendable {
     public var events = CalendarSettings()
     /// The person has seen what the app does and answered its one question.
     public var hasSeenIntro = false
+    public var mainProfile = RoutineProfile(id: RoutineProfile.mainID, name: "Personal")
+    /// Every profile but the main one.
+    public var profiles: [RoutineProfile] = []
+    /// The profile in use on days that nothing else decides. Nil is the main one.
+    public var currentProfile: UUID?
+    /// Profiles chosen for one date, by day ("2027-05-27").
+    public var profileDays: [String: UUID] = [:]
 
     public init(tasks: [RoutineTask] = [], run: RoutineRun? = nil, water: [String: Int] = [:], todos: [TodoItem] = [],
                 lists: [TodoList] = [], morning: MorningSettings = MorningSettings()) {
@@ -113,11 +121,15 @@ public struct AppData: Codable, Equatable, Sendable {
         vault = try values.decodeIfPresent(VaultLink.self, forKey: .vault)
         events = try values.decodeIfPresent(CalendarSettings.self, forKey: .events) ?? CalendarSettings()
         hasSeenIntro = try values.decodeIfPresent(Bool.self, forKey: .hasSeenIntro) ?? false
+        mainProfile = try values.decodeIfPresent(RoutineProfile.self, forKey: .mainProfile) ?? mainProfile
+        profiles = try values.decodeIfPresent([RoutineProfile].self, forKey: .profiles) ?? []
+        currentProfile = try values.decodeIfPresent(UUID.self, forKey: .currentProfile)
+        profileDays = try values.decodeIfPresent([String: UUID].self, forKey: .profileDays) ?? [:]
     }
 
     public func tasks(on date: Date, calendar: Calendar) -> [RoutineTask] {
         let weekday = calendar.component(.weekday, from: date)
-        return tasks.filter { $0.weekdays.contains(weekday) }
+        return tasks(in: profile(on: date, calendar: calendar).id).filter { $0.weekdays.contains(weekday) }
     }
 
     /// Moves the run and repeating to-dos to where they should be now. Returns true when something changed.
@@ -129,6 +141,7 @@ public struct AppData: Codable, Equatable, Sendable {
             changed = true
         }
         if emptyExpired(now: now, calendar: calendar) { changed = true }
+        if forgetPastDays(now: now, calendar: calendar) { changed = true }
         for i in todos.indices where todos[i].rollOver(now: now, calendar: calendar) { changed = true }
         return changed
     }

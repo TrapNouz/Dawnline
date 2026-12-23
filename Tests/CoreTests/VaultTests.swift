@@ -13,7 +13,7 @@ private func date(_ month: Int, _ day: Int, _ hour: Int = 0, _ minute: Int = 0) 
 }
 
 /// Dawnline with a vault, synced the way the app does it.
-private struct Bench {
+struct Bench {
     enum Outcome: CaseIterable { case saved, notSaved, closedBeforeSaving }
 
     var data: AppData

@@ -3,7 +3,7 @@
 
     python3 Tools/make_icons.py
 
-AppIcon follows the Home Screen (light or dark). The others keep their look and can be chosen in the app's settings.
+AppIcon and AppIconGlass follow the Home Screen (light or dark), the other two keep their look. All can be chosen in the app's settings.
 """
 import json
 import math
@@ -75,24 +75,24 @@ LIGHT = {"sky": gradient("8FA9E6", "FFD0A3", 0, 0.72), "sun": gradient("FFF3CF",
          "ground": {"solid": colour("FFFFFF")}, "line": {"solid": colour("FF8A2B")}, "glow": 1.0}
 DARK = {"sky": gradient("0B1230", "7A4636", 0, 0.78), "sun": gradient("FFE9B4", "FF9D3C", 0.36, 0.72),
         "ground": {"solid": colour("121216")}, "line": {"solid": colour("FF8A2B")}, "glow": 0.45}
-GLASS = {"sky": gradient("DCE8FA", "FBE3CF", 0, 1), "sun": gradient("FFE3A8", "FFA94D", 0.36, 0.72, (0.85, 0.75)),
-         "ground": {"solid": colour("FFFFFF", 0.45)}, "line": {"solid": colour("FF8A2B", 0.8)}, "glow": 0.5}
+GLASS = {"sky": gradient("7FA6F2", "FFBE94", 0, 0.95), "sun": gradient("FFF1C6", "FFB04A", 0.36, 0.72, (0.8, 0.85)),
+         "ground": {"solid": colour("FFFFFF", 0.3)}, "line": {"solid": colour("FFFFFF", 0.6)}, "glow": 0.6}
+GLASS_DARK = {"sky": gradient("141F4A", "8A4B3A", 0, 0.95), "sun": gradient("FFE9B4", "FF9D3C", 0.36, 0.72, (0.8, 0.85)),
+              "ground": {"solid": colour("FFFFFF", 0.14)}, "line": {"solid": colour("FFFFFF", 0.4)}, "glow": 0.4}
 
 
 def varied(key, light, dark):
-    """One value, or one for each appearance."""
-    if dark is None or dark == light:
-        return {key: light}
+    """Always both: without a dark value iOS makes one up on a dark Home Screen."""
     return {f"{key}-specializations": [{"value": light}, {"appearance": "dark", "value": dark}]}
 
 
-def icon(name, look, dark=None, glass=False):
+def icon(name, look, dark, glass=False):
     def layer(part, is_glass):
         result = {"image-name": f"{part}.svg", "name": part, "glass": is_glass}
         if part == "glow":
-            result.update(varied("opacity", look[part], dark and dark[part]))
+            result.update(varied("opacity", look[part], dark[part]))
         else:
-            result.update(varied("fill", look[part], dark and dark[part]))
+            result.update(varied("fill", look[part], dark[part]))
         return result
 
     def group(name, layers, translucency):
@@ -101,7 +101,7 @@ def icon(name, look, dark=None, glass=False):
                 "translucency": {"enabled": glass, "value": translucency}}
 
     # The first group is in front.
-    document = varied("fill", look["sky"], dark and dark["sky"])
+    document = varied("fill", look["sky"], dark["sky"])
     document["groups"] = [
         group("Line", [layer("line", True)], 0.4),
         group("Ground", [layer("ground", glass)], 0.7),
@@ -117,7 +117,7 @@ def icon(name, look, dark=None, glass=False):
     (folder / "icon.json").write_text(json.dumps(document, indent=2, sort_keys=True) + "\n")
 
 
-icon("AppIcon", LIGHT, dark=DARK)
-icon("AppIconLight", LIGHT)
-icon("AppIconDark", DARK)
-icon("AppIconGlass", GLASS, glass=True)
+icon("AppIcon", LIGHT, DARK)
+icon("AppIconLight", LIGHT, LIGHT)
+icon("AppIconDark", DARK, DARK)
+icon("AppIconGlass", GLASS, GLASS_DARK, glass=True)

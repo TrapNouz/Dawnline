@@ -19,6 +19,7 @@ public enum NotificationPlan {
     public static let morningPrefix = "morning."
     public static let todoPrefix = "todo."
     public static let repeatMinutes = 2
+    private static let title = "Your routine is starting"
     /// An hour's worth. iOS has no "until opened", so each one is planned ahead.
     static let repeatCount = 30
     /// To-dos that keep their place when mornings need the room.
@@ -54,19 +55,30 @@ public enum NotificationPlan {
     }
 
     /// One a week for each day with tasks, so mornings keep coming when the app is not opened for a while.
+    /// A weekday with an exception soon gets its dates one by one instead, since a weekly one can't skip a week.
     private static func mornings(for data: AppData, now: Date, calendar: Calendar) -> [PlannedNotification] {
         guard data.morning.reminds else { return [] }
-        return (1...7).compactMap { weekday in
-            let tasks = data.tasks.filter { $0.weekdays.contains(weekday) }
-            guard let first = tasks.first else { return nil }
-            let minutes = tasks.reduce(0) { $0 + $1.minutes }
-            var trigger = PlannedNotification.Trigger.weekly(weekday: weekday, hour: data.morning.minutes / 60, minute: data.morning.minutes % 60)
-            // Started early today: the next one is a week from now.
-            if calendar.component(.weekday, from: now) == weekday, data.morningIsAnswered(at: now, calendar: calendar),
-               let start = data.morningStart(on: now, calendar: calendar), start > now, let next = calendar.date(byAdding: .day, value: 7, to: start) {
-                trigger = .at(next)
+        let today = calendar.startOfDay(for: now), isAnswered = data.morningIsAnswered(at: now, calendar: calendar)
+        func text(_ tasks: [RoutineTask]) -> String { "\(tasks[0].name) is first. \(tasks.reduce(0) { $0 + $1.minutes }) min in all. Tap to start." }
+
+        return (0..<7).flatMap { offset -> [PlannedNotification] in
+            let days = (0...4).compactMap { calendar.date(byAdding: .day, value: offset + $0 * 7, to: today) }
+            guard let first = days.first else { return [] }
+            let weekday = calendar.component(.weekday, from: first), usual = data.usualProfile(weekday: weekday)
+            // Started early today, or another profile on a date.
+            let skipsToday = offset == 0 && isAnswered && data.morningStart(on: today, calendar: calendar).map { $0 > now } ?? false
+            let lastException = days.dropLast().lastIndex { data.profile(on: $0, calendar: calendar).id != usual.id } ?? (skipsToday ? 0 : nil)
+
+            guard let lastException else {
+                let tasks = data.tasks(in: usual.id).filter { $0.weekdays.contains(weekday) }
+                guard !tasks.isEmpty else { return [] }
+                let minutes = usual.minutes ?? data.morning.minutes
+                return [.init(id: morningPrefix + String(weekday), title: title, body: text(tasks), trigger: .weekly(weekday: weekday, hour: minutes / 60, minute: minutes % 60))]
             }
-            return .init(id: morningPrefix + String(weekday), title: "Time for your routine", body: "\(first.name) is first. \(minutes) min in all. Tap to start.", trigger: trigger)
+            return days[...(lastException + 1)].enumerated().compactMap { week, day in
+                guard !(skipsToday && week == 0), let start = data.morningStart(on: day, calendar: calendar), start > now else { return nil }
+                return .init(id: "\(morningPrefix)\(weekday).\(week)", title: title, body: text(data.tasks(on: day, calendar: calendar)), trigger: .at(start))
+            }
         }
     }
 

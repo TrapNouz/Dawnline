@@ -72,7 +72,13 @@ public struct RoutinePreset: Identifiable, Hashable, Sendable {
 }
 
 extension AppData {
-    public mutating func add(_ preset: RoutinePreset, replacing: Bool) {
-        if replacing { tasks = preset.makeTasks() } else { tasks += preset.makeTasks() }
+    public mutating func add(_ preset: RoutinePreset, replacing: Bool, to profile: UUID = RoutineProfile.mainID) {
+        let id = profile == RoutineProfile.mainID ? nil : profile
+        if replacing { tasks.removeAll { $0.profileID == id } }
+        tasks += preset.makeTasks().map { task in
+            var task = task
+            task.profileID = id
+            return task
+        }
     }
 }

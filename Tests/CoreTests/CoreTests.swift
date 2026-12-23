@@ -254,7 +254,8 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
     @Test func morningsOnlyOnDaysWithTasks() {
         let data = AppData(tasks: [RoutineTask(name: "Run", symbol: "s", minutes: 20, weekdays: [2, 4])], morning: MorningSettings(minutes: 6 * 60 + 45, reminds: true))
         let plan = NotificationPlan.make(for: data, now: start, calendar: calendar)
-        #expect(plan.map(\.trigger) == [.weekly(weekday: 2, hour: 6, minute: 45), .weekly(weekday: 4, hour: 6, minute: 45)])
+        #expect(plan.count == 2)
+        for weekday in [2, 4] { #expect(plan.contains { $0.trigger == .weekly(weekday: weekday, hour: 6, minute: 45) }) }
     }
 
     @Test func remindsAtTheTimeOrAtNine() {
@@ -347,7 +348,7 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
         data.morning.lastStart = at(6, 30)
         let plan = NotificationPlan.make(for: data, now: at(6, 31), calendar: calendar)
         #expect(!plan.contains { $0.trigger == .weekly(weekday: 4, hour: 7, minute: 0) })
-        #expect(plan.first { $0.id == NotificationPlan.morningPrefix + "4" }?.trigger == .at(at(7, day: 30)))
+        #expect(plan.first { $0.id.hasPrefix(NotificationPlan.morningPrefix + "4.") }?.trigger == .at(at(7, day: 30)))
         #expect(times(plan).filter { $0 < at(0, day: 24) }.isEmpty)
         // Back to every week afterwards.
         let later = NotificationPlan.make(for: data, now: at(9), calendar: calendar)
