@@ -116,10 +116,14 @@ struct IconLibrary: View {
                 .scrollContentBackground(.hidden)
                 .overlay { if !query.isEmpty, IconCatalog.search(query).isEmpty { ContentUnavailableView.search(text: query) } }
                 .onAppear {
-                    if let section = IconCatalog.categories.first(where: { $0.icons.contains { $0.symbol == chosen } }) { scroller.scrollTo(section.name, anchor: .top) }
+                    if let section = IconCatalog.categories.first(where: { $0.icons.contains { $0.symbol == chosen } }) {
+                        // A little down, so the search field does not cover the section's title.
+                        scroller.scrollTo(section.name, anchor: UnitPoint(x: 0.5, y: 0.12))
+                    }
                 }
             }
-            .background(Palette.page)
+            // Behind the keyboard as well.
+            .background { Palette.page.ignoresSafeArea() }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search icons")
             .autocorrectionDisabled()
             .navigationTitle("Icons")
