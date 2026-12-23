@@ -25,6 +25,8 @@ enum AppIcon: String, CaseIterable, Identifiable {
 /// Lets someone choose the icon on their Home Screen.
 struct AppIconPage: View {
     @State private var current = AppIcon.current
+    /// iOS can take a few seconds.
+    @State private var changing: AppIcon?
     @State private var failed = false
 
     var body: some View {
@@ -56,7 +58,8 @@ struct AppIconPage: View {
                 Image(icon.preview).resizable().scaledToFit().frame(width: 96, height: 96).shadow(color: .black.opacity(0.14), radius: 10, y: 5)
                 HStack(spacing: 8) {
                     Text(icon.title).font(.body.weight(on ? .semibold : .medium)).foregroundStyle(Palette.ink)
-                    if on { Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.tick).transition(.scale.combined(with: .opacity)) }
+                    if changing == icon { ProgressView().controlSize(.small) }
+                    else if on { Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.tick).transition(.scale.combined(with: .opacity)) }
                 }
             }
             .frame(maxWidth: .infinity)
@@ -68,13 +71,16 @@ struct AppIconPage: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(icon.title)
+        .accessibilityValue(changing == icon ? "Changing" : "")
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("icon \(icon.rawValue)")
     }
 
     private func pick(_ icon: AppIcon) {
-        guard icon != current else { return }
+        guard icon != current, changing == nil else { return }
+        changing = icon
         Task {
+            defer { changing = nil }
             do {
                 try await UIApplication.shared.setAlternateIconName(icon.alternateName)
                 withAnimation(.spring(duration: 0.35, bounce: 0.3)) { current = icon }

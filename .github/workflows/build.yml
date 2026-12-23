@@ -113,7 +113,7 @@ jobs:
           if os.path.exists('Screenshots/manifest.json'):
               for test in json.load(open('Screenshots/manifest.json')):
                   wanted = any(name in test['testIdentifier'] for name in ('testFolders', 'testThrowingAway', 'testFinishedOnes'))
-                  wanted = wanted or any(item.get('isAssociatedWithFailure') for item in test['attachments'])
+                  wanted = wanted or any(item.get('isAssociatedWithFailure') or item['suggestedHumanReadableName'].startswith('App UI hierarchy') for item in test['attachments'])
                   for item in test['attachments']:
                       path = 'Screenshots/' + item['exportedFileName']
                       if path.endswith('.mp4') and not wanted and os.path.exists(path):

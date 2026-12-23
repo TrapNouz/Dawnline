@@ -64,6 +64,7 @@ struct IntroView: View {
         Text("Give each task its own time. When that time is up, the next one starts by itself. Finish early, and the rest is free time.")
             .foregroundStyle(Palette.soft)
             .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 12)
     }
 
@@ -109,6 +110,7 @@ struct IntroView: View {
                 .font(.subheadline)
                 .foregroundStyle(Palette.soft)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
