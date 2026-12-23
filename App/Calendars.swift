@@ -257,10 +257,12 @@ struct CalendarPage: View {
                 Text("Today's events show up under your routine. Google and Outlook calendars work too if they are on this iPhone.")
             }
             Section {
-                Toggle("Add my tasks to Calendar", isOn: Binding(get: { model.data.events.addsTasks }, set: { on in Task { await model.setAddsTasks(on) } }))
-                    .accessibilityIdentifier("addTasks")
+                Toggle("Add my to-dos", isOn: Binding(get: { model.data.events.addsTodos }, set: { on in Task { await model.setAdds(todos: on, routine: model.data.events.addsRoutine) } }))
+                    .accessibilityIdentifier("addTodos")
+                Toggle("Add my routine", isOn: Binding(get: { model.data.events.addsRoutine }, set: { on in Task { await model.setAdds(todos: model.data.events.addsTodos, routine: on) } }))
+                    .accessibilityIdentifier("addRoutine")
             } footer: {
-                Text("To-dos with a date go into a separate calendar named Dawnline, and so does your routine once it has a start time. Your other calendars are never changed. Make changes in Dawnline: ones made in Calendar are replaced. Notifications come from Dawnline, not from Calendar.")
+                Text("These go into a separate calendar named Dawnline: to-dos that have a date, and your routine once it has a start time. Your other calendars are never changed. Make changes in Dawnline: ones made in Calendar are replaced. Notifications come from Dawnline, not from Calendar.")
             }
             if model.eventsBlocked {
                 Section {

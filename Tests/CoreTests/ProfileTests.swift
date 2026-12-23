@@ -140,6 +140,7 @@ private func sample(weekdays: Set<Int> = [], minutes: Int? = nil) -> (data: AppD
     @Test func theCalendarNamesTheProfile() {
         var (data, _) = sample(weekdays: [4])
         data.morning = MorningSettings(minutes: 7 * 60, reminds: true)
+        data.events.addsRoutine = true
         let events = data.eventsForCalendar(now: at(23), calendar: calendar, within: DateInterval(start: at(1), end: at(31)))
         #expect(events.prefix(2).map(\.title) == ["Work routine", "Personal routine"])
     }

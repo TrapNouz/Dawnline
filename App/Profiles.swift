@@ -213,7 +213,7 @@ struct ProfileEditor: View {
                 }
             }
             if hasOwnTime, !model.data.morning.reminds {
-                Text("Works once Start time is on in Settings.").font(.subheadline).foregroundStyle(Palette.soft).padding(.horizontal, 18)
+                Text("Works once it is on in Settings › Start time.").font(.subheadline).foregroundStyle(Palette.soft).padding(.horizontal, 18)
             }
         }
         .foregroundStyle(Palette.ink)

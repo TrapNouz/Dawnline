@@ -46,6 +46,7 @@ struct RootView: View {
                     NavigationStack { PresetPage(preset: preset).toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } } }
                 case .pack(let opened): OpenedPackSheet(opened: opened)
                 case .settings: SettingsView()
+                case .startTime: NavigationStack { StartTimePage() }
                 }
             }
             .tint(Palette.tick)

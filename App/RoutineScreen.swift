@@ -393,7 +393,7 @@ private struct StartBottom: View {
                     .accessibilityIdentifier("start")
             }
             if !model.data.morning.reminds {
-                card("Set a start time", "Be told when your routine starts") { model.sheet = .settings }
+                card("Set a start time", "Be told when your routine starts") { model.sheet = .startTime }
             } else if model.notificationsBlocked {
                 card("Turn on notifications", "They are off, so your start time can't reach you") {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }

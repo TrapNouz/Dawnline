@@ -6,6 +6,8 @@
 - While a cooldown runs you can add a minute or start the next task right away. Skip still goes straight on.
 - When a task's time runs out, a notification says so and when the next one starts.
 - A paused routine reminds you every 5 minutes, for up to 2 hours, until you go on. Settings can switch that off.
+- Settings is a short list now that fits on one screen. Each row opens its own page, and Done closes them from anywhere.
+- Your to-dos and your routine are separate switches for Calendar, so one can go in without the other.
 - The length of a routine, on the start page and in Calendar, now counts the cooldowns.
 
 ## 1.4.0

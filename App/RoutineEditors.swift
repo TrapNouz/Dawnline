@@ -179,7 +179,6 @@ struct DoneButton: View {
     }
 }
 
-/// The whole routine of one profile: drag to reorder, swipe to delete, tap to change.
 /// How long the break between two tasks is. The same everywhere.
 struct CooldownPicker: View {
     @Environment(AppModel.self) private var model
@@ -192,6 +191,7 @@ struct CooldownPicker: View {
     }
 }
 
+/// The whole routine of one profile: drag to reorder, swipe to delete, tap to change.
 struct RoutineEditor: View {
     @Environment(AppModel.self) private var model
     @State private var editing: RoutineTask?

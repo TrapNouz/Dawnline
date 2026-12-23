@@ -7,7 +7,7 @@ final class AppModel {
     enum Page { case routine, todo }
 
     enum Sheet: Identifiable {
-        case newTask, editTask(RoutineTask), routine, profiles, newTodo(folder: UUID?), editTodo(TodoItem), editList(TodoList), editFolder(TodoFolder), bin, preset(RoutinePreset), pack(OpenedPack), settings
+        case newTask, editTask(RoutineTask), routine, profiles, newTodo(folder: UUID?), editTodo(TodoItem), editList(TodoList), editFolder(TodoFolder), bin, preset(RoutinePreset), pack(OpenedPack), settings, startTime
         var id: String {
             switch self {
             case .newTask: "newTask"
@@ -22,6 +22,7 @@ final class AppModel {
             case .preset(let preset): preset.id
             case .pack(let opened): opened.id.uuidString
             case .settings: "settings"
+            case .startTime: "startTime"
             }
         }
     }
@@ -493,18 +494,21 @@ final class AppModel {
         data.events.isOn ? await eventSource.calendars().filter { $0.id != data.events.ownCalendar } : []
     }
 
-    func setAddsTasks(_ on: Bool) async {
-        if on {
+    func setAddsTasks(_ on: Bool) async { await setAdds(todos: on, routine: on) }
+
+    /// What goes into Dawnline's own calendar. With neither, the calendar goes too.
+    func setAdds(todos: Bool, routine: Bool) async {
+        if todos || routine {
             guard await eventSource.askForAccess() else {
                 eventsBlocked = true
                 return
             }
-            change { $0.events.addsTasks = true }
+            change { ($0.events.addsTodos, $0.events.addsRoutine) = (todos, routine) }
             await updateCalendar(evenIfSame: true)
         } else {
             let own = data.events.ownCalendar
             change {
-                $0.events.addsTasks = false
+                $0.events.stopAdding()
                 $0.events.ownCalendar = nil
             }
             // One that is still being written would put the events back.
@@ -559,11 +563,11 @@ final class AppModel {
                 change {
                     $0.events.ownCalendar = own
                     // Deleting the calendar is a clear no.
-                    if own == nil { $0.events.addsTasks = false }
+                    if own == nil { $0.events.stopAdding() }
                 }
             } catch {
                 writtenEvents = nil
-                if data.events.ownCalendar == nil { change { $0.events.addsTasks = false } }
+                if data.events.ownCalendar == nil { change { $0.events.stopAdding() } }
                 problem = "Your tasks could not be added to Calendar: \(error.localizedDescription)"
                 return
             }

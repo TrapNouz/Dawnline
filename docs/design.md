@@ -45,7 +45,7 @@ Bottles can also be added outside the routine, from the start screen.
 - To-dos added in Dawnline stay in Dawnline. Something put back from the bin comes back as Dawnline's own.
 
 **Apple's Calendar** (off by default)
-- Two switches: show events here, and add tasks there. Events are not saved in the app.
+- Three switches: show events here, add to-dos there, add the routine there. Events are not saved in the app.
 - Shows what is left of today: all-day events first, then by time. Declined and cancelled ones stay away.
 - When a routine started now would end after the next event begins, a line says so. It never moves or shortens the routine.
 - Tasks go one way, into a calendar of their own named Dawnline. No other calendar is ever written to.

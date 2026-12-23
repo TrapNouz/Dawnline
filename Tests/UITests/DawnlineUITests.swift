@@ -37,14 +37,15 @@ final class DawnlineUITests: XCTestCase {
     }
 
     /// Opens Settings and the page behind one of its rows, scrolling down to it when needed.
-    private func openSettings(_ row: String) {
+    private func openSettings(_ rows: String...) {
         app.buttons["Settings"].tap()
-        let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch
-        for _ in 0..<4 {
-            if button.waitForExistence(timeout: 2), button.isHittable { break }
-            app.swipeUp()
+        // The page behind the sheet has a Routine button too, so wait for the sheet and look only in its list.
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        for row in rows {
+            let button = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 5), "\(row) is not in the settings")
+            button.tap()
         }
-        button.tap()
     }
 
     private func folder(_ name: String) -> XCUIElement { app.descendants(matching: .any)["folder \(name)"].firstMatch }
@@ -194,10 +195,9 @@ final class DawnlineUITests: XCTestCase {
 
     func testChoosingTheCooldown() {
         launch("-dark")
-        app.buttons["Settings"].tap()
+        openSettings("Routine")
         let choice = app.buttons["cooldown"].firstMatch
         XCTAssertTrue(choice.waitForExistence(timeout: 5))
-        for _ in 0..<3 where !choice.isHittable { app.swipeUp() }
         shot("B3 cooldown setting")
         choice.tap()
         XCTAssertTrue(app.buttons["Off"].waitForExistence(timeout: 5))
@@ -305,9 +305,24 @@ final class DawnlineUITests: XCTestCase {
     func testSettingsAndRoutineEditor() {
         launch()
         app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        let last = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'About'")).firstMatch
+        XCTAssertTrue(last.isHittable, "the list has to fit without scrolling")
         shot("13 settings")
+        last.tap()
+        XCTAssertTrue(app.navigationBars["About"].waitForExistence(timeout: 5))
+        shot("B5 about")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.navigationBars["About"].waitForNonExistence(timeout: 5), "Done closes the settings from any page")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Set a start time'")).firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Start time"].waitForExistence(timeout: 5), "the card goes straight to its page")
+        shot("B6 start time")
         app.buttons["Open by itself"].tap()
         shot("14 shortcut steps")
+        launch("-dark")
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        shot("B7 dark settings")
         launch()
         app.swipeUp()
         shot("15 start scrolled")
@@ -340,7 +355,7 @@ final class DawnlineUITests: XCTestCase {
     func testTheStartTimeSendsANotification() {
         launch("-notify")
         shows("5 tasks, 38 min with cooldowns")
-        app.buttons["Settings"].tap()
+        openSettings("Start time")
         turnOn("startTime")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = springboard.buttons["Allow"]
@@ -545,9 +560,7 @@ final class DawnlineUITests: XCTestCase {
         launch("-empty")
         shows("Nothing planned for today")
         XCTAssertFalse(app.staticTexts["Ready-made routines"].exists)
-        app.buttons["Settings"].tap()
-        let choice = app.switches["suggestsPresets"].firstMatch
-        for _ in 0..<4 where !(choice.exists && choice.isHittable) { app.swipeUp() }
+        openSettings("Routine")
         XCTAssertEqual(toggle("suggestsPresets").value as? String, "0")
         turnOn("suggestsPresets")
         shot("28 settings")
@@ -653,7 +666,7 @@ final class DawnlineUITests: XCTestCase {
     func testRemindersBecomeFolders() {
         launch("-empty", "-todo")
         app.buttons["Routine"].tap()
-        openSettings("Reminders")
+        openSettings("Connections", "Reminders")
         toggle("syncReminders").tap()
         XCTAssertTrue(app.descendants(matching: .any)["Groceries"].firstMatch.waitForExistence(timeout: 5))
         shot("41 reminders settings")
@@ -673,7 +686,7 @@ final class DawnlineUITests: XCTestCase {
     func testCopyingMyReminders() {
         launch("-empty", "-todo")
         app.buttons["Routine"].tap()
-        openSettings("Reminders")
+        openSettings("Connections", "Reminders")
         app.buttons["copyReminders"].tap()
         XCTAssertTrue(app.buttons["Copy 4 reminders"].waitForExistence(timeout: 5))
         shot("A6 copy my reminders")
@@ -712,10 +725,12 @@ final class DawnlineUITests: XCTestCase {
     func testTodaysEventsShowUnderTheRoutine() {
         launch()
         XCTAssertFalse(app.staticTexts["Calendar"].exists, "events must stay away until they are switched on")
-        openSettings("Calendar")
+        openSettings("Connections", "Calendar")
         toggle("showEvents").tap()
         XCTAssertTrue(app.switches["Work"].firstMatch.waitForExistence(timeout: 5))
-        toggle("addTasks").tap()
+        turnOn("addTodos")
+        XCTAssertEqual(toggle("addRoutine").value as? String, "0", "the routine is a choice of its own")
+        turnOn("addRoutine")
         shot("52 calendar settings")
         app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Done"].tap()
@@ -729,8 +744,7 @@ final class DawnlineUITests: XCTestCase {
     func testAVaultFillsBothSections() {
         launch("-empty", "-todo")
         app.buttons["Routine"].tap()
-        app.buttons["Settings"].tap()
-        app.swipeUp()
+        openSettings("Connections")
         shot("46 connections")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Obsidian'")).firstMatch.tap()
         XCTAssertTrue(app.buttons["chooseVault"].waitForExistence(timeout: 5))
@@ -752,7 +766,7 @@ final class DawnlineUITests: XCTestCase {
         shot("50 to-dos from obsidian")
 
         app.buttons["Routine"].tap()
-        openSettings("Obsidian")
+        openSettings("Connections", "Obsidian")
         app.swipeUp()
         app.buttons["Disconnect"].firstMatch.tap()
         shows("Disconnect your vault?")
@@ -789,7 +803,7 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["Turn on"].tap()
         shows("Nothing planned for today")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Set a start time'")).firstMatch.exists)
-        app.buttons["Settings"].tap()
+        openSettings("Start time")
         XCTAssertEqual(toggle("startTime").value as? String, "1")
         XCTAssertEqual(toggle("repeats").value as? String, "1")
         XCTAssertEqual(toggle("startsOnOpen").value as? String, "0", "the answer must be kept")
@@ -830,7 +844,7 @@ final class DawnlineUITests: XCTestCase {
     func testMakingAProfile() {
         launch()
         XCTAssertFalse(app.buttons["profileMenu"].exists, "profiles must not show until there are two")
-        openSettings("Profiles")
+        openSettings("Routine", "Profiles")
         app.buttons["addProfile"].tap()
         typeName("Work")
         shot("61 new profile")
@@ -879,7 +893,7 @@ final class DawnlineUITests: XCTestCase {
 
     func testMakingAPack() {
         launch("-profiles")
-        openSettings("Packs")
+        openSettings("Routine", "Packs")
         XCTAssertTrue(app.buttons["makePack"].waitForExistence(timeout: 5))
         shot("94 no packs yet")
         app.buttons["makePack"].tap()

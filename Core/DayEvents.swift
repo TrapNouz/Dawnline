@@ -54,14 +54,14 @@ extension AppData {
     /// Open to-dos with a date, and the coming mornings once a morning time is set.
     /// Apple's own reminders stay out: Calendar can already show those.
     public func eventsForCalendar(now: Date, calendar: Calendar, within days: DateInterval) -> [OwnEvent] {
-        var events: [OwnEvent] = todos.compactMap { item in
+        var events: [OwnEvent] = !self.events.addsTodos ? [] : todos.compactMap { item in
             guard let due = item.due, !item.isDone, item.reminderID == nil else { return nil }
             let start = item.hasTime ? due : calendar.startOfDay(for: due)
             guard start >= days.start, start < days.end else { return nil }
             return OwnEvent(link: "\(OwnEvent.scheme)todo/\(item.id.uuidString)", title: item.title, notes: item.notes, start: start,
                             end: item.hasTime ? start.addingTimeInterval(Double(Self.todoMinutes) * 60) : start, isAllDay: !item.hasTime)
         }
-        guard morning.reminds else { return events }
+        guard morning.reminds, self.events.addsRoutine else { return events }
         let today = calendar.startOfDay(for: now)
         for offset in 0..<Self.mornings {
             guard let day = calendar.date(byAdding: .day, value: offset, to: today),
@@ -79,13 +79,30 @@ extension AppData {
 public struct CalendarSettings: Codable, Equatable, Sendable {
     /// Shows today's events under the routine.
     public var isOn = false
-    /// Puts to-dos and mornings into Dawnline's own calendar.
-    public var addsTasks = false
+    /// What goes into Dawnline's own calendar: to-dos with a date, and mornings once there is a start time.
+    public var addsTodos = false
+    public var addsRoutine = false
     /// The identifier of that calendar, once made.
     public var ownCalendar: String?
     /// Calendars that should not show up here.
     public var hiddenCalendars: Set<String> = []
     public init() {}
+
+    public var addsTasks: Bool { addsTodos || addsRoutine }
+    public mutating func stopAdding() { (addsTodos, addsRoutine) = (false, false) }
+
+    private enum OldKeys: String, CodingKey { case addsTasks }
+
+    /// Written out because both were one switch before.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let both = try decoder.container(keyedBy: OldKeys.self).decodeIfPresent(Bool.self, forKey: .addsTasks) ?? false
+        isOn = try values.decodeIfPresent(Bool.self, forKey: .isOn) ?? false
+        addsTodos = try values.decodeIfPresent(Bool.self, forKey: .addsTodos) ?? both
+        addsRoutine = try values.decodeIfPresent(Bool.self, forKey: .addsRoutine) ?? both
+        ownCalendar = try values.decodeIfPresent(String.self, forKey: .ownCalendar)
+        hiddenCalendars = try values.decodeIfPresent(Set<String>.self, forKey: .hiddenCalendars) ?? []
+    }
 }
 
 extension [DayEvent] {
