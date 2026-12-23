@@ -38,6 +38,12 @@ final class AppModel {
     /// Why the Obsidian vault is not up to date. Nil when all is well.
     private(set) var vaultProblem: VaultError?
     private(set) var lastVaultSync: Date?
+    /// What is left of today in Apple's Calendar. Empty while that is switched off.
+    private(set) var events: [DayEvent] = []
+    /// The first event a routine started now would run into.
+    private(set) var clash: DayEvent?
+    /// The calendar is switched on here, but iOS does not let the app see it.
+    private(set) var eventsBlocked = false
     let trash = Trash()
 
     let calendar = Calendar.autoupdatingCurrent
@@ -46,6 +52,14 @@ final class AppModel {
     @ObservationIgnored private var syncTask: Task<Void, Never>?
     @ObservationIgnored private let reminders: any ReminderSource
     @ObservationIgnored private var toReminders: [ReminderChange] = []
+    @ObservationIgnored private let eventSource: any EventSource
+    /// Everything read from Calendar, and the day it was read for.
+    @ObservationIgnored private var readEvents: [DayEvent] = []
+    @ObservationIgnored private var eventsDay: Date?
+    /// What Dawnline's own calendar was last made to hold.
+    @ObservationIgnored private var writtenEvents: [OwnEvent]?
+    @ObservationIgnored private var isWriting = false
+    @ObservationIgnored private var calendarTimer: Task<Void, Never>?
     @ObservationIgnored private var isSyncing = false
     @ObservationIgnored private var needsSync = false
     @ObservationIgnored private let vault = VaultFiles()
@@ -58,6 +72,7 @@ final class AppModel {
         if TestSupport.isOn {
             file = nil
             reminders = SampleReminders()
+            eventSource = SampleEvents()
             data = TestSupport.data()
             page = TestSupport.page
             return
@@ -65,6 +80,7 @@ final class AppModel {
         let store = DataFile(url: URL.applicationSupportDirectory.appending(path: "Dawnline/data.json"))
         file = store
         reminders = AppleReminders()
+        eventSource = AppleCalendar()
         do {
             data = try store.load() ?? AppData()
         } catch {
@@ -74,9 +90,10 @@ final class AppModel {
     }
 
     /// For the app tests: nothing is saved.
-    init(data: AppData, reminders: any ReminderSource) {
+    init(data: AppData, reminders: any ReminderSource, events: any EventSource = AppleCalendar()) {
         self.data = data
         self.reminders = reminders
+        eventSource = events
         file = nil
     }
 
@@ -92,6 +109,7 @@ final class AppModel {
         save()
         updateNotifications()
         if !fromVault { syncVaultSoon() }
+        updateCalendarSoon()
         guard !news.isEmpty else { return }
         toReminders += news
         Task { await syncReminders() }
@@ -100,11 +118,13 @@ final class AppModel {
     /// Called a few times a second while the app is open.
     func tick() {
         let now = Date.now
+        showEvents(at: now)
         var copy = data
         guard copy.refresh(now: now, calendar: calendar) else { return }
         withAnimation(.smooth(duration: 0.5)) { data = copy }
         save()
         updateNotifications()
+        updateCalendarSoon()
     }
 
     private func save() {
@@ -285,6 +305,134 @@ final class AppModel {
         }
     }
 
+    // MARK: Calendar
+
+    /// The calendar on this iPhone changed, or the app came to the front.
+    func refreshCalendar() async {
+        await updateCalendar(evenIfSame: true)
+        await loadEvents()
+    }
+
+    func setEvents(on: Bool) async {
+        if on {
+            guard await eventSource.askForAccess() else {
+                eventsBlocked = true
+                return
+            }
+        }
+        change { $0.events.isOn = on }
+        await loadEvents()
+    }
+
+    func calendarList() async -> [CalendarInfo] {
+        data.events.isOn ? await eventSource.calendars().filter { $0.id != data.events.ownCalendar } : []
+    }
+
+    func setAddsTasks(_ on: Bool) async {
+        if on {
+            guard await eventSource.askForAccess() else {
+                eventsBlocked = true
+                return
+            }
+            change { $0.events.addsTasks = true }
+            await updateCalendar(evenIfSame: true)
+        } else {
+            let own = data.events.ownCalendar
+            change {
+                $0.events.addsTasks = false
+                $0.events.ownCalendar = nil
+            }
+            // One that is still being written would put the events back.
+            while isWriting { try? await Task.sleep(for: .milliseconds(50)) }
+            guard let own, !data.events.addsTasks else { return }
+            do { try await eventSource.removeOwn(own, within: calendarDays) } catch {
+                problem = "Your tasks could not be taken out of Calendar: \(error.localizedDescription)"
+            }
+        }
+        await loadEvents()
+    }
+
+    /// The days Dawnline looks after in its own calendar.
+    private var calendarDays: DateInterval {
+        let today = calendar.startOfDay(for: .now)
+        return DateInterval(start: today.addingTimeInterval(-365 * 86_400), end: today.addingTimeInterval(730 * 86_400))
+    }
+
+    private func updateCalendarSoon() {
+        guard data.events.addsTasks else { return }
+        calendarTimer?.cancel()
+        calendarTimer = Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            if !Task.isCancelled { await updateCalendar() }
+        }
+    }
+
+    /// Puts to-dos and mornings into Dawnline's own calendar. Only one runs at a time.
+    func updateCalendar(evenIfSame: Bool = false) async {
+        if evenIfSame { writtenEvents = nil }
+        guard !isWriting else { return }
+        isWriting = true
+        defer { isWriting = false }
+        // Again when something changed meanwhile.
+        while data.events.addsTasks {
+            let days = calendarDays
+            let events = data.eventsForCalendar(now: .now, calendar: calendar, within: days)
+            guard events != writtenEvents else { return }
+            guard await eventSource.hasAccess() else {
+                eventsBlocked = true
+                return
+            }
+            do {
+                let old = data.events.ownCalendar
+                writtenEvents = events
+                let own = try await eventSource.write(events, to: old, within: days)
+                guard data.events.addsTasks else {
+                    // Switched off meanwhile, before the new calendar was known.
+                    if old == nil, let own { try await eventSource.removeOwn(own, within: days) }
+                    return
+                }
+                change {
+                    $0.events.ownCalendar = own
+                    // Deleting the calendar is a clear no.
+                    if own == nil { $0.events.addsTasks = false }
+                }
+            } catch {
+                writtenEvents = nil
+                if data.events.ownCalendar == nil { change { $0.events.addsTasks = false } }
+                problem = "Your tasks could not be added to Calendar: \(error.localizedDescription)"
+                return
+            }
+        }
+    }
+
+    func loadEvents() async {
+        let settings = data.events, today = calendar.startOfDay(for: .now)
+        var found: [DayEvent] = []
+        eventsBlocked = settings.isOn || settings.addsTasks ? !(await eventSource.hasAccess()) : false
+        if settings.isOn {
+            let end = calendar.date(byAdding: .day, value: 1, to: today) ?? today.addingTimeInterval(86_400)
+            found = await eventSource.events(in: DateInterval(start: today, end: end), hiding: settings.hiddenCalendars.union([settings.ownCalendar].compactMap(\.self)))
+            // Switched off or changed meanwhile: that change loads them itself.
+            guard data.events == settings else { return }
+        }
+        eventsDay = today
+        readEvents = found
+        withAnimation(.smooth) { showEvents(at: .now) }
+    }
+
+    /// Events that are over leave by themselves, and a new day brings its own.
+    private func showEvents(at now: Date) {
+        guard data.events.isOn || !events.isEmpty else { return }
+        let left = data.events.isOn ? readEvents.left(at: now, calendar: calendar) : []
+        if left != events { events = left }
+        let next = left.firstClash(startingAt: now, minutes: todaysTasks.reduce(0) { $0 + $1.minutes })
+        if next != clash { clash = next }
+        if let eventsDay, eventsDay != calendar.startOfDay(for: now) {
+            self.eventsDay = nil
+            Task { await loadEvents() }
+        }
+    }
+
     // MARK: Obsidian
 
     @discardableResult
@@ -386,7 +534,17 @@ final class AppModel {
         }
     }
 
-    /// When the app is left: saves the latest changes before iOS puts it to sleep.
+    /// When the app is left: writes the latest changes before iOS puts it to sleep.
+    func finishCalendar() {
+        guard data.events.addsTasks else { return }
+        let more = UIApplication.shared.beginBackgroundTask()
+        Task {
+            await updateCalendar()
+            UIApplication.shared.endBackgroundTask(more)
+        }
+    }
+
+    /// The same for the vault.
     func finishVault() {
         guard data.vault != nil, data != vaultData else { return }
         let more = UIApplication.shared.beginBackgroundTask()

@@ -51,9 +51,20 @@ struct RootView: View {
             .tint(Palette.tick)
         }
         .task(id: scenePhase) {
-            if scenePhase == .active { await model.watchVault() } else if scenePhase == .background { model.finishVault() }
+            if scenePhase == .active { await model.watchVault() } else if scenePhase == .background {
+                model.finishVault()
+                model.finishCalendar()
+            }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: DispatchQueue.main)) { _ in Task { await model.syncReminders() } }
+        // From one of Dawnline's events in Calendar.
+        .onOpenURL { url in
+            guard let place = url.host(), url.scheme == "dawnline" else { return }
+            model.page = place == "todo" ? .todo : .routine
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: DispatchQueue.main)) { _ in
+            Task { await model.syncReminders() }
+            Task { await model.refreshCalendar() }
+        }
         .alert("Something went wrong", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -63,6 +74,7 @@ struct RootView: View {
             guard scenePhase == .active else { return }
             model.tick()
             Task { await model.syncReminders() }
+            Task { await model.refreshCalendar() }
             await model.refreshNotifications()
             while !Task.isCancelled {
                 model.tick()

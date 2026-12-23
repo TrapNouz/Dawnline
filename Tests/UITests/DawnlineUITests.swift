@@ -359,6 +359,25 @@ final class DawnlineUITests: XCTestCase {
         shot("42 reminders as folders")
     }
 
+    // MARK: Calendar
+
+    func testTodaysEventsShowUnderTheRoutine() {
+        launch()
+        XCTAssertFalse(app.staticTexts["Calendar"].exists, "events must stay away until they are switched on")
+        app.buttons["Settings"].tap()
+        app.swipeUp()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Calendar'")).firstMatch.tap()
+        toggle("showEvents").tap()
+        XCTAssertTrue(app.switches["Work"].firstMatch.waitForExistence(timeout: 5))
+        toggle("addTasks").tap()
+        shot("52 calendar settings")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Done"].tap()
+        shows("If you start now, Team meeting begins before your routine ends.")
+        app.swipeUp()
+        shot("53 events under the routine")
+    }
+
     // MARK: Obsidian
 
     func testAVaultFillsBothSections() {

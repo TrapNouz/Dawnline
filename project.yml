@@ -27,8 +27,11 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.dawnline.ios
         TARGETED_DEVICE_FAMILY: '1'
         GENERATE_INFOPLIST_FILE: YES
+        # Adds the dawnline:// link to the generated file.
+        INFOPLIST_FILE: Support/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Dawnline
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Shows today's events under your routine, and adds your tasks to a calendar of their own if you ask for it.
         INFOPLIST_KEY_NSRemindersFullAccessUsageDescription: Shows your reminders in To-do, and updates them when you tick or change them here.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES

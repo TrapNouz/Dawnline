@@ -65,6 +65,26 @@ extension TestSupport {
     }
 }
 
+/// Stands in for Apple's Calendar in the interface tests.
+actor SampleEvents: EventSource {
+    func hasAccess() -> Bool { true }
+    func askForAccess() -> Bool { true }
+    func calendars() -> [CalendarInfo] { [CalendarInfo(id: "Family", name: "Family", colour: 0x34C759), CalendarInfo(id: "Work", name: "Work", colour: 0x007AFF)] }
+
+    func events(in days: DateInterval, hiding calendars: Set<String>) -> [DayEvent] {
+        // Twenty minutes from now, but never past midnight.
+        let meeting = min(Date.now.addingTimeInterval(1200), days.end.addingTimeInterval(-60))
+        let all = [
+            ("Family", DayEvent(eventID: "1", title: "Mia's birthday", start: days.start, end: days.end, isAllDay: true, colour: 0x34C759)),
+            ("Work", DayEvent(eventID: "2", title: "Team meeting", start: meeting, end: meeting.addingTimeInterval(1800), colour: 0x007AFF))
+        ]
+        return all.filter { !calendars.contains($0.0) }.map(\.1)
+    }
+
+    func write(_ events: [OwnEvent], to calendar: String?, within days: DateInterval) -> String? { "Dawnline" }
+    func removeOwn(_ calendar: String, within days: DateInterval) {}
+}
+
 /// Stands in for Apple's Reminders in the interface tests.
 actor SampleReminders: ReminderSource {
     private var stored = [
