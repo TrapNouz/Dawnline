@@ -33,9 +33,10 @@ def gradient(top, bottom, start=0.0, stop=1.0, alphas=(1.0, 1.0)):
             "orientation": {"start": {"x": 0.5, "y": start}, "stop": {"x": 0.5, "y": stop}}}
 
 
-def varied(key, light, dark):
-    """Always both: without a dark value iOS makes one up on a dark Home Screen."""
-    return {f"{key}-specializations": [{"value": light}, {"appearance": "dark", "value": dark}]}
+def varied(key, light, dark, tinted=None):
+    """Always both: without a dark value iOS makes one up on a dark Home Screen.
+    `tinted` is for a clear or tinted Home Screen, which only keeps how bright each part is: a dark part would vanish."""
+    return {f"{key}-specializations": [{"value": light}, {"appearance": "dark", "value": dark}] + ([{"appearance": "tinted", "value": tinted}] if tinted else [])}
 
 
 # The Sun timer: a ring for the time, and the sun on its way around it.
@@ -64,7 +65,7 @@ GLASS_DARK = {"sky": gradient("141F4A", "8A4B3A"), "ring": {"solid": colour("FFF
 
 def layered(name, look, dark, glass=False):
     def group(part):
-        return {"name": part.capitalize(), "layers": [{"image-name": f"{part}.svg", "name": part, "glass": True, **varied("fill", look[part], dark[part])}],
+        return {"name": part.capitalize(), "layers": [{"image-name": f"{part}.svg", "name": part, "glass": True, **varied("fill", look[part], dark[part], {"solid": colour("FFFFFF")})}],
                 "specular": True, "blur-material": 0.6 if glass else None, "shadow": {"kind": "layer-color" if glass else "neutral", "opacity": 0.5},
                 "translucency": {"enabled": glass, "value": 0.5}}
 
