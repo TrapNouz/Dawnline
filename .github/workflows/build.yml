@@ -49,12 +49,17 @@ jobs:
           print('Testing on', device['name'], newest, file=sys.stderr)
           print('SIMULATOR=' + device['udid'])
           PY
-      - name: Compile and run the app tests
+      - name: Compile the app and its tests
         run: |
+          # The simulator starts up in the background meanwhile.
           xcrun simctl boot "$SIMULATOR"
+          xcodebuild build-for-testing -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
+            -derivedDataPath TestBuild CODE_SIGNING_ALLOWED=NO
+      - name: Run the app tests
+        run: |
           xcrun simctl bootstatus "$SIMULATOR" -b
-          xcrun simctl status_bar "$SIMULATOR" override --time '7:00' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
-          xcodebuild test -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
+          xcrun simctl status_bar "$SIMULATOR" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
+          xcodebuild test-without-building -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
             -derivedDataPath TestBuild -parallel-testing-enabled NO -resultBundlePath TestResults.xcresult CODE_SIGNING_ALLOWED=NO
       - name: Export the screenshots
         if: always()
