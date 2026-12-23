@@ -7,12 +7,13 @@ final class AppModel {
     enum Page { case routine, todo }
 
     enum Sheet: Identifiable {
-        case newTask, editTask(RoutineTask), routine, newTodo(folder: UUID?), editTodo(TodoItem), editList(TodoList), editFolder(TodoFolder), bin, preset(RoutinePreset), settings
+        case newTask, editTask(RoutineTask), routine, profiles, newTodo(folder: UUID?), editTodo(TodoItem), editList(TodoList), editFolder(TodoFolder), bin, preset(RoutinePreset), settings
         var id: String {
             switch self {
             case .newTask: "newTask"
             case .editTask(let task): task.id.uuidString
             case .routine: "routine"
+            case .profiles: "profiles"
             case .newTodo: "newTodo"
             case .editTodo(let item): item.id.uuidString
             case .editList(let list): list.id.uuidString
@@ -62,11 +63,14 @@ final class AppModel {
     @ObservationIgnored private var calendarTimer: Task<Void, Never>?
     @ObservationIgnored private var isSyncing = false
     @ObservationIgnored private var needsSync = false
+    @ObservationIgnored private var wasSentToTodo = false
     @ObservationIgnored private let vault = VaultFiles()
     @ObservationIgnored private var vaultTask: Task<Void, Never>?
     @ObservationIgnored private var vaultTimer: Task<Void, Never>?
     /// The data as it was when both notes last matched it.
     @ObservationIgnored private var vaultData: AppData?
+    /// The app was opened and has not yet looked whether to start the routine.
+    @ObservationIgnored private var isJustOpened = true
 
     private init() {
         if TestSupport.isOn {
@@ -120,7 +124,8 @@ final class AppModel {
         let now = Date.now
         showEvents(at: now)
         var copy = data
-        guard copy.refresh(now: now, calendar: calendar) else { return }
+        let hasNews = copy.refresh(now: now, calendar: calendar)
+        guard copy.answerMorning(at: now, calendar: calendar) || hasNews else { return }
         withAnimation(.smooth(duration: 0.5)) { data = copy }
         save()
         updateNotifications()
@@ -136,6 +141,54 @@ final class AppModel {
 
     var run: RoutineRun? { data.run }
     var todaysTasks: [RoutineTask] { data.tasks(on: .now, calendar: calendar) }
+    var todaysProfile: RoutineProfile { data.profile(on: .now, calendar: calendar) }
+
+    func useProfile(_ id: UUID) { change { $0.use(id, now: .now, calendar: calendar) } }
+
+    /// "5 tasks, 34 min"
+    func summary(of profile: UUID) -> String {
+        let tasks = data.tasks(in: profile)
+        return tasks.isEmpty ? "No tasks" : "\(tasks.count) \(tasks.count == 1 ? "task" : "tasks"), \(tasks.reduce(0) { $0 + $1.minutes }) min"
+    }
+
+    /// "Mon Tue", in the order this calendar has them.
+    func dayNames(_ weekdays: Set<Int>) -> String {
+        let first = calendar.firstWeekday
+        return weekdays.sorted { ($0 - first + 7) % 7 < ($1 - first + 7) % 7 }.map { calendar.shortWeekdaySymbols[$0 - 1] }.joined(separator: " ")
+    }
+
+    /// The app came to the front. Around the start time this starts the routine, if that is switched on.
+    func opened() async {
+        guard isJustOpened else { return }
+        isJustOpened = false
+        // A tapped notification or link arrives right after opening, and may want something else.
+        try? await Task.sleep(for: .milliseconds(300))
+        guard data.hasSeenIntro, sheet == nil, !wasSentToTodo, data.startsOnOpening(at: .now, calendar: calendar) else { return }
+        withAnimation(.smooth) { startRoutine() }
+    }
+
+    /// The app is no longer on the screen.
+    func closed() {
+        isJustOpened = true
+        wasSentToTodo = false
+        finishVault()
+        finishCalendar()
+    }
+
+    /// From a link in Calendar or a notification.
+    func open(_ place: Page) {
+        wasSentToTodo = place == .todo
+        page = place
+    }
+
+    /// Nil leaves everything as it was.
+    func finishIntro(with morning: MorningSettings?) {
+        change {
+            if let morning { $0.morning = morning }
+            $0.hasSeenIntro = true
+        }
+        if morning != nil { Task { await askForNotifications() } }
+    }
 
     /// Starts today's routine, unless one is already going.
     func startRoutine() {
@@ -144,7 +197,10 @@ final class AppModel {
         if let run, !run.isOver { return }
         let tasks = todaysTasks
         guard !tasks.isEmpty else { return }
-        change { $0.run = RoutineRun(tasks: tasks, now: .now) }
+        change {
+            $0.run = RoutineRun(tasks: tasks, now: .now)
+            $0.morning.lastStart = .now
+        }
         Task { await askForNotifications() }
     }
 
@@ -161,13 +217,13 @@ final class AppModel {
                 data.tasks[index].vaultID = line
             } else {
                 data.tasks.append(task)
-                if task.weekdays.contains(calendar.component(.weekday, from: .now)) { data.run?.append(task) }
+                if data.tasks(on: .now, calendar: calendar).contains(where: { $0.id == task.id }) { data.run?.append(task) }
             }
         }
     }
 
     func add(_ preset: RoutinePreset, replacing: Bool) {
-        change { $0.add(preset, replacing: replacing) }
+        change { $0.add(preset, replacing: replacing, to: todaysProfile.id) }
         sheet = nil
         page = .routine
     }
@@ -566,6 +622,7 @@ final class AppModel {
     func refreshNotifications() async {
         guard !TestSupport.isOn else { return }
         notificationsBlocked = await Notifications.isBlocked()
+        await Notifications.clearMornings()
         updateNotifications(force: true)
     }
 
@@ -585,6 +642,6 @@ final class AppModel {
     func openNotification(_ id: String) {
         if id.hasPrefix(NotificationPlan.morningPrefix) { startRoutine() }
         else if id.hasPrefix(NotificationPlan.runPrefix) { sheet = nil; page = .routine }
-        else if id.hasPrefix(NotificationPlan.todoPrefix) { sheet = nil; page = .todo }
+        else if id.hasPrefix(NotificationPlan.todoPrefix) { sheet = nil; open(.todo) }
     }
 }

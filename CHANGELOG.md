@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0
+
+- A start time for your routine. A notification says it is starting, and can come back every 2 minutes, for up to an hour, until you open Dawnline. The time only starts running once you open the app.
+- Opening the app in the morning can start the routine by itself, once a day. Optional.
+- Profiles: separate routines for work, home or anything else, each with its own tasks and, if you like, its own start time. Switch on the start screen, tie one to weekdays, or choose one for a date.
+- App icons to choose from: light, dark, glass, or one that follows the Home Screen.
+- A short introduction the first time the app is opened.
+- In a connected Obsidian vault each profile gets its own heading, and a task written in the middle of the routine note now stays there.
+- Built for iOS 27.
+
 ## 1.2.0
 
 - Today's events from Apple's Calendar can show under the routine, with a word when the two would overlap. Off until you switch it on.

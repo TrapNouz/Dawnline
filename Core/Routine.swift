@@ -16,6 +16,8 @@ public struct RoutineTask: Identifiable, Codable, Hashable, Sendable {
     public var weekdays: Set<Int>
     /// Its line in the Obsidian vault.
     public var vaultID: String?
+    /// The profile it belongs to. Nil is the main one.
+    public var profileID: UUID?
 
     public static let everyDay = Set(1...7)
 

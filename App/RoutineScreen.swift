@@ -14,7 +14,7 @@ struct RoutineScreen: View {
 }
 
 /// Sky above, ground below, the horizon between them. Scrolls only when the text is too large to fit.
-private struct MorningPage<Top: View, Line: View, Bottom: View>: View {
+struct MorningPage<Top: View, Line: View, Bottom: View>: View {
     let stage: Int
     @ViewBuilder var top: Top
     @ViewBuilder var line: Line
@@ -248,6 +248,7 @@ private struct StartScreen: View {
         MorningPage(stage: 0) {
             VStack(spacing: 6) {
                 HStack {
+                    if model.data.usesProfiles { ProfileMenu() }
                     Spacer()
                     GlassIconButton(title: "Settings", symbol: "gearshape.fill") { model.sheet = .settings }
                 }
@@ -280,7 +281,7 @@ private struct StartScreen: View {
                             .background(Palette.quiet.opacity(0.6), in: .rect(cornerRadius: 26))
                     }
                 }
-                if !model.data.tasks.isEmpty { taskList }
+                if !model.data.tasks(in: model.todaysProfile.id).isEmpty { taskList }
                 if !model.events.isEmpty { EventList() }
                 if model.data.suggestsPresets { PresetSuggestions() }
             }
@@ -299,8 +300,8 @@ private struct StartScreen: View {
             HStack(spacing: 14) {
                 Badge(symbol: "bell.fill", fill: Tint.orange.fill, ink: Tint.orange.ink)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Start every morning").font(.body.weight(.medium)).foregroundStyle(Palette.ink)
-                    Text("Get a reminder, or open Dawnline by itself").font(.subheadline).foregroundStyle(Palette.soft)
+                    Text("Set a start time").font(.body.weight(.medium)).foregroundStyle(Palette.ink)
+                    Text("Be told when your routine starts").font(.subheadline).foregroundStyle(Palette.soft)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.quietInk).accessibilityHidden(true)

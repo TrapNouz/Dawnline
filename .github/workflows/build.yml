@@ -4,22 +4,55 @@ on:
     inputs:
       version:
         description: Version (MAJOR.MINOR.PATCH)
-        default: 1.1.0
+        default: 1.3.0
         type: string
+      icons_only:
+        description: Only draw the app icons, to look at them
+        default: false
+        type: boolean
 permissions:
   contents: read
 concurrency:
   group: dawnline-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  icons:
+    if: inputs.icons_only
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Draw every icon the way iOS shows it
+        run: |
+          xcodebuild -version
+          TOOL="$(dirname "$(xcode-select -p)")/Applications/Icon Composer.app/Contents/Executables/ictool"
+          mkdir Icons
+          for icon in App/*.icon; do
+            for look in Default Dark ClearLight ClearDark TintedDark; do
+              "$TOOL" "$icon" --export-image --output-file "Icons/$(basename "$icon" .icon)-$look.png" \
+                --platform iOS --rendition "$look" --width 512 --height 512 --scale 1 || "$TOOL" --help || true
+            done
+          done
+          ls -l Icons
+          # The same compiler the app uses, to be sure all four are accepted.
+          mkdir Compiled
+          xcrun actool App/*.icon --compile Compiled --platform iphoneos --minimum-deployment-target 26.0 --target-device iphone \
+            --app-icon AppIcon --include-all-app-icons --output-partial-info-plist Compiled/icons.plist --errors --warnings
+          plutil -p Compiled/icons.plist
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: icons
+          path: Icons
   build:
-    runs-on: macos-26
+    if: ${{ !inputs.icons_only }}
+    runs-on: xcode-27
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
+          xcode-version: '27.2'
       - name: Check the version
         env:
           VERSION: ${{ inputs.version }}
@@ -40,10 +73,10 @@ jobs:
           options = []
           for runtime, devices in data.items():
               found = re.search(r'iOS-(\d+)-(\d+)', runtime)
-              if found and int(found[1]) >= 26:
+              if found and int(found[1]) >= 27:
                   options += [((int(found[1]), int(found[2])), d) for d in devices if 'iPhone' in d['name']]
           if not options:
-              sys.exit('No iOS 26 or later iPhone simulator on this runner.')
+              sys.exit('No iOS 27 iPhone simulator on this runner.')
           newest = max(version for version, _ in options)
           device = min((d for version, d in options if version == newest), key=lambda d: (any(w in d['name'] for w in ('Max', 'Plus', 'Air')), 'Pro' in d['name'], d['name']))
           print('Testing on', device['name'], newest, file=sys.stderr)
@@ -61,6 +94,7 @@ jobs:
           xcrun simctl status_bar "$SIMULATOR" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
           # Some tests use Apple's Reminders and Calendar for real, so the app is allowed in beforehand.
           APP=TestBuild/Build/Products/Debug-iphonesimulator/Dawnline.app
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons' "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :NSRemindersFullAccessUsageDescription' "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :NSCalendarsFullAccessUsageDescription' "$APP/Info.plist"
           xcrun simctl install "$SIMULATOR" "$APP"
@@ -79,7 +113,7 @@ jobs:
           if os.path.exists('Screenshots/manifest.json'):
               for test in json.load(open('Screenshots/manifest.json')):
                   wanted = any(name in test['testIdentifier'] for name in ('testFolders', 'testThrowingAway', 'testFinishedOnes'))
-                  wanted = wanted or any(item.get('isAssociatedWithFailure') for item in test['attachments'])
+                  wanted = wanted or any(item.get('isAssociatedWithFailure') or item['suggestedHumanReadableName'].startswith('App UI hierarchy') for item in test['attachments'])
                   for item in test['attachments']:
                       path = 'Screenshots/' + item['exportedFileName']
                       if path.endswith('.mp4') and not wanted and os.path.exists(path):

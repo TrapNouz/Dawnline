@@ -36,6 +36,17 @@ final class DawnlineUITests: XCTestCase {
         name.typeText(text)
     }
 
+    /// Opens Settings and the page behind one of its rows, scrolling down to it when needed.
+    private func openSettings(_ row: String) {
+        app.buttons["Settings"].tap()
+        let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch
+        for _ in 0..<4 {
+            if button.waitForExistence(timeout: 2), button.isHittable { break }
+            app.swipeUp()
+        }
+        button.tap()
+    }
+
     private func folder(_ name: String) -> XCUIElement { app.descendants(matching: .any)["folder \(name)"].firstMatch }
 
     private func toggle(_ identifier: String) -> XCUIElement {
@@ -118,6 +129,19 @@ final class DawnlineUITests: XCTestCase {
         shows("Buy stamps")
     }
 
+    /// The to-dos scroll behind these buttons, so a tap on a corner must not reach them.
+    func testButtonsReactUpToTheirCorners() {
+        launch("-todo", "-bin")
+        shows("Call the dentist")
+        let corner = CGVector(dx: 0.08, dy: 0.08)
+        app.buttons["bin"].coordinate(withNormalizedOffset: corner).tap()
+        XCTAssertTrue(app.buttons["Put back Old receipt"].waitForExistence(timeout: 5))
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Put back Old receipt"].waitForNonExistence(timeout: 5))
+        app.buttons["addButton"].coordinate(withNormalizedOffset: corner).tap()
+        XCTAssertTrue(app.buttons["List"].waitForExistence(timeout: 5))
+    }
+
     func testANewList() {
         launch("-todo")
         app.buttons["addButton"].tap()
@@ -180,6 +204,12 @@ final class DawnlineUITests: XCTestCase {
     func testKeepsEverythingBetweenLaunches() {
         app = XCUIApplication()
         app.launch()
+        XCTAssertTrue(app.buttons["continue"].waitForExistence(timeout: 10), "a new app must introduce itself")
+        app.buttons["continue"].tap()
+        shows("All in one place")
+        app.buttons["continue"].tap()
+        shows("Start on time?")
+        app.buttons["Not now"].tap()
         XCTAssertTrue(app.staticTexts["Nothing planned for today"].waitForExistence(timeout: 10), "a new app must start empty")
         XCTAssertFalse(app.staticTexts["Ready-made routines"].exists, "presets must not show unasked")
         app.buttons["addButton"].tap()
@@ -340,9 +370,7 @@ final class DawnlineUITests: XCTestCase {
     func testRemindersBecomeFolders() {
         launch("-empty", "-todo")
         app.buttons["Routine"].tap()
-        app.buttons["Settings"].tap()
-        app.swipeUp()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reminders'")).firstMatch.tap()
+        openSettings("Reminders")
         toggle("syncReminders").tap()
         XCTAssertTrue(app.descendants(matching: .any)["Groceries"].firstMatch.waitForExistence(timeout: 5))
         shot("41 reminders settings")
@@ -364,9 +392,7 @@ final class DawnlineUITests: XCTestCase {
     func testTodaysEventsShowUnderTheRoutine() {
         launch()
         XCTAssertFalse(app.staticTexts["Calendar"].exists, "events must stay away until they are switched on")
-        app.buttons["Settings"].tap()
-        app.swipeUp()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Calendar'")).firstMatch.tap()
+        openSettings("Calendar")
         toggle("showEvents").tap()
         XCTAssertTrue(app.switches["Work"].firstMatch.waitForExistence(timeout: 5))
         toggle("addTasks").tap()
@@ -406,9 +432,7 @@ final class DawnlineUITests: XCTestCase {
         shot("50 to-dos from obsidian")
 
         app.buttons["Routine"].tap()
-        app.buttons["Settings"].tap()
-        app.swipeUp()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Obsidian'")).firstMatch.tap()
+        openSettings("Obsidian")
         app.swipeUp()
         app.buttons["Disconnect"].firstMatch.tap()
         shows("Disconnect your vault?")
@@ -423,5 +447,136 @@ final class DawnlineUITests: XCTestCase {
         let size = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         launch("-todo", "-folders", "-bin", size[0], size[1])
         shot("45 large text folders")
+    }
+
+    // MARK: Introduction, start time, profiles and icons
+
+    func testTheIntroductionAsksOnce() {
+        launch("-intro")
+        XCTAssertTrue(app.buttons["continue"].waitForExistence(timeout: 10))
+        shot("54 intro")
+        app.buttons["continue"].tap()
+        shows("All in one place")
+        shot("55 intro contents")
+        app.buttons["continue"].tap()
+        shows("Start on time?")
+        shot("56 intro question")
+        app.buttons["Back"].tap()
+        shows("All in one place")
+        app.buttons["continue"].tap()
+        XCTAssertEqual(toggle("introRepeats").value as? String, "1")
+        toggle("introStartsOnOpen").tap()
+        app.buttons["Turn on"].tap()
+        shows("Nothing planned for today")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Set a start time'")).firstMatch.exists)
+        app.buttons["Settings"].tap()
+        XCTAssertEqual(toggle("startTime").value as? String, "1")
+        XCTAssertEqual(toggle("repeats").value as? String, "1")
+        XCTAssertEqual(toggle("startsOnOpen").value as? String, "0", "the answer must be kept")
+        shot("57 start time settings")
+        toggle("startTime").tap()
+        XCTAssertTrue(app.switches["repeats"].firstMatch.waitForNonExistence(timeout: 5))
+    }
+
+    func testTheIntroductionInDarkAndLargeText() {
+        launch("-intro", "-dark")
+        app.buttons["continue"].tap()
+        shot("58 dark intro contents")
+        app.buttons["continue"].tap()
+        shot("59 dark intro question")
+        launch("-intro", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL")
+        XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 10))
+        shot("60 large text intro")
+        app.buttons["Skip"].tap()
+        shows("Nothing planned for today")
+    }
+
+    func testOpeningInTheMorningStartsTheRoutineOnce() {
+        launch("-morning")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 10), "the routine did not start by itself")
+        shows("Drink water")
+        app.buttons["End routine"].firstMatch.tap()
+        app.buttons.matching(identifier: "End routine").allElementsBoundByIndex.last?.tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        // Opening it again the same morning leaves it alone.
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        app.activate()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertTrue(app.buttons["start"].exists, "the routine started a second time")
+    }
+
+    func testMakingAProfile() {
+        launch()
+        XCTAssertFalse(app.buttons["profileMenu"].exists, "profiles must not show until there are two")
+        openSettings("Profiles")
+        app.buttons["addProfile"].tap()
+        typeName("Work")
+        shot("61 new profile")
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.buttons["planDay"].waitForExistence(timeout: 5))
+        shot("62 profiles")
+        // Today gets the new profile, which is still empty.
+        app.buttons["planDay"].tap()
+        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 5))
+        shot("63 choose a date")
+        app.buttons["save"].tap()
+        shot("64 planned date")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["profileMenu"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["profileMenu"].value as? String, "Work")
+        shows("Nothing planned for today")
+        app.buttons["Add a task"].firstMatch.tap()
+        typeName("Pack my bag")
+        app.buttons["save"].tap()
+        shows("1 task, 10 min")
+        shot("65 work profile")
+    }
+
+    func testSwitchingProfiles() {
+        launch("-profiles")
+        shows("5 tasks, 34 min")
+        app.buttons["profileMenu"].tap()
+        XCTAssertTrue(app.buttons["Work"].waitForExistence(timeout: 5))
+        shot("66 profile menu")
+        app.buttons["Work"].tap()
+        shows("4 tasks, 10 min")
+        shot("67 switched to work")
+        app.swipeUp()
+        app.buttons["editRoutine"].tap()
+        shows("Wash face")
+        XCTAssertFalse(app.staticTexts["Stretch"].exists, "only this profile's tasks belong here")
+        shot("68 routine editor with profiles")
+        app.buttons["Done"].firstMatch.tap()
+        app.swipeDown()
+        app.buttons["start"].tap()
+        shows("Drink water")
+    }
+
+    func testChoosingAnIcon() {
+        launch()
+        openSettings("App icon")
+        XCTAssertTrue(app.buttons["icon glass"].waitForExistence(timeout: 5))
+        shot("69 app icons")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for (number, name) in [("70", "dark"), ("71", "glass"), ("72", "light"), ("73", "automatic")] {
+            app.buttons["icon \(name)"].tap()
+            let message = springboard.alerts.firstMatch
+            // The first change can take iOS a while.
+            XCTAssertTrue(message.waitForExistence(timeout: 40), "iOS did not say that it changed the icon")
+            message.buttons.firstMatch.tap()
+            for _ in 0..<10 where !app.buttons["icon \(name)"].isSelected { Thread.sleep(forTimeInterval: 0.5) }
+            XCTAssertTrue(app.buttons["icon \(name)"].isSelected, "\(name) was not taken")
+            XCUIDevice.shared.press(.home)
+            Thread.sleep(forTimeInterval: 2)
+            let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            picture.name = "\(number) home screen \(name)"
+            picture.lifetime = .keepAlways
+            add(picture)
+            app.activate()
+            XCTAssertTrue(app.buttons["icon \(name)"].waitForExistence(timeout: 5))
+        }
     }
 }

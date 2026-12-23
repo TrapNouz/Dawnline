@@ -13,24 +13,22 @@ struct SettingsView: View {
         })
     }
 
-    private var time: Binding<Date> {
-        Binding(get: {
-            let minutes = model.data.morning.minutes
-            return model.calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: .now) ?? .now
-        }, set: { date in
-            let parts = model.calendar.dateComponents([.hour, .minute], from: date)
-            model.change { $0.morning.minutes = (parts.hour ?? 7) * 60 + (parts.minute ?? 0) }
-        })
+    private func setting<Value: Sendable>(_ path: WritableKeyPath<AppData, Value> & Sendable) -> Binding<Value> {
+        Binding(get: { model.data[keyPath: path] }, set: { new in model.change { $0[keyPath: path] = new } })
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Toggle("Morning reminder", isOn: reminds)
-                    if model.data.morning.reminds { DatePicker("Time", selection: time, displayedComponents: .hourAndMinute) }
+                    Toggle("Start time", isOn: reminds.animation(.smooth)).accessibilityIdentifier("startTime")
+                    if model.data.morning.reminds {
+                        DatePicker("Time", selection: setting(\.morning.minutes).time(in: model.calendar), displayedComponents: .hourAndMinute)
+                        Toggle("Remind me every 2 minutes", isOn: setting(\.morning.repeats)).accessibilityIdentifier("repeats")
+                        Toggle("Start when I open the app", isOn: setting(\.morning.startsOnOpen)).accessibilityIdentifier("startsOnOpen")
+                    }
                 } footer: {
-                    Text("Comes on days that have tasks. Tap it to start your routine.")
+                    Text(startText)
                 }
                 if model.notificationsBlocked {
                     Section {
@@ -46,7 +44,14 @@ struct SettingsView: View {
                 } footer: {
                     Text("Use Apple's Shortcuts app to open Dawnline at a set time.")
                 }
+                Section("Customization") {
+                    NavigationLink { AppIconPage() } label: { LabeledContent("App icon") { Text(AppIcon.current.title) } }
+                }
                 Section {
+                    NavigationLink { ProfileList() } label: {
+                        // With an empty value VoiceOver would have no name for the row.
+                        if model.data.usesProfiles { LabeledContent("Profiles", value: model.todaysProfile.name) } else { Text("Profiles") }
+                    }
                     NavigationLink("Ready-made routines", destination: PresetList())
                     Toggle("Suggest routines", isOn: Binding(get: { model.data.suggestsPresets }, set: { on in model.change { $0.suggestsPresets = on } }))
                         .accessibilityIdentifier("suggestsPresets")
@@ -79,6 +84,17 @@ struct SettingsView: View {
     }
 }
 
+extension SettingsView {
+    private var startText: String {
+        let morning = model.data.morning
+        guard morning.reminds else { return "A notification tells you when your routine starts, on days that have tasks." }
+        var text = "On days that have tasks, a notification tells you it's time. Tap it, and your routine starts."
+        if morning.repeats { text += " It comes back every 2 minutes, for up to an hour, until you open Dawnline." }
+        if morning.startsOnOpen { text += " Opening the app yourself starts it too, from an hour before until 4 hours after." }
+        return text
+    }
+}
+
 struct ShortcutGuide: View {
     private let steps: [LocalizedStringKey] = [
         "Open the Shortcuts app and go to **Automation**.",
@@ -102,7 +118,7 @@ struct ShortcutGuide: View {
                     .accessibilityElement(children: .combine)
                 }
             } footer: {
-                Text("If your iPhone is locked at that time, it may not open the app. Keep the morning reminder on as a backup.")
+                Text("If your iPhone is locked at that time, it may not open the app. Keep the start time on as a backup.")
             }
             Section { ShortcutsLink().frame(maxWidth: .infinity) }.listRowBackground(Color.clear)
         }

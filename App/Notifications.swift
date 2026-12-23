@@ -11,6 +11,13 @@ enum Notifications {
         await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
     }
 
+    /// Once the app is open, the ones that asked for it are done.
+    static func clearMornings() async {
+        let center = UNUserNotificationCenter.current()
+        let old = await center.deliveredNotifications().map(\.request.identifier).filter { $0.hasPrefix(NotificationPlan.morningPrefix) }
+        if !old.isEmpty { center.removeDeliveredNotifications(withIdentifiers: old) }
+    }
+
     static func replace(with plan: [PlannedNotification]) async {
         let center = UNUserNotificationCenter.current()
         center.removeAllPendingNotificationRequests()
@@ -36,9 +43,9 @@ enum Notifications {
 final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        // The routine is already on screen, so its changes only make a sound.
-        let isTodo = notification.request.identifier.hasPrefix(NotificationPlan.todoPrefix)
-        completionHandler(isTodo ? [.banner, .list, .sound] : [.sound])
+        // A running routine is already on screen, so its changes only make a sound.
+        let isRun = notification.request.identifier.hasPrefix(NotificationPlan.runPrefix)
+        completionHandler(isRun ? [.sound] : [.banner, .list, .sound])
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,

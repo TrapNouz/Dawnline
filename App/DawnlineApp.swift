@@ -23,21 +23,18 @@ struct RootView: View {
     var body: some View {
         @Bindable var model = model
         Group {
-            switch model.page {
-            case .routine: RoutineScreen()
-            case .todo: TodoScreen()
-            }
+            if model.data.hasSeenIntro { screens } else { IntroView() }
         }
         .transition(.opacity)
-        .safeAreaInset(edge: .bottom, spacing: 0) { BottomBar() }
         .tint(Palette.tick)
         .overlay { FlightLayer(trash: model.trash) }
         .sheet(item: $model.sheet) { sheet in
             Group {
                 switch sheet {
-                case .newTask: TaskEditor(task: nil)
+                case .newTask: TaskEditor(task: nil, profile: model.todaysProfile.id)
                 case .editTask(let task): TaskEditor(task: task)
                 case .routine: RoutineEditor()
+                case .profiles: NavigationStack { ProfileList().toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } } }
                 case .newTodo(let folder): TodoEditor(folderID: folder)
                 case .editTodo(let item): TodoEditor(item: item)
                 case .editList(let list): TodoEditor(list: list)
@@ -51,15 +48,12 @@ struct RootView: View {
             .tint(Palette.tick)
         }
         .task(id: scenePhase) {
-            if scenePhase == .active { await model.watchVault() } else if scenePhase == .background {
-                model.finishVault()
-                model.finishCalendar()
-            }
+            if scenePhase == .active { await model.watchVault() } else if scenePhase == .background { model.closed() }
         }
         // From one of Dawnline's events in Calendar.
         .onOpenURL { url in
             guard let place = url.host(), url.scheme == "dawnline" else { return }
-            model.page = place == "todo" ? .todo : .routine
+            model.open(place == "todo" ? .todo : .routine)
         }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: DispatchQueue.main)) { _ in
             Task { await model.syncReminders() }
@@ -73,6 +67,7 @@ struct RootView: View {
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             model.tick()
+            Task { await model.opened() }
             Task { await model.syncReminders() }
             Task { await model.refreshCalendar() }
             await model.refreshNotifications()
@@ -81,6 +76,17 @@ struct RootView: View {
                 try? await Task.sleep(for: .milliseconds(250))
             }
         }
+    }
+
+    private var screens: some View {
+        Group {
+            switch model.page {
+            case .routine: RoutineScreen()
+            case .todo: TodoScreen()
+            }
+        }
+        .transition(.opacity)
+        .safeAreaInset(edge: .bottom, spacing: 0) { BottomBar() }
     }
 }
 
