@@ -240,6 +240,8 @@ final class AppModel {
     func finish(_ id: UUID) { change { $0.run?.markDone(id, at: .now) } }
     func startNext(after id: UUID) { change { $0.run?.startNext(after: id, at: .now) } }
     func addMinute(to id: UUID) { change { $0.run?.addMinute(to: id, at: .now) } }
+    func pauseRun() { change { $0.run?.pause(at: .now) } }
+    func resumeRun() { change { $0.run?.resume(at: .now) } }
     func closeRun() { change { $0.closeRun(at: .now, calendar: calendar) } }
 
     func saveTask(_ task: RoutineTask) {

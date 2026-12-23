@@ -14,6 +14,7 @@ Get moving in the morning without having to decide what comes next.
 - At zero the next task starts by itself. A task that was not marked done stays unfinished.
 - Done early: the rest of the time is free time. The next task can also be started right away.
 - "+1 min" pushes everything after it back. "Skip" starts the next task now.
+- Pause stops the clock, and with it every later start and notification. The page counts up how long the pause has lasted and says what is left of the task. A pause from the day before that lasted over 4 hours ends the run.
 - Each task has a name, an icon, a length and the weekdays it runs on.
 - The run follows the clock, so it stays right while the phone is locked or the app is closed.
 - The sky follows the day: night, dawn, morning, day and dusk, with the sun from left to right between sunrise and sunset, then the moon in its real phase. The times are worked out from the city of the phone's time zone, so nothing asks for a location. While a routine runs, the sun or moon follows the task's time instead, and the sky stays that of the hour.

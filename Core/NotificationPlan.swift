@@ -28,7 +28,7 @@ public enum NotificationPlan {
     public static func make(for data: AppData, now: Date, calendar: Calendar) -> [PlannedNotification] {
         var plan: [PlannedNotification] = []
 
-        if let run = data.run, !run.isOver {
+        if let run = data.run, !run.isOver, !run.isPaused {
             for (task, start) in run.upcoming.prefix(24) where start > now {
                 plan.append(.init(id: runPrefix + task.id.uuidString, title: task.name, body: "\(task.minutes) min, starting now.", trigger: .at(start)))
             }

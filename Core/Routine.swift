@@ -44,6 +44,8 @@ public struct RoutineRun: Codable, Equatable, Sendable {
     /// The current task was finished early and its remaining time is free time.
     public private(set) var isResting: Bool
     public private(set) var endedAt: Date?
+    /// While it is paused, no time passes for the run.
+    public private(set) var pausedAt: Date?
 
     public init?(tasks: [RoutineTask], now: Date) {
         guard let first = tasks.first else { return nil }
@@ -56,34 +58,54 @@ public struct RoutineRun: Codable, Equatable, Sendable {
     }
 
     public var isOver: Bool { endedAt != nil }
+    public var isPaused: Bool { pausedAt != nil }
     public var current: RoutineTask { tasks[index] }
     public var next: RoutineTask? { index + 1 < tasks.count ? tasks[index + 1] : nil }
 
-    public func remaining(at now: Date) -> TimeInterval { isOver ? 0 : max(0, endsAt.timeIntervalSince(now)) }
+    public func remaining(at now: Date) -> TimeInterval { isOver ? 0 : max(0, endsAt.timeIntervalSince(pausedAt ?? now)) }
+
+    /// How long the pause has lasted so far.
+    public func pauseLength(at now: Date) -> TimeInterval { pausedAt.map { max(0, now.timeIntervalSince($0)) } ?? 0 }
 
     /// How much of the current task's time has passed, 0 to 1.
     public func progress(at now: Date) -> Double {
         if isOver { return 1 }
         let total = endsAt.timeIntervalSince(startedAt)
         guard total > 0 else { return 1 }
-        return min(1, max(0, now.timeIntervalSince(startedAt) / total))
+        return min(1, max(0, (pausedAt ?? now).timeIntervalSince(startedAt) / total))
     }
 
     /// Starts every task whose turn has come. Returns true when something changed.
     @discardableResult
     public mutating func catchUp(to now: Date) -> Bool {
         var changed = false
-        while !isOver, now >= endsAt {
+        while !isOver, !isPaused, now >= endsAt {
             advance(at: endsAt)
             changed = true
         }
         return changed
     }
 
+    /// Stops the clock until `resume`.
+    public mutating func pause(at now: Date) {
+        catchUp(to: now)
+        guard !isOver, !isPaused else { return }
+        pausedAt = now
+    }
+
+    /// Goes on with exactly the time that was left.
+    public mutating func resume(at now: Date) {
+        let length = pauseLength(at: now)
+        guard isPaused else { return }
+        pausedAt = nil
+        startedAt = startedAt.addingTimeInterval(length)
+        endsAt = endsAt.addingTimeInterval(length)
+    }
+
     /// Marks a task done. The id guards against a tap that lands just after the next task started.
     public mutating func markDone(_ id: UUID, at now: Date) {
         catchUp(to: now)
-        guard !isOver, !isResting, current.id == id else { return }
+        guard !isOver, !isPaused, !isResting, current.id == id else { return }
         finished.insert(id)
         if next == nil { endedAt = now } else { isResting = true }
     }
@@ -91,13 +113,13 @@ public struct RoutineRun: Codable, Equatable, Sendable {
     /// Leaves the given task (skipped, or done early) and starts the next one now.
     public mutating func startNext(after id: UUID, at now: Date) {
         catchUp(to: now)
-        guard !isOver, current.id == id else { return }
+        guard !isOver, !isPaused, current.id == id else { return }
         advance(at: now)
     }
 
     public mutating func addMinute(to id: UUID, at now: Date) {
         catchUp(to: now)
-        guard !isOver, !isResting, current.id == id else { return }
+        guard !isOver, !isPaused, !isResting, current.id == id else { return }
         endsAt = endsAt.addingTimeInterval(60)
     }
 

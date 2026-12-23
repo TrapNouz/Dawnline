@@ -56,6 +56,7 @@ struct MorningPage<Top: View, Line: View, Bottom: View>: View {
 private struct BigNumber: View {
     let text: String
     var size: CGFloat = 112
+    var countsDown = true
     var body: some View {
         Text(text)
             .font(.system(size: size, weight: .light))
@@ -64,7 +65,7 @@ private struct BigNumber: View {
             .lineLimit(1)
             .minimumScaleFactor(0.4)
             .foregroundStyle(Palette.ink)
-            .contentTransition(.numericText(countsDown: true))
+            .contentTransition(.numericText(countsDown: countsDown))
     }
 }
 
@@ -84,6 +85,11 @@ private struct RunScreen: View {
         return run.isResting ? "free time until \(next.name) starts" : "until \(next.name) starts"
     }
 
+    private var pausedCaption: String {
+        let left = Self.clock(run.remaining(at: .now))
+        return run.isResting ? "\(left) of free time left" : "\(left) left for \(task.name)"
+    }
+
     var body: some View {
         MorningPage(phase: model.sky.phase) {
             VStack(spacing: 0) {
@@ -94,32 +100,36 @@ private struct RunScreen: View {
                             Button("Keep going", role: .cancel) {}
                         }
                     Spacer()
+                    if !run.isPaused {
+                        GlassIconButton(title: "Pause", symbol: "pause.fill") { withAnimation(.smooth) { model.pauseRun() } }
+                    }
                 }
                 Spacer(minLength: 8)
-                Badge(symbol: run.isResting ? "checkmark" : task.symbol, size: 64, scalloped: true, fill: Palette.ground.opacity(0.6), ink: Palette.ink)
-                Text(task.name)
+                Badge(symbol: run.isPaused ? "pause.fill" : run.isResting ? "checkmark" : task.symbol, size: 64, scalloped: true, fill: Palette.ground.opacity(0.6), ink: Palette.ink)
+                Text(run.isPaused ? "Paused" : task.name)
                     .font(.title.weight(.semibold))
                     .foregroundStyle(Palette.ink)
                     .multilineTextAlignment(.center)
                     .padding(.top, 10)
                     .accessibilityAddTraits(.isHeader)
-                TimelineView(.periodic(from: run.startedAt, by: 1)) { context in
-                    let left = run.remaining(at: context.date)
-                    BigNumber(text: Self.clock(left))
-                        .animation(calm ? nil : .snappy(duration: 0.3), value: Int(left.rounded(.up)))
-                        .accessibilityLabel(Text("\(Duration.seconds(left.rounded(.up)).formatted(.units(allowed: [.minutes, .seconds], width: .wide))) \(caption)"))
+                TimelineView(.periodic(from: run.pausedAt ?? run.startedAt, by: 1)) { context in
+                    // Counts up while paused, and down otherwise.
+                    let shown = run.isPaused ? run.pauseLength(at: context.date).rounded(.down) : run.remaining(at: context.date).rounded(.up)
+                    BigNumber(text: Self.clock(shown), countsDown: !run.isPaused)
+                        .animation(calm ? nil : .snappy(duration: 0.3), value: Int(shown))
+                        .accessibilityLabel(Text("\(Duration.seconds(shown).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))) \(run.isPaused ? "paused" : caption)"))
                         .accessibilityAddTraits(.updatesFrequently)
                         .accessibilityIdentifier("timer")
                 }
-                Text(caption)
+                Text(run.isPaused ? pausedCaption : caption)
                     .font(.body)
                     .foregroundStyle(Palette.ink.opacity(0.8))
                     .multilineTextAlignment(.center)
-                    .accessibilityHidden(true)
+                    .accessibilityHidden(!run.isPaused)
                 Spacer(minLength: 8)
             }
         } line: {
-            TimelineView(.animation(minimumInterval: calm ? 1 : 1.0 / 30)) { context in
+            TimelineView(.animation(minimumInterval: calm ? 1 : 1.0 / 30, paused: run.isPaused)) { context in
                 HorizonView(progress: run.progress(at: context.date),
                             phase: calm ? 0 : (context.date.timeIntervalSinceReferenceDate * 1.4).truncatingRemainder(dividingBy: 2 * .pi),
                             moonAge: model.sky.hasMoon ? model.sky.moonAge : nil)
@@ -135,11 +145,16 @@ private struct RunScreen: View {
             }
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: run.index)
+        .sensoryFeedback(.impact(weight: .light), trigger: run.isPaused)
         .sensoryFeedback(.success, trigger: run.finished.count)
     }
 
     @ViewBuilder private var buttons: some View {
-        if run.isResting {
+        if run.isPaused {
+            Button { withAnimation(.smooth) { model.resumeRun() } } label: { Label("Resume", systemImage: "play.fill") }
+                .buttonStyle(MorphButtonStyle())
+                .accessibilityIdentifier("resume")
+        } else if run.isResting {
             Button { withAnimation(.smooth) { model.startNext(after: task.id) } } label: { Text("Start \(run.next?.name ?? "") now") }
                 .buttonStyle(MorphButtonStyle())
                 .accessibilityIdentifier("startNext")
@@ -161,7 +176,8 @@ private struct RunScreen: View {
 
     static func clock(_ left: TimeInterval) -> String {
         let seconds = Int(left.rounded(.up))
-        return "\(seconds / 60):" + String(format: "%02d", seconds % 60)
+        let end = String(format: "%02d", seconds % 60)
+        return seconds < 3600 ? "\(seconds / 60):\(end)" : "\(seconds / 3600):" + String(format: "%02d", seconds / 60 % 60) + ":\(end)"
     }
 }
 

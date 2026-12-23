@@ -133,6 +133,29 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
     }
 
+    func testPausingAndResuming() {
+        launch("-running")
+        shows("Stretch")
+        let timer = app.descendants(matching: .any)["timer"].firstMatch
+        app.buttons["Pause"].tap()
+        shows("Paused")
+        XCTAssertTrue(timer.label.hasSuffix("paused"), timer.label)
+        let left = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'left for Stretch'")).firstMatch
+        XCTAssertTrue(left.waitForExistence(timeout: 5))
+        let before = left.label, start = timer.label
+        XCTAssertFalse(app.buttons["done"].exists)
+        Thread.sleep(forTimeInterval: 4)
+        XCTAssertEqual(left.label, before, "the task's time has to stand still")
+        XCTAssertNotEqual(timer.label, start, "the pause has to be counted")
+        shot("92 paused")
+        app.buttons["resume"].tap()
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
+        shows("Stretch")
+        XCTAssertTrue(timer.label.hasSuffix("starts"), timer.label)
+        XCTAssertTrue(app.buttons["Pause"].exists)
+        shot("93 resumed")
+    }
+
     func testAddingAWaterTask() {
         launch("-empty")
         shot("07 empty")

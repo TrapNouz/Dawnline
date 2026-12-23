@@ -41,6 +41,63 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
         #expect(run.remaining(at: after(5)) == 600)
     }
 
+    @Test func aPauseStopsTheClock() {
+        var run = newRun()
+        run.pause(at: after(2))
+        #expect(run.isPaused)
+        #expect(run.remaining(at: after(90)) == 180)
+        #expect(run.progress(at: after(90)) == 0.4)
+        #expect(run.pauseLength(at: after(9)) == 7 * 60)
+        let moved = run.catchUp(to: after(90))
+        #expect(!moved && run.current == stretch, "the next task waits too")
+        run.markDone(stretch.id, at: after(90))
+        run.addMinute(to: stretch.id, at: after(90))
+        run.startNext(after: stretch.id, at: after(90))
+        #expect(run.finished.isEmpty && run.current == stretch)
+
+        run.resume(at: after(90))
+        #expect(!run.isPaused && run.pauseLength(at: after(91)) == 0)
+        #expect(run.remaining(at: after(90)) == 180)
+        #expect(run.progress(at: after(90)) == 0.4)
+        run.catchUp(to: after(93))
+        #expect(run.current == shower)
+        #expect(run.remaining(at: after(93)) == 600)
+    }
+
+    @Test func pausingTwiceOrTooLateChangesNothing() {
+        var run = newRun()
+        run.pause(at: after(1))
+        run.pause(at: after(3))
+        #expect(run.pauseLength(at: after(4)) == 180, "it counts from the first tap")
+        run.resume(at: after(4))
+        run.resume(at: after(10))
+        #expect(run.remaining(at: after(4)) == 240)
+        var over = newRun()
+        over.pause(at: after(60))
+        #expect(over.isOver && !over.isPaused)
+    }
+
+    @Test func freeTimeCanBePausedToo() {
+        var run = newRun()
+        run.markDone(stretch.id, at: after(2))
+        run.pause(at: after(3))
+        run.resume(at: after(13))
+        #expect(run.isResting && run.remaining(at: after(13)) == 120)
+    }
+
+    @Test func aPausedRunIsSavedAndSendsNothing() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        var data = AppData(tasks: [stretch, shower, eat], run: newRun())
+        data.run?.pause(at: after(1))
+        #expect(NotificationPlan.make(for: data, now: after(1), calendar: calendar).isEmpty)
+        #expect(try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(data)) == data)
+        data.refresh(now: after(60), calendar: calendar)
+        #expect(data.run?.isPaused == true, "an hour is fine")
+        data.refresh(now: after(26 * 60), calendar: calendar)
+        #expect(data.run == nil, "the next day starts fresh")
+    }
+
     @Test func finishingEarlyGivesFreeTimeThenMovesOn() {
         var run = newRun()
         run.markDone(stretch.id, at: after(2))

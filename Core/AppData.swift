@@ -145,6 +145,11 @@ public struct AppData: Codable, Equatable, Sendable {
             run = nil
             changed = true
         }
+        // A pause nobody came back to must not hold up the next day's routine.
+        if let run, run.pauseLength(at: now) > 4 * 3600, let paused = run.pausedAt, !calendar.isDate(paused, inSameDayAs: now) {
+            self.run = nil
+            changed = true
+        }
         if emptyExpired(now: now, calendar: calendar) { changed = true }
         if forgetPastDays(now: now, calendar: calendar) { changed = true }
         for i in todos.indices where todos[i].rollOver(now: now, calendar: calendar) { changed = true }

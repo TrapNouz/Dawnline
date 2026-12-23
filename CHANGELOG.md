@@ -4,6 +4,7 @@
 
 - To-dos for later days wait in a new Upcoming section, sorted by day, and show in their folder by themselves on the day. The page moves on at midnight too.
 - Each folder can keep its later to-dos instead: Edit folder > Show upcoming tasks in this folder.
+- A routine can be paused. The task's time stands still, a timer shows how long the pause has lasted, and Resume goes on with the time that was left.
 - After the routine, the page says Routine complete, or how much of it was done, until the next day. It can still be started again.
 - The sky on the routine page follows the day: sunrise, day, sunset, and at night the moon as it is tonight. It uses the time zone of the iPhone, not its location.
 - The routine page greets by the time of day: morning, afternoon or evening.
