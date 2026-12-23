@@ -523,6 +523,7 @@ final class DawnlineUITests: XCTestCase {
         shot("63 choose a date")
         app.buttons["save"].tap()
         shot("64 planned date")
+        app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(app.buttons["profileMenu"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["profileMenu"].value as? String, "Work")
@@ -563,7 +564,9 @@ final class DawnlineUITests: XCTestCase {
         for (number, name) in [("70", "dark"), ("71", "glass"), ("72", "light"), ("73", "automatic")] {
             app.buttons["icon \(name)"].tap()
             let message = springboard.alerts.firstMatch
-            if message.waitForExistence(timeout: 5) { message.buttons.firstMatch.tap() }
+            // The first change can take iOS a while.
+            XCTAssertTrue(message.waitForExistence(timeout: 40), "iOS did not say that it changed the icon")
+            message.buttons.firstMatch.tap()
             for _ in 0..<10 where !app.buttons["icon \(name)"].isSelected { Thread.sleep(forTimeInterval: 0.5) }
             XCTAssertTrue(app.buttons["icon \(name)"].isSelected, "\(name) was not taken")
             XCUIDevice.shared.press(.home)

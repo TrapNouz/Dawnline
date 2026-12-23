@@ -255,7 +255,7 @@ struct DayPlanner: View {
                 }
                 Section {
                     Picker("Profile", selection: Binding(get: { profile ?? model.data.profiles.first?.id ?? RoutineProfile.mainID }, set: { profile = $0 })) {
-                        ForEach(model.data.allProfiles) { Label($0.name, systemImage: $0.symbol).tag($0.id) }
+                        ForEach(model.data.allProfiles) { Text($0.name).tag($0.id) }
                     }
                     .accessibilityIdentifier("dayProfile")
                 }
