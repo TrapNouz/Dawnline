@@ -4,6 +4,8 @@
 
 - To-dos for later days wait in a new Upcoming section, sorted by day, and show in their folder by themselves on the day. The page moves on at midnight too.
 - Each folder can keep its later to-dos instead: Edit folder > Show upcoming tasks in this folder.
+- After the routine, the page says Routine complete, or how much of it was done, until the next day. It can still be started again.
+- The routine page greets by the time of day: morning, afternoon or evening.
 - A button at the top of the to-do page chooses which sections show.
 - Lists can remove items when they are done, for groceries and the like. A ticked item leaves after 2 seconds; tap it again to keep it.
 

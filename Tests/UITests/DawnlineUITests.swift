@@ -77,12 +77,32 @@ final class DawnlineUITests: XCTestCase {
             shows(next)
         }
         app.buttons["done"].tap()
-        shows("Morning done")
+        shows("Done for today")
         shows("4 of 5")
         shot("04 finished")
         app.buttons["Close"].tap()
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        shows("Done for today")
+        shows("4 of 5 tasks finished")
+        shot("82 done in part")
     }
+
+    func testAFinishedRoutineIsDoneForToday() {
+        launch("-done")
+        shows("Routine complete")
+        XCTAssertEqual(app.buttons["start"].label, "Start again")
+        XCTAssertFalse(greeting.exists, "it greets only before the routine")
+        shot("83 routine complete")
+        launch("-done", "-dark")
+        shows("Routine complete")
+        shot("84 dark routine complete")
+        launch()
+        XCTAssertTrue(greeting.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["start"].label, "Start")
+    }
+
+    /// The simulator has the Mac's clock, so any of the three can be right.
+    private var greeting: XCUIElement { app.staticTexts.matching(NSPredicate(format: "label IN %@", ["Good morning", "Good afternoon", "Good evening"])).firstMatch }
 
     func testAddingAMinuteAndEndingEarly() {
         launch("-running")

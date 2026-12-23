@@ -247,7 +247,7 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
     @Test func announcesEachTaskAndTheEnd() {
         let data = AppData(tasks: [stretch, shower, eat], run: newRun())
         let plan = NotificationPlan.make(for: data, now: after(1), calendar: calendar)
-        #expect(plan.map(\.title) == ["Shower", "Breakfast", "Morning done"])
+        #expect(plan.map(\.title) == ["Shower", "Breakfast", "Routine finished"])
         #expect(plan.map(\.trigger) == [.at(after(5)), .at(after(15)), .at(after(27))])
     }
 

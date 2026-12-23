@@ -84,6 +84,8 @@ public struct AppData: Codable, Equatable, Sendable {
     public var vault: VaultLink?
     public var events = CalendarSettings()
     public var todoView = TodoView()
+    /// Today's finished routines, one for each profile at most.
+    public var routineResults: [RoutineResult] = []
     /// The person has seen what the app does and answered its one question.
     public var hasSeenIntro = false
     public var mainProfile = RoutineProfile(id: RoutineProfile.mainID, name: "Personal")
@@ -122,6 +124,7 @@ public struct AppData: Codable, Equatable, Sendable {
         vault = try values.decodeIfPresent(VaultLink.self, forKey: .vault)
         events = try values.decodeIfPresent(CalendarSettings.self, forKey: .events) ?? CalendarSettings()
         todoView = try values.decodeIfPresent(TodoView.self, forKey: .todoView) ?? TodoView()
+        routineResults = try values.decodeIfPresent([RoutineResult].self, forKey: .routineResults) ?? []
         hasSeenIntro = try values.decodeIfPresent(Bool.self, forKey: .hasSeenIntro) ?? false
         mainProfile = try values.decodeIfPresent(RoutineProfile.self, forKey: .mainProfile) ?? mainProfile
         profiles = try values.decodeIfPresent([RoutineProfile].self, forKey: .profiles) ?? []

@@ -33,7 +33,7 @@ public enum NotificationPlan {
                 plan.append(.init(id: runPrefix + task.id.uuidString, title: task.name, body: "\(task.minutes) min, starting now.", trigger: .at(start)))
             }
             if run.expectedEnd > now {
-                plan.append(.init(id: runPrefix + "end", title: "Morning done", body: "That was the last task.", trigger: .at(run.expectedEnd)))
+                plan.append(.init(id: runPrefix + "end", title: "Routine finished", body: "That was the last task.", trigger: .at(run.expectedEnd)))
             }
         }
 

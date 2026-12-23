@@ -53,7 +53,7 @@ struct IntroView: View {
                 .font(.largeTitle.weight(.bold))
                 .foregroundStyle(Palette.ink)
                 .accessibilityAddTraits(.isHeader)
-            Text(["Your morning, one task at a time.", "Use as much or as little of it as you like.", "Dawnline can tell you when your routine starts."][page])
+            Text(["Your routine, one task at a time.", "Use as much or as little of it as you like.", "Dawnline can tell you when your routine starts."][page])
                 .font(.title3)
                 .foregroundStyle(Palette.ink.opacity(0.8))
         }
@@ -101,7 +101,7 @@ struct IntroView: View {
                 Toggle(isOn: $morning.repeats) { label("Remind me every 2 minutes", "For up to an hour, until you open it") }
                     .modifier(QuestionRow(index: 1))
                     .accessibilityIdentifier("introRepeats")
-                Toggle(isOn: $morning.startsOnOpen) { label("Start when I open the app", "In the morning, without tapping Start") }
+                Toggle(isOn: $morning.startsOnOpen) { label("Start when I open the app", "Once a day, around that time") }
                     .modifier(QuestionRow(index: 2))
                     .accessibilityIdentifier("introStartsOnOpen")
             }

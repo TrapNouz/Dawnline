@@ -75,6 +75,7 @@ final class AppModel {
     @ObservationIgnored private var leaving: [UUID: Date] = [:]
     /// Changes at midnight, so whatever is sorted by day moves by itself while the app is open.
     private(set) var today = Calendar.current.startOfDay(for: .now)
+    private(set) var dayPart = DayPart(at: .now, calendar: .current)
 
     private init() {
         if TestSupport.isOn {
@@ -128,6 +129,8 @@ final class AppModel {
         let now = Date.now
         let day = calendar.startOfDay(for: now)
         if day != today { withAnimation(.smooth) { today = day } }
+        let part = DayPart(at: now, calendar: calendar)
+        if part != dayPart { withAnimation(.smooth) { dayPart = part } }
         showEvents(at: now)
         leaving = leaving.filter { $0.value > now }
         if data.hasDoneEntriesToRemove(except: Set(leaving.keys)) {
@@ -223,7 +226,7 @@ final class AppModel {
     func finish(_ id: UUID) { change { $0.run?.markDone(id, at: .now) } }
     func startNext(after id: UUID) { change { $0.run?.startNext(after: id, at: .now) } }
     func addMinute(to id: UUID) { change { $0.run?.addMinute(to: id, at: .now) } }
-    func closeRun() { change { $0.run = nil } }
+    func closeRun() { change { $0.closeRun(at: .now, calendar: calendar) } }
 
     func saveTask(_ task: RoutineTask) {
         change { data in
@@ -248,6 +251,10 @@ final class AppModel {
 
     // MARK: Water
 
+    var routineResult: RoutineResult? {
+        _ = today
+        return data.routineResult(on: .now, calendar: calendar)
+    }
     var waterToday: Int {
         _ = today
         return data.waterML(on: .now, calendar: calendar)

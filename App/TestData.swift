@@ -67,6 +67,10 @@ extension TestSupport {
             data.morning = MorningSettings(minutes: (parts.hour ?? 0) * 60 + (parts.minute ?? 0), reminds: true, repeats: true, startsOnOpen: true)
         }
 
+        if arguments.contains("-done") {
+            data.routineResults = [data.finishedForToday(at: now, calendar: calendar)]
+        }
+
         if arguments.contains("-running"), let first = data.tasks.first {
             // Two minutes of water, then 2:41 left of a five minute stretch.
             let begin = now.addingTimeInterval(-259)

@@ -95,7 +95,7 @@ private struct RunScreen: View {
             VStack(spacing: 0) {
                 HStack {
                     GlassIconButton(title: "End routine", symbol: "xmark") { confirmsEnd = true }
-                        .confirmationDialog("End this morning's routine?", isPresented: $confirmsEnd, titleVisibility: .visible) {
+                        .confirmationDialog("End your routine?", isPresented: $confirmsEnd, titleVisibility: .visible) {
                             Button("End routine", role: .destructive) { withAnimation { model.closeRun() } }
                             Button("Keep going", role: .cancel) {}
                         }
@@ -202,12 +202,16 @@ private struct SummaryScreen: View {
     @Environment(AppModel.self) private var model
     let run: RoutineRun
 
+    private var title: LocalizedStringKey {
+        run.finished.isEmpty ? "Routine ended" : run.finished.count == run.tasks.count ? "Routine complete" : "Done for today"
+    }
+
     var body: some View {
         MorningPage(stage: 2) {
             VStack(spacing: 4) {
                 Spacer(minLength: 24)
                 Badge(symbol: "checkmark", size: 64, scalloped: true, fill: Palette.ground.opacity(0.6), ink: Palette.ink)
-                Text("Morning done").font(.title.weight(.semibold)).foregroundStyle(Palette.ink).padding(.top, 8).accessibilityAddTraits(.isHeader)
+                Text(title).font(.title.weight(.semibold)).foregroundStyle(Palette.ink).padding(.top, 8).accessibilityAddTraits(.isHeader)
                 BigNumber(text: "\(run.finished.count) of \(run.tasks.count)", size: 84)
                 Text("tasks finished").foregroundStyle(Palette.ink.opacity(0.8))
                 Spacer(minLength: 96)
@@ -238,7 +242,6 @@ private struct StartScreen: View {
     @Environment(AppModel.self) private var model
 
     private var tasks: [RoutineTask] { model.todaysTasks }
-    private var isMorning: Bool { (4..<12).contains(model.calendar.component(.hour, from: .now)) }
     private var water: (bottleML: Int, goal: Int)? {
         for task in tasks { if case .water(let bottleML, let goal) = task.kind { return (bottleML, goal) } }
         return nil
@@ -253,22 +256,27 @@ private struct StartScreen: View {
                     GlassIconButton(title: "Settings", symbol: "gearshape.fill") { model.sheet = .settings }
                 }
                 Spacer(minLength: 40)
-                Text(isMorning ? "Good morning" : "Your morning")
+                if result != nil {
+                    Badge(symbol: "checkmark", size: 64, scalloped: true, fill: Palette.ground.opacity(0.6), ink: Palette.ink).padding(.bottom, 4)
+                }
+                Text(title)
+                    .multilineTextAlignment(.center)
                     .font(.largeTitle.weight(.bold))
                     .foregroundStyle(Palette.ink)
                     .accessibilityAddTraits(.isHeader)
                 Text(summary).font(.title3).foregroundStyle(Palette.ink.opacity(0.8)).multilineTextAlignment(.center)
-                Spacer(minLength: 72)
+                // A risen sun stands higher.
+                Spacer(minLength: result == nil ? 72 : 96)
             }
         } line: {
-            HorizonView(progress: 0.5)
+            HorizonView(progress: 0.5, risen: result != nil)
         } bottom: {
             VStack(alignment: .leading, spacing: 28) {
                 if tasks.isEmpty {
                     Button("Add a task") { model.sheet = .newTask }.buttonStyle(MorphButtonStyle())
                 } else {
-                    Button("Start") { withAnimation(.smooth) { model.startRoutine() } }
-                        .buttonStyle(MorphButtonStyle())
+                    Button(result == nil ? "Start" : "Start again") { withAnimation(.smooth) { model.startRoutine() } }
+                        .buttonStyle(MorphButtonStyle(kind: result == nil ? .main : .tonal))
                         .accessibilityIdentifier("start")
                 }
                 if !model.data.morning.reminds { setUpCard }
@@ -289,7 +297,27 @@ private struct StartScreen: View {
         }
     }
 
+    private var result: RoutineResult? { model.routineResult }
+
+    private var title: LocalizedStringKey {
+        if let result { return result.isComplete ? "Routine complete" : "Done for today" }
+        switch model.dayPart {
+        case .morning: return "Good morning"
+        case .afternoon: return "Good afternoon"
+        case .evening: return "Good evening"
+        }
+    }
+
     private var summary: String {
+        if let result {
+            guard result.isComplete else { return "\(result.finished) of \(result.total) tasks finished" }
+            let rest = switch model.dayPart {
+            case .morning: "Enjoy your morning."
+            case .afternoon: "Enjoy your afternoon."
+            case .evening: "Enjoy your evening."
+            }
+            return (result.total == 1 ? "Your task is done. " : "All \(result.total) tasks are done. ") + rest
+        }
         guard !tasks.isEmpty else { return "Nothing planned for today" }
         let minutes = tasks.reduce(0) { $0 + $1.minutes }
         return "\(tasks.count) \(tasks.count == 1 ? "task" : "tasks"), \(minutes) min"
