@@ -97,5 +97,12 @@ enum TestSupport {
     private static func has(_ flag: String) -> Bool { ProcessInfo.processInfo.arguments.contains(flag) }
     /// Nil follows the phone.
     static var colorScheme: ColorScheme? { isOn && has("-dark") ? .dark : nil }
+    /// The sky at a fixed hour, so that screenshots can be compared. "-hour 22" picks another one.
+    static func skyTime(_ calendar: Calendar) -> Date? {
+        guard isOn else { return nil }
+        let arguments = ProcessInfo.processInfo.arguments
+        let hour = arguments.firstIndex(of: "-hour").flatMap { arguments.dropFirst($0 + 1).first }.flatMap(Int.init) ?? 9
+        return calendar.date(bySettingHour: hour, minute: 0, second: 0, of: .now)
+    }
     static var page: AppModel.Page { has("-todo") ? .todo : .routine }
 }

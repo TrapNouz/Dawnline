@@ -147,47 +147,90 @@ struct RippleLine: Shape {
 // MARK: Sky and sun
 
 struct SkyView: View {
-    /// 0 before sunrise, 1 morning, 2 day.
-    let stage: Int
-
-    private static let dawn = [Palette.dynamic(0xA9BBE6, 0x182345), Palette.dynamic(0xD9CBE0, 0x43375C), Palette.dynamic(0xFFD9B5, 0x8A573F)]
-    private static let morning = [Palette.dynamic(0xA5CBF7, 0x17335A), Palette.dynamic(0xDBE6F7, 0x3A5275), Palette.dynamic(0xFFECCF, 0x86694C)]
-    private static let day = [Palette.dynamic(0x8EC5FF, 0x123B68), Palette.dynamic(0xCDE5FF, 0x2C5985), Palette.dynamic(0xF6FAFF, 0x5F7F9E)]
+    let phase: Sky.Phase
 
     var body: some View {
         ZStack {
-            layer(Self.dawn)
-            layer(Self.morning).opacity(stage >= 1 ? 1 : 0)
-            layer(Self.day).opacity(stage >= 2 ? 1 : 0)
+            ForEach(Sky.Phase.allCases, id: \.self) { each in
+                LinearGradient(stops: [
+                    .init(color: each.colors[0], location: 0),
+                    .init(color: each.colors[1], location: 0.45),
+                    .init(color: each.colors[2], location: 0.84)
+                ], startPoint: .top, endPoint: .bottom)
+                .opacity(each == phase ? 1 : 0)
+            }
+            Stars().opacity(phase == .night ? 1 : 0)
         }
-        .animation(.easeInOut(duration: 1.6), value: stage)
+        // Whatever fades out must not let the page behind it through.
+        .background(phase.colors[1])
+        .animation(.easeInOut(duration: 1.6), value: phase)
         .accessibilityHidden(true)
     }
+}
 
-    private func layer(_ colors: [Color]) -> some View {
-        LinearGradient(stops: [
-            .init(color: colors[0], location: 0),
-            .init(color: colors[1], location: 0.45),
-            .init(color: colors[2], location: 0.84)
-        ], startPoint: .top, endPoint: .bottom)
+private extension Sky.Phase {
+    /// Light enough for dark text by day and by night. In dark mode it is the other way round.
+    var colors: [Color] {
+        switch self {
+        case .night: Self.night
+        case .dawn: Self.dawn
+        case .morning: Self.morning
+        case .day: Self.day
+        case .dusk: Self.dusk
+        }
+    }
+
+    private static let night = [Palette.dynamic(0x8E9FD8, 0x070B1C), Palette.dynamic(0xB0BBE4, 0x121B3B), Palette.dynamic(0xD6D8EF, 0x2A3660)]
+    private static let dawn = [Palette.dynamic(0xA9BBE6, 0x182345), Palette.dynamic(0xD9CBE0, 0x43375C), Palette.dynamic(0xFFD9B5, 0x8A573F)]
+    private static let morning = [Palette.dynamic(0xA5CBF7, 0x17335A), Palette.dynamic(0xDBE6F7, 0x3A5275), Palette.dynamic(0xFFECCF, 0x86694C)]
+    private static let day = [Palette.dynamic(0x8EC5FF, 0x123B68), Palette.dynamic(0xCDE5FF, 0x2C5985), Palette.dynamic(0xF6FAFF, 0x5F7F9E)]
+    private static let dusk = [Palette.dynamic(0xA3A6DE, 0x171B40), Palette.dynamic(0xE3BBD0, 0x51305A), Palette.dynamic(0xFFC59E, 0x94503A)]
+}
+
+/// Always the same stars, so they stay put between two looks at the page.
+private struct Stars: View {
+    private static let all: [(x: Double, y: Double, size: Double, light: Double)] = {
+        var seed: UInt64 = 20_261_223
+        func next() -> Double {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return Double(seed >> 40) / Double(1 << 24)
+        }
+        return (0..<46).map { _ in (next(), next() * 0.5, 1 + next() * 1.6, 0.35 + next() * 0.55) }
+    }()
+
+    var body: some View {
+        Canvas { context, size in
+            for star in Self.all {
+                let spot = CGRect(x: star.x * size.width, y: star.y * size.height, width: star.size, height: star.size)
+                context.fill(Path(ellipseIn: spot), with: .color(.white.opacity(star.light)))
+            }
+        }
     }
 }
 
 struct HorizonView: View {
     var progress: Double
     var phase: Double = 0
-    /// The whole sun is up, once the morning is done.
-    var risen = false
+    /// Nil keeps the sun halfway behind the horizon. 0 hides it, 1 is clear of the ground.
+    var height: Double?
+    /// The line runs all the way, once the routine is done.
+    var isFull = false
+    /// The moon in place of the sun, 0 to 1 from one new moon to the next.
+    var moonAge: Double?
 
     var body: some View {
         GeometryReader { geo in
             let width = Double(geo.size.width)
             let horizon = Horizon(width: width)
             let x = horizon.sunX(progress: progress)
+            let lift = height.map { 119 * $0 - 45 } ?? 0
             ZStack(alignment: .topLeading) {
-                sun.position(x: x, y: horizon.y(at: x) - (risen ? 74 : 0))
+                Group {
+                    if let moonAge { MoonView(age: moonAge) } else { sun }
+                }
+                .position(x: x, y: horizon.y(at: x) - lift)
                 GroundShape().fill(Palette.ground)
-                RippleLine(end: risen ? width : x, phase: phase)
+                RippleLine(end: isFull ? width : x, phase: phase)
                     .stroke(Palette.line, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
             }
         }
@@ -211,6 +254,51 @@ struct HorizonView: View {
             Circle()
                 .fill(RadialGradient(colors: Self.disc, center: UnitPoint(x: 0.5, y: 0.35), startRadius: 0, endRadius: 46))
                 .frame(width: 76, height: 76)
+        }
+    }
+}
+
+extension HorizonView {
+    /// The sun or the moon where it is in the sky right now.
+    init(sky: Sky, isFull: Bool) {
+        self.init(progress: sky.place, height: sky.height, isFull: isFull, moonAge: sky.hasMoon ? sky.moonAge : nil)
+    }
+}
+
+/// The moon as it is tonight: a thin crescent, a half or a full one.
+private struct MoonView: View {
+    let age: Double
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(RadialGradient(colors: [.white.opacity(0.5), .white.opacity(0.14), .white.opacity(0)], center: .center, startRadius: 24, endRadius: 130))
+                .frame(width: 260, height: 260)
+            Circle().fill(.white.opacity(0.2)).frame(width: 66, height: 66)
+            LitMoon(age: age)
+                .fill(LinearGradient(colors: [Palette.dynamic(0xFFFFFF, 0xFFFDF5), Palette.dynamic(0xF3F1FA, 0xDCE0F2)], startPoint: .top, endPoint: .bottom))
+                .frame(width: 66, height: 66)
+        }
+    }
+}
+
+private struct LitMoon: Shape {
+    let age: Double
+
+    func path(in rect: CGRect) -> Path {
+        let radius = Double(rect.width) / 2, isGrowing = age < 0.5
+        // A new moon can't be seen, so it stays a thin crescent.
+        let edge = min(0.78, cos(2 * .pi * age))
+        func point(_ step: Int, _ reach: Double) -> CGPoint {
+            let angle = Double(step) / 40 * .pi
+            let x = sin(angle) * radius * reach
+            return CGPoint(x: Double(rect.midX) + (isGrowing ? x : -x), y: Double(rect.midY) - cos(angle) * radius)
+        }
+        return Path { path in
+            path.move(to: point(0, 1))
+            for step in 1...40 { path.addLine(to: point(step, 1)) }
+            for step in (0..<40).reversed() { path.addLine(to: point(step, edge)) }
+            path.closeSubpath()
         }
     }
 }

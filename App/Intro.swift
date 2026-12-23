@@ -8,7 +8,7 @@ struct IntroView: View {
     @State private var morning = MorningSettings(repeats: true, startsOnOpen: true)
 
     var body: some View {
-        MorningPage(stage: page) {
+        MorningPage(phase: [.dawn, .morning, .day][page]) {
             VStack(spacing: 8) {
                 HStack {
                     if page > 0 { GlassIconButton(title: "Back", symbol: "chevron.left") { turn(to: page - 1) } }

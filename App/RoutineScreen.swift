@@ -15,7 +15,7 @@ struct RoutineScreen: View {
 
 /// Sky above, ground below, the horizon between them. Scrolls only when the text is too large to fit.
 struct MorningPage<Top: View, Line: View, Bottom: View>: View {
-    let stage: Int
+    let phase: Sky.Phase
     @ViewBuilder var top: Top
     @ViewBuilder var line: Line
     @ViewBuilder var bottom: Bottom
@@ -44,7 +44,7 @@ struct MorningPage<Top: View, Line: View, Bottom: View>: View {
             .coversStatusBar()
             .background {
                 VStack(spacing: 0) {
-                    SkyView(stage: stage)
+                    SkyView(phase: phase)
                     Palette.ground.frame(height: geo.size.height * 0.2)
                 }
                 .ignoresSafeArea()
@@ -79,19 +79,13 @@ private struct RunScreen: View {
     private var calm: Bool { reduceMotion || TestSupport.isOn }
     private var task: RoutineTask { run.current }
 
-    private var stage: Int {
-        guard run.tasks.count > 1 else { return 0 }
-        let part = Double(run.index) / Double(run.tasks.count - 1)
-        return part >= 1 ? 2 : part >= 0.5 ? 1 : 0
-    }
-
     private var caption: String {
         guard let next = run.next else { return "until your routine ends" }
         return run.isResting ? "free time until \(next.name) starts" : "until \(next.name) starts"
     }
 
     var body: some View {
-        MorningPage(stage: stage) {
+        MorningPage(phase: model.sky.phase) {
             VStack(spacing: 0) {
                 HStack {
                     GlassIconButton(title: "End routine", symbol: "xmark") { confirmsEnd = true }
@@ -127,7 +121,8 @@ private struct RunScreen: View {
         } line: {
             TimelineView(.animation(minimumInterval: calm ? 1 : 1.0 / 30)) { context in
                 HorizonView(progress: run.progress(at: context.date),
-                            phase: calm ? 0 : (context.date.timeIntervalSinceReferenceDate * 1.4).truncatingRemainder(dividingBy: 2 * .pi))
+                            phase: calm ? 0 : (context.date.timeIntervalSinceReferenceDate * 1.4).truncatingRemainder(dividingBy: 2 * .pi),
+                            moonAge: model.sky.hasMoon ? model.sky.moonAge : nil)
             }
         } bottom: {
             VStack(spacing: 24) {
@@ -207,7 +202,7 @@ private struct SummaryScreen: View {
     }
 
     var body: some View {
-        MorningPage(stage: 2) {
+        MorningPage(phase: model.sky.phase) {
             VStack(spacing: 4) {
                 Spacer(minLength: 24)
                 Badge(symbol: "checkmark", size: 64, scalloped: true, fill: Palette.ground.opacity(0.6), ink: Palette.ink)
@@ -217,7 +212,7 @@ private struct SummaryScreen: View {
                 Spacer(minLength: 96)
             }
         } line: {
-            HorizonView(progress: 0.5, risen: true)
+            HorizonView(sky: model.sky, isFull: true)
         } bottom: {
             VStack(spacing: 24) {
                 TaskDots(run: run)
@@ -248,7 +243,7 @@ private struct StartScreen: View {
     }
 
     var body: some View {
-        MorningPage(stage: 0) {
+        MorningPage(phase: model.sky.phase) {
             VStack(spacing: 6) {
                 HStack {
                     if model.data.usesProfiles { ProfileMenu() }
@@ -265,11 +260,10 @@ private struct StartScreen: View {
                     .foregroundStyle(Palette.ink)
                     .accessibilityAddTraits(.isHeader)
                 Text(summary).font(.title3).foregroundStyle(Palette.ink.opacity(0.8)).multilineTextAlignment(.center)
-                // A risen sun stands higher.
-                Spacer(minLength: result == nil ? 72 : 96)
+                Spacer(minLength: 96)
             }
         } line: {
-            HorizonView(progress: 0.5, risen: result != nil)
+            HorizonView(sky: model.sky, isFull: result != nil)
         } bottom: {
             VStack(alignment: .leading, spacing: 28) {
                 if tasks.isEmpty {

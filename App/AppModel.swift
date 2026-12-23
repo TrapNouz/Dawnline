@@ -75,6 +75,8 @@ final class AppModel {
     @ObservationIgnored private var leaving: [UUID: Date] = [:]
     /// Changes at midnight, so whatever is sorted by day moves by itself while the app is open.
     private(set) var today = Calendar.current.startOfDay(for: .now)
+    private(set) var sky = AppModel.skyNow()
+    @ObservationIgnored private var skyMinute = 0
     private(set) var dayPart = DayPart(at: .now, calendar: .current)
 
     private init() {
@@ -124,6 +126,11 @@ final class AppModel {
         Task { await syncReminders() }
     }
 
+    private static func skyNow() -> Sky {
+        let calendar = Calendar.current, now = TestSupport.skyTime(calendar) ?? .now
+        return Sky(at: now, place: Place(of: calendar.timeZone, at: now), calendar: calendar)
+    }
+
     /// Called a few times a second while the app is open.
     func tick() {
         let now = Date.now
@@ -131,6 +138,13 @@ final class AppModel {
         if day != today { withAnimation(.smooth) { today = day } }
         let part = DayPart(at: now, calendar: calendar)
         if part != dayPart { withAnimation(.smooth) { dayPart = part } }
+        let minute = Int(now.timeIntervalSince1970 / 60)
+        if minute != skyMinute {
+            skyMinute = minute
+            let new = Self.skyNow()
+            // Back after a while, the sun goes to where it is by now.
+            if new != sky { withAnimation(.smooth(duration: 1.2)) { sky = new } }
+        }
         showEvents(at: now)
         leaving = leaving.filter { $0.value > now }
         if data.hasDoneEntriesToRemove(except: Set(leaving.keys)) {

@@ -101,6 +101,21 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertEqual(app.buttons["start"].label, "Start")
     }
 
+    /// Nothing to check but the look of it: the sky from before sunrise to after sunset.
+    func testTheSkyThroughTheDay() {
+        for (index, hour) in ["6", "9", "13", "18", "23"].enumerated() {
+            launch("-hour", hour)
+            XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+            shot("\(85 + index) sky at \(hour)")
+        }
+        launch("-hour", "23", "-dark")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        shot("90 dark sky at night")
+        launch("-hour", "23", "-running")
+        shows("Stretch")
+        shot("91 running at night")
+    }
+
     /// The simulator has the Mac's clock, so any of the three can be right.
     private var greeting: XCUIElement { app.staticTexts.matching(NSPredicate(format: "label IN %@", ["Good morning", "Good afternoon", "Good evening"])).firstMatch }
 
