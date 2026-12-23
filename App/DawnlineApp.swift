@@ -26,6 +26,7 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var pageSpace
 
     var body: some View {
         @Bindable var model = model
@@ -35,6 +36,7 @@ struct RootView: View {
         .transition(.opacity)
         .tint(Palette.tick)
         .overlay { FlightLayer(trash: model.trash) }
+        .environment(\.pageSpace, pageSpace)
         .sheet(item: $model.sheet) { sheet in
             Group {
                 switch sheet {
@@ -56,6 +58,8 @@ struct RootView: View {
             }
             .tint(Palette.tick)
             .showsProblems(when: true)
+            .environment(\.pageSpace, nil)
+            .growsOutOf(sheet.id, in: reduceMotion || !sheet.hasOrigin ? nil : pageSpace)
         }
         .task(id: scenePhase) {
             if scenePhase == .active { await model.watchVault() } else if scenePhase == .background { model.closed() }

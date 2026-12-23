@@ -183,6 +183,7 @@ struct TodoRow: View {
         .padding(.trailing, 4)
         .padding(.vertical, 9)
         .tile(index, of: count, single: item.isDone)
+        .opensPage(item.id.uuidString, radius: 20)
         .tracksPlace(of: item.id, in: model.trash)
         .sensoryFeedback(.success, trigger: item.isDone) { _, done in done }
         .contextMenu {
@@ -258,6 +259,7 @@ struct ListGroup: View {
                 Button("Edit", systemImage: "pencil") { model.sheet = .editList(list) }
                 Button("Delete list", systemImage: "trash", role: .destructive) { model.throwAway(list.id) }
             }
+            .opensPage(list.id.uuidString, radius: 16)
             .tracksPlace(of: list.id, in: model.trash)
             VStack(spacing: 3) {
                 ForEach(Array(list.entries.enumerated()), id: \.element.id) { index, entry in

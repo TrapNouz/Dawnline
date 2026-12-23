@@ -14,7 +14,7 @@ final class AppModel {
             case .editTask(let task): task.id.uuidString
             case .routine: "routine"
             case .profiles: "profiles"
-            case .newTodo: "newTodo"
+            case .newTodo(let folder): folder.map { "newTodo \($0)" } ?? "newTodo"
             case .editTodo(let item): item.id.uuidString
             case .editList(let list): list.id.uuidString
             case .editFolder(let folder): folder.id.uuidString
@@ -23,6 +23,13 @@ final class AppModel {
             case .pack(let opened): opened.id.uuidString
             case .settings: "settings"
             case .startTime: "startTime"
+            }
+        }
+        /// False for what opens from a menu or from another app: there is no button it could grow out of.
+        var hasOrigin: Bool {
+            switch self {
+            case .profiles, .pack: false
+            default: true
             }
         }
     }

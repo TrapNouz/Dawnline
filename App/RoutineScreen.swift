@@ -330,7 +330,7 @@ private struct StartTop: View {
             HStack {
                 if model.data.usesProfiles { ProfileMenu().transition(.pop(reduceMotion)) }
                 Spacer()
-                GlassIconButton(title: "Settings", symbol: "gearshape.fill") { model.sheet = .settings }
+                GlassIconButton(title: "Settings", symbol: "gearshape.fill") { model.sheet = .settings }.opensPage("settings", radius: 23)
             }
             Spacer(minLength: 40)
             if result != nil {
@@ -398,7 +398,7 @@ private struct StartBottom: View {
                 }
             }
             if !model.data.morning.reminds {
-                card("Set a start time", "Be told when your routine starts") { model.sheet = .startTime }.transition(.settle(reduceMotion))
+                card("Set a start time", "Be told when your routine starts") { model.sheet = .startTime }.opensPage("startTime").transition(.settle(reduceMotion))
             } else if model.notificationsBlocked {
                 card("Turn on notifications", "They are off, so your start time can't reach you") {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
@@ -445,7 +445,7 @@ private struct StartBottom: View {
             HStack {
                 Text("Tasks").sectionTitle()
                 Spacer()
-                Button("Edit") { model.sheet = .routine }.font(.body.weight(.semibold)).frame(minHeight: 44).accessibilityIdentifier("editRoutine")
+                Button("Edit") { model.sheet = .routine }.font(.body.weight(.semibold)).frame(minHeight: 44).opensPage("routine", radius: 14).accessibilityIdentifier("editRoutine")
             }
             VStack(spacing: 3) {
                 ForEach(Array(tasks.enumerated()), id: \.element.id) { index, task in
@@ -461,6 +461,7 @@ private struct StartBottom: View {
                         .background(Palette.quiet.opacity(0.6), in: TileShape.make(index: index, count: tasks.count))
                     }
                     .buttonStyle(.press)
+                    .opensPage(task.id.uuidString, radius: 20)
                     .transition(.settle(reduceMotion))
                 }
             }

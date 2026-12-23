@@ -558,6 +558,49 @@ final class DawnlineUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
     }
 
+    /// Pages grow out of their buttons. Those must still be there and work after each way of closing.
+    func testMotionOfPagesFromTheirButtons() {
+        launch("-motion", "-todo", "-folders", "-bin")
+        let add = app.buttons["addButton"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        for _ in 0..<2 {
+            add.tap()
+            XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5))
+            Thread.sleep(forTimeInterval: 1.2)
+            pullDown()
+            XCTAssertTrue(app.buttons["save"].waitForNonExistence(timeout: 5), "pulling down closes the page")
+            Thread.sleep(forTimeInterval: 1.2)
+            XCTAssertTrue(add.isHittable)
+        }
+        app.staticTexts["Send the invoice"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1.2)
+        pullDown()
+        XCTAssertTrue(app.buttons["save"].waitForNonExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1.2)
+        app.buttons["bin"].tap()
+        Thread.sleep(forTimeInterval: 1.8)
+        pullDown()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["Routine"].tap()
+        XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1.2)
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForNonExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1.2)
+        XCTAssertTrue(app.buttons["Settings"].isHittable)
+        shot("C1 after closing every page")
+    }
+
+    private func pullDown() {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.11))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
+    }
+
     func testMotionOfTheStartPage() {
         launch("-motion", "-profiles")
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))

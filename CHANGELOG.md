@@ -11,6 +11,7 @@
 - The length of a routine, on the start page and in Calendar, now counts the cooldowns.
 - Faster: saving, planning notifications and syncing with Obsidian happen in the background now. With repeating to-dos that were months old, every tap had to wait for them.
 - Smoother: rows, cards, sections and buttons settle into place when they appear and make room when they leave, on both pages and in every editor. With Reduce Motion they only fade.
+- Pages grow out of the button or row you tapped, and go back into it when you close them.
 - A long Done section shows the latest 20 first, with a button for all of them.
 - Opening the app clears its old routine notifications from the lock screen.
 - Fixed: a double tap on Done could also skip the cooldown, and one on Resume could finish the task.

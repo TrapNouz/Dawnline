@@ -191,6 +191,7 @@ struct BinButton: View {
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .circle)
+        .opensPage("bin", radius: 26)
         .keyframeAnimator(initialValue: 1.0, trigger: trash.landings) { bin, squeeze in
             bin.scaleEffect(x: 2 - squeeze, y: squeeze, anchor: .bottom)
         } keyframes: { _ in

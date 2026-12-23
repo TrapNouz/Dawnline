@@ -92,6 +92,7 @@ struct FolderGroup: View {
             Menu { menu } label: {
                 Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Palette.quietInk).dynamicTypeSize(...DynamicTypeSize.xxLarge).frame(width: 48, height: 52).contentShape(.rect)
             }
+            .opensPage(folder.id.uuidString, radius: 20)
             .accessibilityLabel("Options for \(folder.name)")
             // Comes from the button that was tapped.
             .confirmationDialog("Remove “\(folder.name)”?", isPresented: $confirmsRemove, titleVisibility: .visible) {
@@ -133,6 +134,7 @@ struct FolderGroup: View {
         }
         .buttonStyle(.press(0.98))
         .tile(rowCount - 1, of: rowCount)
+        .opensPage("newTodo \(folder.id)", radius: 20)
     }
 
     private var detail: String {
