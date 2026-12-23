@@ -398,14 +398,35 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Settings"].exists)
     }
 
+    func testMotionOfTheIntroduction() {
+        launch("-motion", "-intro")
+        XCTAssertTrue(app.buttons["continue"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons["continue"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["continue"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["Not now"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["addButton"].tap()
+        typeName("Drink water")
+        app.segmentedControls.firstMatch.buttons["Water"].tap()
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
     func testMotionOfTodos() {
         launch("-motion", "-todo", "-folders")
         app.buttons["addButton"].tap()
         typeName("Bake cookies")
         app.buttons["List"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 1)
-        app.buttons["To-do"].firstMatch.tap()
+        // The page behind has a button with the same name.
+        app.segmentedControls.firstMatch.buttons["To-do"].tap()
         Thread.sleep(forTimeInterval: 1)
+        app.swipeUp()
         toggle("dateToggle").tap()
         Thread.sleep(forTimeInterval: 1)
         app.buttons["save"].tap()

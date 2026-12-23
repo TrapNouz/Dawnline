@@ -72,7 +72,9 @@ import DawnlineCore
             let before = data
             data.todos.removeAll()
             #expect(data.reminderChanges(since: before).isEmpty)
-            let saved = try #require(EKEventStore().calendarItem(withIdentifier: id) as? EKReminder)
+            // The store has to stay, or the reminder loses its details.
+            let other = EKEventStore()
+            let saved = try #require(other.calendarItem(withIdentifier: id) as? EKReminder)
             #expect(saved.title == "Lamp" && saved.recurrenceRules?.first?.interval == 2 && !saved.isCompleted)
         }
     }

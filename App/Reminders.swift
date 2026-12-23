@@ -293,7 +293,8 @@ private struct CopyRemindersSheet: View {
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 12)
-        .padding(.top, 8)
+        // The last step has no close button above it.
+        .padding(.top, isDone ? 56 : 8)
     }
 
     private func choosing(_ found: [RemoteReminder]) -> some View {

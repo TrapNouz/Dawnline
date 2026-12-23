@@ -139,12 +139,16 @@ private struct RunTop: View {
                     .accessibilityAddTraits(.updatesFrequently)
                     .accessibilityIdentifier("timer")
             }
-            Text(run.isPaused ? pausedCaption : caption)
-                .font(.body)
-                .foregroundStyle(Palette.ink.opacity(0.8))
-                .multilineTextAlignment(.center)
-                .contentTransition(.opacity)
-                .accessibilityHidden(!run.isPaused)
+            ZStack {
+                let text = run.isPaused ? pausedCaption : caption
+                Text(text)
+                    .font(.body)
+                    .foregroundStyle(Palette.ink.opacity(0.8))
+                    .multilineTextAlignment(.center)
+                    .accessibilityHidden(!run.isPaused)
+                    .id(text)
+                    .transition(.swap(reduceMotion))
+            }
             Spacer(minLength: 8)
         }
     }

@@ -39,7 +39,7 @@ struct PackFile: Transferable {
             }
             // iOS puts a copy of an opened file here, and never removes it.
             let inbox = URL.documentsDirectory.appending(path: "Inbox").resolvingSymlinksInPath()
-            if url.resolvingSymlinksInPath().deletingLastPathComponent().path() == inbox.path() { try? FileManager.default.removeItem(at: url) }
+            if url.resolvingSymlinksInPath().deletingLastPathComponent().pathComponents == inbox.pathComponents { try? FileManager.default.removeItem(at: url) }
             return result
         }.value
     }
@@ -148,7 +148,7 @@ struct OwnPackPage: View {
                 }
                 .safeAreaInset(edge: .bottom) {
                     VStack(spacing: 8) {
-                        ShareLink(item: PackFile(pack: pack), preview: SharePreview(pack.name, icon: Image(systemName: pack.symbol))) {
+                        ShareLink(item: PackFile(pack: pack), preview: SharePreview(pack.name, icon: Image(AppIcon.automatic.preview))) {
                             Label("Share", systemImage: "square.and.arrow.up")
                         }
                         .buttonStyle(MorphButtonStyle())
