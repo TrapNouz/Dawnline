@@ -61,10 +61,13 @@ import DawnlineCore
                 reminder.recurrenceRules = [EKRecurrenceRule(recurrenceWith: .weekly, interval: 2, end: nil)]
             }
             let all = try #require(await apple.reminders(hiding: [], known: []))
-            #expect(all.first { $0.id == id }?.extras == [.repeats])
-            #expect(all.first { $0.id == id }?.listID == list.calendarIdentifier)
+            let lamp = try #require(all.first { $0.id == id })
+            #expect(lamp.extras == [.repeats])
+            #expect(lamp.listID == list.calendarIdentifier)
+            // Reading the list's identifier inside the closure crashes the compiler of Xcode 27.2.
+            let listID = list.calendarIdentifier
             var data = AppData()
-            data.copyReminders(all.filter { $0.listID == list.calendarIdentifier })
+            data.copyReminders(all.filter { $0.listID == listID })
             #expect(data.todos.map(\.title) == ["Lamp"])
             let before = data
             data.todos.removeAll()

@@ -426,7 +426,7 @@ enum Motion {
 
 extension AnyTransition {
     /// One thing in place of another.
-    static func swap(_ reduceMotion: Bool) -> AnyTransition { reduceMotion ? .opacity : AnyTransition(.blurReplace) }
+    @MainActor static func swap(_ reduceMotion: Bool) -> AnyTransition { reduceMotion ? .opacity : AnyTransition(.blurReplace) }
     /// Something small that comes or goes on its own.
     static func pop(_ reduceMotion: Bool) -> AnyTransition { reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity) }
 }
