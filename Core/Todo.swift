@@ -1,0 +1,165 @@
+import Foundation
+
+public enum Tint: String, Codable, CaseIterable, Sendable {
+    case orange, blue, green, pink, violet, gray
+}
+
+public enum Repeat: String, Codable, CaseIterable, Sendable {
+    case never, daily, weekdays, weekly, monthly
+}
+
+public enum Priority: Int, Codable, CaseIterable, Comparable, Sendable {
+    case none, low, medium, high
+    public static func < (a: Priority, b: Priority) -> Bool { a.rawValue < b.rawValue }
+}
+
+public struct TodoItem: Identifiable, Codable, Equatable, Sendable {
+    public var id: UUID
+    public var title: String
+    public var notes: String
+    public var symbol: String
+    public var tint: Tint
+    public private(set) var due: Date?
+    /// False when only the day matters.
+    public private(set) var hasTime: Bool
+    public var reminds: Bool
+    public private(set) var repeats: Repeat
+    public var priority: Priority
+    public private(set) var completedAt: Date?
+    /// The first date of a repeating to-do. Months are counted from here, so the 31st stays the 31st.
+    private var anchor: Date?
+
+    public init(id: UUID = UUID(), title: String, notes: String = "", symbol: String = "checkmark.circle.fill", tint: Tint = .orange,
+                due: Date? = nil, hasTime: Bool = false, reminds: Bool = false, repeats: Repeat = .never, priority: Priority = .none) {
+        self.id = id
+        self.title = title
+        self.notes = notes
+        self.symbol = symbol
+        self.tint = tint
+        self.reminds = reminds
+        self.priority = priority
+        self.due = due
+        self.hasTime = due != nil && hasTime
+        self.repeats = due == nil ? .never : repeats
+        anchor = due
+    }
+
+    public var isDone: Bool { completedAt != nil }
+
+    /// Changes the schedule. A to-do without a date cannot repeat or remind.
+    public mutating func schedule(due newDue: Date?, hasTime newHasTime: Bool, repeats newRepeats: Repeat) {
+        if newDue != due || newRepeats != repeats { anchor = newDue }
+        due = newDue
+        hasTime = newDue != nil && newHasTime
+        repeats = newDue == nil ? .never : newRepeats
+        if newDue == nil { reminds = false }
+    }
+
+    public mutating func setDone(_ done: Bool, at now: Date) { completedAt = done ? now : nil }
+
+    /// The next date of a repeating to-do, after both its current date and the day it was done.
+    public func nextDue(after date: Date, calendar: Calendar) -> Date? {
+        guard repeats != .never, let due, let anchor else { return nil }
+        let floor = max(calendar.startOfDay(for: due), calendar.startOfDay(for: date))
+        for step in 1...20_000 {
+            let candidate: Date?
+            switch repeats {
+            case .never: return nil
+            case .daily, .weekdays: candidate = calendar.date(byAdding: .day, value: step, to: anchor)
+            case .weekly: candidate = calendar.date(byAdding: .day, value: step * 7, to: anchor)
+            case .monthly: candidate = calendar.date(byAdding: .month, value: step, to: anchor)
+            }
+            guard let candidate else { return nil }
+            if repeats == .weekdays, !(2...6).contains(calendar.component(.weekday, from: candidate)) { continue }
+            if calendar.startOfDay(for: candidate) > floor { return candidate }
+        }
+        return nil
+    }
+
+    /// Brings a repeating to-do back the day after it was done. Returns true when it changed.
+    @discardableResult
+    public mutating func rollOver(now: Date, calendar: Calendar) -> Bool {
+        guard let completedAt, repeats != .never,
+              calendar.startOfDay(for: completedAt) < calendar.startOfDay(for: now),
+              let next = nextDue(after: completedAt, calendar: calendar) else { return false }
+        due = next
+        self.completedAt = nil
+        return true
+    }
+
+    /// When the reminder rings for a given date: at its time, or at 9:00 when only the day matters.
+    func reminderDate(for date: Date, calendar: Calendar) -> Date? {
+        hasTime ? date : calendar.date(bySettingHour: 9, minute: 0, second: 0, of: date)
+    }
+
+    /// The next times this to-do should remind you. A repeating one keeps reminding on its later dates
+    /// even when an earlier date was never ticked and the app was not opened since.
+    public func upcomingReminders(now: Date, calendar: Calendar, count: Int = 7) -> [Date] {
+        guard reminds, let due else { return [] }
+        var dates: [Date] = []
+        if !isDone, let fire = reminderDate(for: due, calendar: calendar), fire > now { dates.append(fire) }
+        guard repeats != .never else { return dates }
+        // Not done: today still counts, so look from yesterday on.
+        var cursor = completedAt ?? calendar.date(byAdding: .day, value: -1, to: now) ?? now
+        while dates.count < count, let next = nextDue(after: cursor, calendar: calendar) {
+            if let fire = reminderDate(for: next, calendar: calendar), fire > now { dates.append(fire) }
+            cursor = next
+        }
+        return dates
+    }
+}
+
+public struct ListEntry: Identifiable, Codable, Equatable, Sendable {
+    public var id: UUID
+    public var title: String
+    public var isDone: Bool
+    public init(id: UUID = UUID(), title: String, isDone: Bool = false) {
+        self.id = id
+        self.title = title
+        self.isDone = isDone
+    }
+}
+
+public struct TodoList: Identifiable, Codable, Equatable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var symbol: String
+    public var tint: Tint
+    public var entries: [ListEntry]
+    public init(id: UUID = UUID(), name: String, symbol: String = "checklist", tint: Tint = .blue, entries: [ListEntry] = []) {
+        self.id = id
+        self.name = name
+        self.symbol = symbol
+        self.tint = tint
+        self.entries = entries
+    }
+    public var doneCount: Int { entries.filter(\.isDone).count }
+}
+
+/// The to-do screen's groups.
+public struct TodoSections: Equatable, Sendable {
+    public var today: [TodoItem] = []
+    public var upcoming: [TodoItem] = []
+    public var done: [TodoItem] = []
+
+    public init(_ items: [TodoItem], now: Date, calendar: Calendar) {
+        let start = calendar.startOfDay(for: now)
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
+        for item in items {
+            if let completed = item.completedAt, completed < start { done.append(item) }
+            else if let due = item.due, due >= tomorrow { upcoming.append(item) }
+            else { today.append(item) }
+        }
+        today.sort(by: Self.order)
+        upcoming.sort(by: Self.order)
+        done.sort { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
+    }
+
+    /// Earliest first, then the most important. To-dos without a date come last. Ticking one does not move it.
+    private static func order(_ a: TodoItem, _ b: TodoItem) -> Bool {
+        let first = a.due ?? .distantFuture, second = b.due ?? .distantFuture
+        if first != second { return first < second }
+        if a.priority != b.priority { return a.priority > b.priority }
+        return a.title.localizedStandardCompare(b.title) == .orderedAscending
+    }
+}

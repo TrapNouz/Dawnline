@@ -1,0 +1,86 @@
+name: Build, test and IPA
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version (MAJOR.MINOR.PATCH)
+        default: 1.0.0
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: dawnline-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Check the version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Version must be MAJOR.MINOR.PATCH"; exit 1; }
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+          xcodebuild -version
+      - name: Generate the Xcode project
+        run: brew install xcodegen && xcodegen generate
+      - name: Test the core rules
+        run: swift test --parallel
+      - name: Pick a simulator
+        run: |
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/devices.json"
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import json, os, re, sys
+          data = json.load(open(os.environ['RUNNER_TEMP'] + '/devices.json'))['devices']
+          options = []
+          for runtime, devices in data.items():
+              found = re.search(r'iOS-(\d+)-(\d+)', runtime)
+              if found and int(found[1]) >= 26:
+                  options += [((int(found[1]), int(found[2])), d) for d in devices if 'iPhone' in d['name']]
+          if not options:
+              sys.exit('No iOS 26 or later iPhone simulator on this runner.')
+          newest = max(version for version, _ in options)
+          device = min((d for version, d in options if version == newest), key=lambda d: (any(w in d['name'] for w in ('Max', 'Plus', 'Air')), 'Pro' in d['name'], d['name']))
+          print('Testing on', device['name'], newest, file=sys.stderr)
+          print('SIMULATOR=' + device['udid'])
+          PY
+      - name: Compile and run the app tests
+        run: |
+          xcrun simctl boot "$SIMULATOR"
+          xcrun simctl bootstatus "$SIMULATOR" -b
+          xcrun simctl status_bar "$SIMULATOR" override --time '7:00' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
+          xcodebuild test -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
+            -derivedDataPath TestBuild -parallel-testing-enabled NO -resultBundlePath TestResults.xcresult CODE_SIGNING_ALLOWED=NO
+      - name: Export the screenshots
+        if: always()
+        run: |
+          mkdir -p Screenshots
+          if [ -d TestResults.xcresult ]; then xcrun xcresulttool export attachments --path TestResults.xcresult --output-path Screenshots; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: Screenshots
+          if-no-files-found: ignore
+      - name: Build the unsigned app
+        run: |
+          xcodebuild build -project Dawnline.xcodeproj -scheme Dawnline -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
+            MARKETING_VERSION="$APP_VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
+      - name: Package the IPA
+        run: |
+          mkdir -p staging/Payload
+          ditto build/Build/Products/Release-iphoneos/Dawnline.app staging/Payload/Dawnline.app
+          test -f staging/Payload/Dawnline.app/Dawnline
+          cd staging && /usr/bin/zip -qry "../Dawnline-$APP_VERSION.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dawnline-${{ env.APP_VERSION }}-unsigned-IPA
+          path: '*.ipa'
+          if-no-files-found: error

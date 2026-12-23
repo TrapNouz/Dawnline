@@ -1,0 +1,9 @@
+.build/
+build/
+TestBuild/
+*.xcodeproj/
+*.xcresult
+.DS_Store
+Screenshots/
+staging/
+*.ipa
