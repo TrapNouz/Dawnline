@@ -7,6 +7,10 @@ import DawnlineCore
 @MainActor
 @Suite(.serialized) struct CalendarTests {
     private struct NoAccess: Error {}
+    @MainActor private final class Seen {
+        var last = Date.now
+        var count = 0
+    }
     private let store = EKEventStore()
     private let today = Calendar.current.startOfDay(for: .now)
     private var days: DateInterval { DateInterval(start: today.addingTimeInterval(-30 * 86_400), end: today.addingTimeInterval(60 * 86_400)) }
@@ -99,6 +103,27 @@ import DawnlineCore
         await model.updateCalendar(evenIfSame: true)
         #expect(!model.data.events.addsTasks)
         #expect(!store.calendars(for: .event).contains { $0.title == "Dawnline" })
+    }
+
+    /// Every change in Calendar makes the app look again. If looking counted as a change, it would never stop.
+    @Test func lookingAgainIsNotAChange() async throws {
+        let model = AppModel(data: AppData(todos: [TodoItem(title: "Rent", due: today)]), reminders: SampleReminders())
+        await model.setAddsTasks(true)
+        let seen = Seen()
+        let watcher = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                seen.last = .now
+                seen.count += 1
+            }
+        }
+        defer { NotificationCenter.default.removeObserver(watcher) }
+        // The news about the first write comes in first.
+        for _ in 0..<50 where Date.now.timeIntervalSince(seen.last) < 2 { try await Task.sleep(for: .milliseconds(200)) }
+        seen.count = 0
+        await model.refreshCalendar()
+        try await Task.sleep(for: .seconds(2))
+        #expect(seen.count == 0)
+        await model.setAddsTasks(false)
     }
 
     @Test func followsTheToDosUntilSwitchedOff() async throws {

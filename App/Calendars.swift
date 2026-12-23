@@ -29,7 +29,7 @@ enum CalendarError: LocalizedError {
 
 /// Apple's Calendar. Google and Outlook calendars are in there too when they are on the iPhone.
 actor AppleCalendar: EventSource {
-    private let store = EKEventStore()
+    private var store = EKEventStore()
 
     func hasAccess() -> Bool { EKEventStore.authorizationStatus(for: .event) == .fullAccess }
 
@@ -64,6 +64,8 @@ actor AppleCalendar: EventSource {
     // MARK: Dawnline's own calendar. No other calendar is ever written to.
 
     func write(_ events: [OwnEvent], to id: String?, within days: DateInterval) throws -> String? {
+        // The old store can still show a calendar that was just deleted in Apple's app.
+        store = EKEventStore()
         let known = id.flatMap { store.calendar(withIdentifier: $0) } ?? find(holding: events, within: days)
         // It was there before and is gone: the person deleted it.
         if known == nil, id != nil { return nil }
@@ -96,6 +98,7 @@ actor AppleCalendar: EventSource {
     }
 
     func removeOwn(_ id: String, within days: DateInterval) throws {
+        store = EKEventStore()
         guard hasAccess(), let calendar = store.calendar(withIdentifier: id) else { return }
         do {
             for event in ownEvents(in: calendar, within: days) { try store.remove(event, span: .thisEvent, commit: false) }
