@@ -56,6 +56,9 @@ struct SettingsView: View {
                     Text("Shows ready-made routines on the start screen.")
                 }
                 Section("Connections") {
+                    NavigationLink { CalendarPage() } label: {
+                        LabeledContent("Calendar", value: model.eventsBlocked ? "Needs attention" : model.data.events.isOn || model.data.events.addsTasks ? "On" : "Off")
+                    }
                     NavigationLink { RemindersPage() } label: { LabeledContent("Reminders", value: model.data.reminders.isOn ? "On" : "Off") }
                     NavigationLink { ObsidianPage() } label: {
                         LabeledContent("Obsidian", value: model.vaultProblem != nil ? "Needs attention" : model.data.vault?.name ?? "Off")
@@ -66,7 +69,7 @@ struct SettingsView: View {
                 }
                 Section("About") {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
-                    Text("No account, no tracking. What you write stays on this iPhone, and in Reminders or your Obsidian vault if you connect them.").foregroundStyle(Palette.soft)
+                    Text("No account, no tracking. What you write stays on this iPhone, and in Calendar, Reminders or your Obsidian vault if you connect them.").foregroundStyle(Palette.soft)
                 }
             }
             .navigationTitle("Settings")

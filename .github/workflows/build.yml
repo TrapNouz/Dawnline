@@ -59,11 +59,13 @@ jobs:
         run: |
           xcrun simctl bootstatus "$SIMULATOR" -b
           xcrun simctl status_bar "$SIMULATOR" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
-          # One test uses Apple's Reminders for real, so the app is allowed in beforehand.
+          # Some tests use Apple's Reminders and Calendar for real, so the app is allowed in beforehand.
           APP=TestBuild/Build/Products/Debug-iphonesimulator/Dawnline.app
           /usr/libexec/PlistBuddy -c 'Print :NSRemindersFullAccessUsageDescription' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :NSCalendarsFullAccessUsageDescription' "$APP/Info.plist"
           xcrun simctl install "$SIMULATOR" "$APP"
           xcrun simctl privacy "$SIMULATOR" grant reminders app.dawnline.ios
+          xcrun simctl privacy "$SIMULATOR" grant calendar app.dawnline.ios
           xcodebuild test-without-building -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
             -derivedDataPath TestBuild -parallel-testing-enabled NO -resultBundlePath TestResults.xcresult CODE_SIGNING_ALLOWED=NO
       - name: Export the screenshots

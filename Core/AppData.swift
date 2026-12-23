@@ -27,6 +27,7 @@ public struct AppData: Codable, Equatable, Sendable {
     public var binSettings = BinSettings()
     public var reminders = ReminderSettings()
     public var vault: VaultLink?
+    public var events = CalendarSettings()
 
     public init(tasks: [RoutineTask] = [], run: RoutineRun? = nil, water: [String: Int] = [:], todos: [TodoItem] = [],
                 lists: [TodoList] = [], morning: MorningSettings = MorningSettings()) {
@@ -54,6 +55,7 @@ public struct AppData: Codable, Equatable, Sendable {
         binSettings = try values.decodeIfPresent(BinSettings.self, forKey: .binSettings) ?? BinSettings()
         reminders = try values.decodeIfPresent(ReminderSettings.self, forKey: .reminders) ?? ReminderSettings()
         vault = try values.decodeIfPresent(VaultLink.self, forKey: .vault)
+        events = try values.decodeIfPresent(CalendarSettings.self, forKey: .events) ?? CalendarSettings()
     }
 
     public func tasks(on date: Date, calendar: Calendar) -> [RoutineTask] {

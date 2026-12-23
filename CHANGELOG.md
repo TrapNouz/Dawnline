@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- Today's events from Apple's Calendar can show under the routine, with a word when the two would overlap. Off until you switch it on.
+- To-dos with a date and your mornings can go into a Dawnline calendar in Apple's Calendar. Your other calendars are never changed. Off until you switch it on.
+
 ## 1.1.0
 
 - Folders for to-dos and lists. They open and close in place, and get an icon that fits their name.

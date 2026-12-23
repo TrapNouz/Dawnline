@@ -35,6 +35,15 @@ Bottles can also be added outside the routine, from the start screen.
 - Apple's app does the reminding for these, so nothing rings twice.
 - To-dos added in Dawnline stay in Dawnline. Something put back from the bin comes back as Dawnline's own.
 
+**Apple's Calendar** (off by default)
+- Two switches: show events here, and add tasks there. Events are not saved in the app.
+- Shows what is left of today: all-day events first, then by time. Declined and cancelled ones stay away.
+- When a routine started now would end after the next event begins, a line says so. It never moves or shortens the routine.
+- Tasks go one way, into a calendar of their own named Dawnline. No other calendar is ever written to.
+- In there: open to-dos with a date (30 minutes when they have a time) and the next 14 mornings when the morning reminder is on. Items from Apple's Reminders stay out, since Calendar shows those itself.
+- Each event carries a `dawnline://` link, which opens the app and is how it is recognised. Anything else in that calendar is left alone.
+- Deleting the calendar switches this off. Switching it off removes the events, and the calendar if nothing else is in it.
+
 **Obsidian** (off by default)
 - Works on `Dawnline/Tasks.md` and `Dawnline/Routine.md` in the vault. No other note is opened. The vault has to be in the Files app: iCloud Drive or On My iPhone.
 - To-dos are ordinary checkboxes with the Tasks plugin's marks for dates, times, repeats and priority. A `##` heading is a folder, a bullet with checkboxes under it is a list. Routine tasks are `- Name (5 min, Mon Wed)`.
