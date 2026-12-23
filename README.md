@@ -12,7 +12,7 @@ An iPhone app that walks you through your morning one task at a time, with a to-
 - **Apple's Calendar:** today's events under your routine, with a word when the two would overlap, and your to-dos and mornings in a Dawnline calendar. Google and Outlook calendars on the iPhone work too.
 - **Obsidian:** connect your vault, and your to-dos and routine live in two notes there. Tick or edit them in either app.
 - **Bin:** deleted to-dos drop into a bin, can be put back, and are deleted forever after a time you choose.
-- **Icons:** over 400, picked from the words you type: "clean my clothes" gets a washing machine.
+- **Icons:** over 900, picked from the words you type: "clean my clothes" gets a washing machine.
 - **Start time:** a notification when your routine starts, repeated every 2 minutes until you open the app if you want that. The routine begins when you open it.
 - **App icons:** light, dark, glass, or following the Home Screen.
 

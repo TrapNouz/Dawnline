@@ -11,6 +11,8 @@
 - The routine page greets by the time of day: morning, afternoon or evening.
 - A button at the top of the to-do page chooses which sections show.
 - Lists can remove items when they are done, for groceries and the like. A ticked item leaves after 2 seconds; tap it again to keep it.
+- Over 500 new icons, 925 in all, and thousands of words that lead to them: "fix the fence" gets a gate, "bake cookies" a cake.
+- Fixed: some words led to the wrong icon. "Win" showed a wine glass and "leaves" a door.
 - Fixed: a name with "%%" in it made the tasks after it double in a connected Obsidian vault.
 
 ## 1.3.0

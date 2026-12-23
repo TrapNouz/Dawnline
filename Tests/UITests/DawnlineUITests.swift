@@ -349,6 +349,25 @@ final class DawnlineUITests: XCTestCase {
         shows("clean my clothes and walk the dog")
     }
 
+    /// Every icon in pictures, to see that they look right next to each other.
+    func testLookingThroughAllIcons() {
+        launch("-empty")
+        app.buttons["Add a task"].firstMatch.tap()
+        typeName("Shower")
+        app.swipeUp()
+        app.buttons["allIcons"].tap()
+        XCTAssertTrue(app.buttons["Icon: shower"].waitForExistence(timeout: 5))
+        let last = app.buttons["Icon: tenth"]
+        for page in 0..<30 {
+            shot(String(format: "L%02d icons", page))
+            if last.exists, last.isHittable { break }
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(last.isHittable, "the end of the library must be in reach")
+        last.tap()
+        XCTAssertTrue(app.buttons["Icon: tenth"].firstMatch.isSelected)
+    }
+
     func testPresetsOnlyWhenAsked() {
         launch("-empty")
         shows("Nothing planned for today")

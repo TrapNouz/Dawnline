@@ -3,9 +3,9 @@ import Testing
 @testable import DawnlineCore
 
 @Suite struct IconCatalogTests {
-    @Test func hasMoreThanThreeHundredDifferentIcons() {
+    @Test func hasMoreThanNineHundredDifferentIcons() {
         let symbols = IconCatalog.all.map(\.symbol)
-        #expect(symbols.count > 300)
+        #expect(symbols.count >= 900)
         #expect(Set(symbols).count == symbols.count)
         #expect(Set(IconCatalog.all.map(\.label)).count == symbols.count, "two icons share a name")
     }
@@ -36,10 +36,37 @@ import Testing
         ("play video games", "gamecontroller.fill"), ("watch a movie", "movieclapper.fill"), ("take photos", "camera.fill"),
         ("listen to music", "music.note"), ("charge my phone", "powerplug.fill"), ("go to sleep", "moon.zzz.fill"),
         ("take a nap", "moon.zzz.fill"), ("feed the baby", "stroller.fill"), ("put on sunscreen", "sun.max.fill"),
-        ("back up my computer", "externaldrive.fill"), ("go to church", "building.columns.fill"), ("pray", "hands.and.sparkles.fill")
+        ("back up my computer", "externaldrive.fill"), ("go to church", "building.columns.fill"), ("pray", "hands.and.sparkles.fill"),
+        ("hang the Christmas lights", "light.ribbon.fill"), ("fix the fence", "pedestrian.gate.closed"), ("set the thermostat", "thermometer.variable"),
+        ("hang a picture", "level.fill"), ("clean the gutters", "pipe.and.drop.fill"), ("it's trash day", "trash.fill"), ("water the garden", "leaf.fill"),
+        ("bake cookies", "birthday.cake.fill"), ("cook chicken", "frying.pan.fill"), ("write the grocery list", "list.bullet.clipboard.fill"),
+        ("salsa class", "figure.socialdance"), ("chest day", "figure.strengthtraining.traditional"), ("win the tournament", "trophy.fill"),
+        ("train the dog", "dog.fill"), ("brush the dog", "dog.fill"), ("catch the train", "tram.fill"), ("buy a train ticket", "tram.card.fill"),
+        ("take a covid test", "microbe.fill"), ("rest my eyes", "eyes"), ("get a massage", "person.bust.fill"), ("stop smoking", "smoke.fill"),
+        ("math test", "squareroot"), ("learn German", "character.book.closed.fill"), ("fix a bug", "ladybug.fill"), ("read 10 pages", "book.pages.fill"),
+        ("submit my assignment", "tray.and.arrow.up.fill"), ("reply to unread emails", "envelope.badge.fill"), ("write a poem", "scroll.fill"),
+        ("vote in the election", "megaphone.fill"), ("go to the post office", "mail.stack.fill"), ("cancel my free trial", "creditcard.fill"),
+        ("withdraw cash", "dollarsign.bank.building.fill"), ("return the shoes", "shippingbox.and.arrow.backward.fill"),
+        ("pay the parking ticket", "parkingsign.circle.fill"), ("change the wiper blades", "windshield.front.and.wiper"), ("change the tire", "tire"),
+        ("pack for the weekend trip", "suitcase.fill"), ("shovel the driveway", "snowflake"), ("build a snowman", "cloud.snow.fill"),
+        ("rake the leaves", "leaf.fill"), ("prepare the Halloween costume", "moon.haze.fill"), ("Easter egg hunt", "oval.fill"),
+        ("make a playlist", "music.note.list"), ("edit photos", "camera.filters"), ("watch the game", "sportscourt.fill"), ("watch the news", "tv.fill"),
+        ("change my password", "lock.rotation"), ("restart the router", "wifi.router.fill"), ("plan tomorrow", "calendar.day.timeline.left"),
+        ("ride the moped", "moped.fill"), ("eat fries", "takeoutbag.and.cup.and.straw.fill"), ("clean my lungs", "lungs.fill")
     ])
     func iconMatchesTheWords(text: String, symbol: String) {
         #expect(IconCatalog.match(text) == symbol)
+    }
+
+    /// Words that one icon lists must not lead to another one.
+    @Test func everyPhraseLeadsToItsOwnIcon() {
+        let lost = IconCatalog.all.flatMap { icon in
+            icon.phrases.compactMap { phrase -> String? in
+                let text = phrase.words.joined(separator: " "), found = IconCatalog.match(text)
+                return found == icon.symbol ? nil : "\(icon.symbol): \(text) gives \(found ?? "nothing")"
+            }
+        }
+        #expect(lost.isEmpty, "\(lost.count)\n\(lost.joined(separator: "\n"))")
     }
 
     @Test func wordsItDoesNotKnowGiveNothing() {
