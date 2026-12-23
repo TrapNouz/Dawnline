@@ -29,7 +29,7 @@ struct SettingsView: View {
     private var startMinutes: Int { model.todaysProfile.minutes ?? model.data.morning.minutes }
 
     private var connections: String {
-        if model.eventsBlocked || model.vaultProblem != nil { return "Needs attention" }
+        if model.eventsBlocked || model.remindersBlocked || model.vaultProblem != nil { return "Needs attention" }
         let count = [model.data.events.isOn || model.data.events.addsTasks, model.data.reminders.isOn, model.data.vault != nil].filter { $0 }.count
         return count == 0 ? "Off" : "\(count) on"
     }
@@ -132,6 +132,7 @@ struct StartTimePage: View {
         var text = "On days that have tasks, a notification tells you it's time. Tap it, and your routine starts."
         if morning.repeats { text += " It comes back every 2 minutes, for up to an hour, until you open Dawnline." }
         if morning.startsOnOpen { text += " Opening the app yourself starts it too, from an hour before until 4 hours after." }
+        for profile in model.data.allProfiles { if let minutes = profile.minutes { text += " \(profile.name) has its own start time: \(model.timeText(minutes))." } }
         return text
     }
 }
@@ -174,7 +175,7 @@ private struct ConnectionsPage: View {
                 NavigationLink { CalendarPage() } label: {
                     LabeledContent("Calendar", value: model.eventsBlocked ? "Needs attention" : model.data.events.isOn || model.data.events.addsTasks ? "On" : "Off")
                 }
-                NavigationLink { RemindersPage() } label: { LabeledContent("Reminders", value: model.data.reminders.isOn ? "On" : "Off") }
+                NavigationLink { RemindersPage() } label: { LabeledContent("Reminders", value: model.remindersBlocked ? "Needs attention" : model.data.reminders.isOn ? "On" : "Off") }
                 NavigationLink { ObsidianPage() } label: {
                     LabeledContent("Obsidian", value: model.vaultProblem != nil ? "Needs attention" : model.data.vault?.name ?? "Off")
                 }

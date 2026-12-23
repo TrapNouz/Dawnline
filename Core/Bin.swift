@@ -69,6 +69,24 @@ extension AppData {
         }
     }
 
+    /// Adds a to-do or changes the one it was. One that went to the bin while its editor was open comes back, and is not in both places.
+    public mutating func save(_ item: TodoItem) {
+        bin.removeAll { $0.id == item.id }
+        guard let index = todos.firstIndex(where: { $0.id == item.id }) else { return todos.append(item) }
+        // It may have got its line in the vault while the editor was open.
+        let line = todos[index].vaultID
+        todos[index] = item
+        todos[index].vaultID = line
+    }
+
+    public mutating func save(_ list: TodoList) {
+        bin.removeAll { $0.id == list.id }
+        guard let index = lists.firstIndex(where: { $0.id == list.id }) else { return lists.append(list) }
+        let line = lists[index].vaultID
+        lists[index] = list
+        lists[index].vaultID = line
+    }
+
     public mutating func deleteForever(_ id: UUID) { bin.removeAll { $0.id == id } }
     public mutating func emptyBin() { bin = [] }
 

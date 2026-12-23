@@ -11,8 +11,8 @@ enum Notifications {
         await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
     }
 
-    /// Once the app is open, the ones that asked for it are done.
-    static func clearAnswered() async { await clear([NotificationPlan.morningPrefix, NotificationPlan.pausedPrefix]) }
+    /// Once the app is open, the ones about the routine have been seen.
+    static func clearAnswered() async { await clear([NotificationPlan.morningPrefix, NotificationPlan.runPrefix]) }
 
     private static func clear(_ prefixes: [String]) async {
         let center = UNUserNotificationCenter.current()
@@ -20,10 +20,15 @@ enum Notifications {
         if !old.isEmpty { center.removeDeliveredNotifications(withIdentifiers: old) }
     }
 
-    static func replace(with plan: [PlannedNotification]) async {
+    /// Only touches what is different, so there is never a moment in which nothing is waiting.
+    /// Without an old plan, whatever iOS still has is compared by name, and everything is handed over again.
+    static func replace(_ old: [PlannedNotification]?, with plan: [PlannedNotification]) async {
         let center = UNUserNotificationCenter.current()
-        center.removeAllPendingNotificationRequests()
-        for item in plan {
+        let known = if let old { old.map(\.id) } else { await center.pendingNotificationRequests().map(\.identifier) }
+        let gone = Set(known).subtracting(plan.map(\.id))
+        if !gone.isEmpty { center.removePendingNotificationRequests(withIdentifiers: Array(gone)) }
+        let same = Dictionary((old ?? []).map { ($0.id, $0) }) { first, _ in first }
+        for item in plan where same[item.id] != item {
             let content = UNMutableNotificationContent()
             content.title = item.title
             content.body = item.body

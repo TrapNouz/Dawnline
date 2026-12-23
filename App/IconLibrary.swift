@@ -33,6 +33,8 @@ struct IconPicker: View {
     }
 
     var body: some View {
+        // Once: finding them takes a moment, and every icon below asks for them.
+        let choices = choices
         VStack(spacing: 0) {
             ScrollViewReader { scroller in
                 ScrollView(.horizontal) {

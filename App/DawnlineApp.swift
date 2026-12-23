@@ -1,13 +1,18 @@
 import EventKit
 import SwiftUI
 import UserNotifications
+import DawnlineCore
 
 @main
 struct DawnlineApp: App {
     private let notifications = NotificationDelegate()
     @State private var model = AppModel.shared
 
-    init() { UNUserNotificationCenter.current().delegate = notifications }
+    init() {
+        UNUserNotificationCenter.current().delegate = notifications
+        // Ready before the first editor opens.
+        Task.detached(priority: .utility) { IconCatalog.prepare() }
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -25,7 +30,7 @@ struct RootView: View {
     var body: some View {
         @Bindable var model = model
         Group {
-            if model.data.hasSeenIntro { screens } else { IntroView() }
+            if model.isLocked { Palette.page.ignoresSafeArea() } else if model.data.hasSeenIntro { screens } else { IntroView() }
         }
         .transition(.opacity)
         .tint(Palette.tick)
@@ -62,8 +67,7 @@ struct RootView: View {
             model.open(place == "todo" ? .todo : .routine)
         }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: DispatchQueue.main)) { _ in
-            Task { await model.syncReminders() }
-            Task { await model.refreshCalendar() }
+            model.storeChanged()
         }
         // Under an open sheet iOS can't show it, so the sheet does that then.
         .showsProblems(when: model.sheet == nil)

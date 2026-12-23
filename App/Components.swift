@@ -251,6 +251,30 @@ struct BottomBar: View {
     }
 }
 
+/// A switch that has to wait for iOS, such as for a permission. It stays where it was put until the answer is there.
+struct WaitingToggle: View {
+    let title: LocalizedStringKey
+    let isOn: Bool
+    let set: @MainActor (Bool) async -> Void
+    @State private var wanted: Bool?
+
+    init(_ title: LocalizedStringKey, isOn: Bool, set: @escaping @MainActor (Bool) async -> Void) {
+        self.title = title
+        self.isOn = isOn
+        self.set = set
+    }
+
+    var body: some View {
+        Toggle(title, isOn: Binding(get: { wanted ?? isOn }, set: { new in
+            wanted = new
+            Task {
+                await set(new)
+                withAnimation(.smooth) { wanted = nil }
+            }
+        }))
+    }
+}
+
 /// The six colours as badges to choose from.
 struct TintPicker: View {
     @Binding var tint: Tint

@@ -263,6 +263,35 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
         #expect(item.nextDue(after: day(2026, 12, 25), calendar: calendar) == day(2026, 12, 28))
     }
 
+    /// Counted from the first date, one by one, as it was done before.
+    @Test(arguments: [Repeat.daily, .weekdays, .weekly, .monthly]) func findsTheNextDateHoweverLongItHasRepeated(_ repeats: Repeat) {
+        for (first, hour) in [(day(2025, 1, 31, 0), 0), (day(2024, 2, 29, 23, 30), 23), (day(2026, 3, 8, 2, 30), 2)] {
+            let item = TodoItem(title: "Pills", due: first, hasTime: hour > 0, repeats: repeats)
+            for ahead in stride(from: 0, to: 900, by: 83) {
+                let date = calendar.date(byAdding: .day, value: ahead, to: day(2026, 12, 1, 14))!, floor = calendar.startOfDay(for: date)
+                let all = (1...2000).lazy.map { step in
+                    repeats == .monthly ? calendar.date(byAdding: .month, value: step, to: first)! : calendar.date(byAdding: .day, value: repeats == .weekly ? step * 7 : step, to: first)!
+                }
+                let wanted = all.first { calendar.startOfDay(for: $0) > floor && (repeats != .weekdays || (2...6).contains(calendar.component(.weekday, from: $0))) }
+                #expect(item.nextDue(after: date, calendar: calendar) == wanted)
+            }
+        }
+    }
+
+    @Test func aFinishedOneWithANewDateIsOpenAgain() {
+        var item = TodoItem(title: "Rent", due: day(2026, 12, 23), reminds: true)
+        item.setDone(true, at: start)
+        var same = item
+        same.reschedule(due: day(2026, 12, 23), hasTime: false, repeats: .never, now: start, calendar: calendar)
+        #expect(same.isDone)
+        var past = item
+        past.reschedule(due: day(2026, 12, 20), hasTime: false, repeats: .never, now: start, calendar: calendar)
+        #expect(past.isDone)
+        item.reschedule(due: day(2027, 1, 2), hasTime: false, repeats: .never, now: start, calendar: calendar)
+        #expect(!item.isDone)
+        #expect(item.upcomingReminders(now: start, calendar: calendar).count == 1)
+    }
+
     @Test func monthlyKeepsTheThirtyFirst() {
         var item = TodoItem(title: "Rent", due: day(2027, 1, 31), repeats: .monthly)
         item.setDone(true, at: day(2027, 1, 31))
@@ -330,6 +359,17 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
         let left = try FileManager.default.contentsOfDirectory(atPath: folder.path)
         #expect(left.count == 1)
         #expect(left[0].contains("unreadable"))
+        #expect(try f.load() == nil)
+    }
+
+    /// iOS keeps files closed until the phone was unlocked once. Starting fresh then would write over everything.
+    @Test func aFileThatIsNotGivenOutStaysWhereItIs() throws {
+        let f = file()
+        // A folder in its place can't be read either.
+        try FileManager.default.createDirectory(at: f.url, withIntermediateDirectories: true)
+        #expect(throws: DataFile.Locked.self) { try f.load() }
+        #expect(FileManager.default.fileExists(atPath: f.url.path))
+        try f.setAside()
         #expect(try f.load() == nil)
     }
 

@@ -82,16 +82,20 @@ struct TodoEditor: View {
         _notes = State(initialValue: item?.notes ?? "")
         _hasDate = State(initialValue: item?.due != nil)
         _hasTime = State(initialValue: item?.hasTime ?? false)
-        _due = State(initialValue: item?.due ?? Self.nextHour())
+        _due = State(initialValue: Self.date(for: item))
         _reminds = State(initialValue: item?.reminds ?? false)
         _repeats = State(initialValue: item?.repeats ?? .never)
         _priority = State(initialValue: item?.priority ?? .none)
         _entries = State(initialValue: list?.entries ?? [])
     }
 
-    private static func nextHour() -> Date {
+    /// What the pickers start with: the next full hour today, or 9:00 on a day that has no time yet.
+    private static func date(for item: TodoItem?) -> Date {
         let calendar = Calendar.current
-        return calendar.nextDate(after: .now, matching: DateComponents(minute: 0), matchingPolicy: .nextTime) ?? .now
+        if let item, let due = item.due { return item.hasTime ? due : calendar.date(bySettingHour: 9, minute: 0, second: 0, of: due) ?? due }
+        let next = calendar.nextDate(after: .now, matching: DateComponents(minute: 0), matchingPolicy: .nextTime) ?? .now
+        // Late in the evening that would be tomorrow.
+        return calendar.isDateInToday(next) ? next : calendar.date(bySettingHour: 23, minute: 59, second: 0, of: .now) ?? next
     }
 
     private var isNew: Bool { item == nil && list == nil && folder == nil }
@@ -282,7 +286,7 @@ struct TodoEditor: View {
             saved.folderID = folderID
             saved.priority = priority
             saved.reminds = hasDate && reminds
-            saved.schedule(due: date, hasTime: hasTime, repeats: repeats)
+            saved.reschedule(due: date, hasTime: hasTime, repeats: repeats, now: .now, calendar: model.calendar)
             withAnimation(Motion.behindSheet) { model.saveTodo(saved) }
         case .list:
             let kept = entries.compactMap { entry -> ListEntry? in

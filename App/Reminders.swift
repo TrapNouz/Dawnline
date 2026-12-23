@@ -148,7 +148,7 @@ struct RemindersPage: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Sync with Reminders", isOn: Binding(get: { model.data.reminders.isOn }, set: { on in Task { await model.setReminders(on: on) } }))
+                WaitingToggle("Sync with Reminders", isOn: model.data.reminders.isOn) { await model.setReminders(on: $0) }
                     .accessibilityIdentifier("syncReminders")
             } footer: {
                 Text("Your reminders show up in To-do, each list as a folder. What you tick, change or delete here changes in Reminders too. To-dos you add in Dawnline stay in Dawnline.")

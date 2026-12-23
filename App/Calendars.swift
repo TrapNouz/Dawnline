@@ -251,15 +251,15 @@ struct CalendarPage: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Show today's events", isOn: Binding(get: { model.data.events.isOn }, set: { on in Task { await model.setEvents(on: on) } }))
+                WaitingToggle("Show today's events", isOn: model.data.events.isOn) { await model.setEvents(on: $0) }
                     .accessibilityIdentifier("showEvents")
             } footer: {
                 Text("Today's events show up under your routine. Google and Outlook calendars work too if they are on this iPhone.")
             }
             Section {
-                Toggle("Add my to-dos", isOn: Binding(get: { model.data.events.addsTodos }, set: { on in Task { await model.setAdds(todos: on, routine: model.data.events.addsRoutine) } }))
+                WaitingToggle("Add my to-dos", isOn: model.data.events.addsTodos) { await model.setAdds(todos: $0, routine: model.data.events.addsRoutine) }
                     .accessibilityIdentifier("addTodos")
-                Toggle("Add my routine", isOn: Binding(get: { model.data.events.addsRoutine }, set: { on in Task { await model.setAdds(todos: model.data.events.addsTodos, routine: on) } }))
+                WaitingToggle("Add my routine", isOn: model.data.events.addsRoutine) { await model.setAdds(todos: model.data.events.addsTodos, routine: $0) }
                     .accessibilityIdentifier("addRoutine")
             } footer: {
                 Text("These go into a separate calendar named Dawnline: to-dos that have a date, and your routine once it has a start time. Your other calendars are never changed. Make changes in Dawnline: ones made in Calendar are replaced. Notifications come from Dawnline, not from Calendar.")
