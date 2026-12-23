@@ -68,12 +68,15 @@ public struct Sky: Equatable, Sendable {
     public var height: Double
     /// 0 is a new moon, 0.5 a full one.
     public var moonAge: Double
+    /// Seen from the southern half of the world, the moon fills from the other side.
+    public var isMoonMirrored: Bool
 
     /// The sun is seen a little before it rises and after it sets.
     private static let glow: TimeInterval = 20 * 60, twilight: TimeInterval = 45 * 60
 
     public init(at now: Date, place: Place, calendar: Calendar) {
         moonAge = Self.moonAge(at: now)
+        isMoonMirrored = place.latitude < 0
         func sun(_ offset: Int) -> SunDay { SunDay(on: calendar.date(byAdding: .day, value: offset, to: now) ?? now, at: place, calendar: calendar) }
         // The sun can set after midnight, so the days around this one count too.
         let days = [sun(-1), sun(0), sun(1)]

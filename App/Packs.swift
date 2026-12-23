@@ -220,6 +220,7 @@ struct PackEditor: View {
                     if let original { deleteButton(original) }
                 }
                 .padding(16)
+                .animation(.smooth(duration: 0.3), value: haveTimes)
             }
             .editorPage(title: original == nil ? "New pack" : "Edit pack", top: Palette.dawnTop, canSave: !trimmed.isEmpty && !picked.isEmpty, save: save)
         }
@@ -267,7 +268,7 @@ struct PackEditor: View {
                         .padding(.vertical, 11)
                         .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press(0.98))
                     .tile(index, of: choices.count)
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(on ? .isSelected : [])
@@ -296,7 +297,7 @@ struct PackEditor: View {
             .tile()
             .confirmationDialog("Delete \(own.name)? Your routines stay, and so do packs you already sent.", isPresented: $confirmsDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
-                    model.change { $0.packs.removeAll { $0.id == own.id } }
+                    withAnimation(Motion.behindSheet) { model.change { $0.packs.removeAll { $0.id == own.id } } }
                     dismiss()
                 }
             }
@@ -306,7 +307,7 @@ struct PackEditor: View {
         let own = OwnPack(id: original?.id ?? UUID(), name: trimmed, about: about.trimmingCharacters(in: .whitespacesAndNewlines),
                           author: author.trimmingCharacters(in: .whitespacesAndNewlines), symbol: icon.symbol, tint: tint,
                           profiles: picked.map(\.id), includesTimes: includesTimes && haveTimes)
-        model.change { $0.save(own) }
+        withAnimation(Motion.behindSheet) { model.change { $0.save(own) } }
         dismiss()
         saved(own.id)
     }
@@ -375,7 +376,7 @@ struct PackRoutines: View {
                 .padding(.vertical, 11)
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press(0.98))
             .accessibilityElement(children: .combine)
             .accessibilityHint(isOpen ? "Hides the tasks" : "Shows the tasks")
             if let chosen {
@@ -383,7 +384,7 @@ struct PackRoutines: View {
                 Button { if on { chosen.wrappedValue.remove(index) } else { chosen.wrappedValue.insert(index) } } label: {
                     TickMark(on: on).padding(.horizontal, 14).frame(minHeight: 66).contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press(0.85))
                 .accessibilityLabel("Add \(routine.name)")
                 .accessibilityAddTraits(on ? .isSelected : [])
             }

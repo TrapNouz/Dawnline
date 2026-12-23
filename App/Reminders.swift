@@ -37,7 +37,10 @@ actor AppleReminders: ReminderSource {
 
     func reminders(hiding lists: Set<String>, known: [String]) async -> [RemoteReminder]? {
         guard hasAccess() else { return nil }
-        let shown = store.calendars(for: .reminder).filter { !lists.contains($0.calendarIdentifier) }
+        let all = store.calendars(for: .reminder)
+        // None at all: iCloud is signed out or still loading. Taking that for "everything was deleted" would lose icons and colours.
+        guard !all.isEmpty else { return nil }
+        let shown = all.filter { !lists.contains($0.calendarIdentifier) }
         // Without a list, EventKit would search all of them.
         guard !shown.isEmpty else { return [] }
         let search = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: shown)

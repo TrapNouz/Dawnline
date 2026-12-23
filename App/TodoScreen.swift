@@ -3,6 +3,7 @@ import DawnlineCore
 
 struct TodoScreen: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsDone = false
 
     var body: some View {
@@ -96,7 +97,7 @@ struct TodoScreen: View {
         if shown.contains(.done) {
             VStack(alignment: .leading, spacing: 10) {
                 FoldingTitle(title: "Done", count: sections.done.count, isOpen: showsDone) { showsDone.toggle() }
-                if showsDone { rows(sections.done) }
+                if showsDone { rows(sections.done).transition(.unfold(0, reduceMotion: reduceMotion)) }
             }
         }
     }
@@ -144,12 +145,12 @@ struct TodoRow: View {
                 .multilineTextAlignment(.leading)
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press(0.98))
             .accessibilityHint("Opens it to make changes")
             Button { withAnimation(.smooth(duration: 0.3)) { model.toggle(item) } } label: {
                 TickMark(on: item.isDone).frame(width: 52, height: 52).contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press(0.8))
             .accessibilityLabel(item.isDone ? "Mark \(item.title) not done" : "Mark \(item.title) done")
         }
         .padding(.leading, 14)
@@ -166,7 +167,8 @@ struct TodoRow: View {
 
     private var isLate: Bool {
         guard !item.isDone, let due = item.due else { return false }
-        return item.hasTime ? due < .now : due < model.calendar.startOfDay(for: .now)
+        // Follows the clock, so a row turns late while you look at it.
+        return item.hasTime ? due <= model.minute : due < model.calendar.startOfDay(for: model.minute)
     }
 
     private var detail: String? {
@@ -224,7 +226,7 @@ struct ListGroup: View {
                 .frame(minHeight: 32)
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press(0.98))
             .accessibilityHint("Opens the list to make changes")
             .contextMenu {
                 Button("Edit", systemImage: "pencil") { model.sheet = .editList(list) }
@@ -244,7 +246,7 @@ struct ListGroup: View {
                         .padding(.vertical, 13)
                         .tile(index, of: list.entries.count, single: entry.isDone)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press(0.98))
                     .accessibilityAddTraits(entry.isDone ? .isSelected : [])
                     .transition(reduceMotion ? .opacity : .asymmetric(insertion: .opacity, removal: .scale(scale: 0.9).combined(with: .opacity)))
                 }

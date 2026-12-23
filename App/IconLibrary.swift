@@ -55,7 +55,7 @@ struct IconPicker: View {
                 .frame(height: 106)
                 .padding(.vertical, 10)
                 .animation(.smooth(duration: 0.3), value: choices)
-                .onChange(of: name) { if let first = choices.first { scroller.scrollTo(first, anchor: .leading) } }
+                .onChange(of: name) { if let first = choices.first { withAnimation(.smooth(duration: 0.3)) { scroller.scrollTo(first, anchor: .leading) } } }
             }
             Divider().padding(.leading, 18)
             Button { showsAll = true } label: {
@@ -68,7 +68,7 @@ struct IconPicker: View {
                 .frame(minHeight: 50)
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press(0.98))
             .accessibilityIdentifier("allIcons")
         }
         .background(Palette.tile, in: .rect(cornerRadius: 26))
@@ -89,7 +89,7 @@ private struct IconButton: View {
         Button(action: action) {
             Badge(symbol: symbol, size: 50, scalloped: isChosen, fill: isChosen ? Palette.ink : .clear, ink: isChosen ? Palette.onInk : Palette.quietInk)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press(0.85))
         .accessibilityLabel("Icon: \(IconCatalog.label(symbol))")
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }

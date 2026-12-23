@@ -283,7 +283,7 @@ struct BinPage: View {
                     Button("Empty", role: .destructive) { confirmsEmpty = true }
                         .tint(.red)
                         .confirmationDialog("Delete everything in the bin forever?", isPresented: $confirmsEmpty, titleVisibility: .visible) {
-                            Button("Empty bin", role: .destructive) { model.change { $0.emptyBin() } }
+                            Button("Empty bin", role: .destructive) { withAnimation(.smooth) { model.change { $0.emptyBin() } } }
                         }
                 }
             }
@@ -308,16 +308,16 @@ struct BinPage: View {
                 Text(detail(item)).font(.subheadline).foregroundStyle(Palette.soft)
             }
             Spacer(minLength: 4)
-            Button { model.change { $0.restore(item.id) } } label: {
+            Button { withAnimation(.smooth) { model.change { $0.restore(item.id) } } } label: {
                 Image(systemName: "arrow.uturn.backward").font(.system(size: 16, weight: .bold)).foregroundStyle(Palette.toneInk)
                     .frame(width: 44, height: 44)
                     .background(Palette.tone, in: .circle)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press(0.85))
             .accessibilityLabel("Put back \(item.title)")
         }
         .swipeActions {
-            Button("Delete", systemImage: "trash", role: .destructive) { model.change { $0.deleteForever(item.id) } }
+            Button("Delete", systemImage: "trash", role: .destructive) { withAnimation(.smooth) { model.change { $0.deleteForever(item.id) } } }
         }
     }
 

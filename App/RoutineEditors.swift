@@ -67,6 +67,7 @@ struct TaskEditor: View {
                     }
                 }
                 .padding(16)
+                .animation(.smooth(duration: 0.35), value: isWater)
             }
             .editorPage(title: original == nil ? "New task" : "Edit task", top: Palette.dawnTop, canSave: canSave, save: save)
         }
@@ -98,6 +99,7 @@ struct TaskEditor: View {
                          : "The next task starts when this time is up. Finish early and the rest is free time.")
                 .font(.subheadline)
                 .foregroundStyle(Palette.soft)
+                .contentTransition(.opacity)
                 .padding(.horizontal, 18)
         }
     }
@@ -234,6 +236,7 @@ struct RoutineEditor: View {
                     }
                 }
             }
+            .animation(.smooth, value: tasks)
             .navigationTitle("Routine")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

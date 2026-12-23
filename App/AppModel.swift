@@ -77,6 +77,8 @@ final class AppModel {
     /// Changes at midnight, so whatever is sorted by day moves by itself while the app is open.
     private(set) var today = Calendar.current.startOfDay(for: .now)
     private(set) var sky = AppModel.skyNow()
+    /// The minute it is. Changes while the app is open.
+    private(set) var minute = Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 / 60).rounded(.down) * 60)
     @ObservationIgnored private var skyMinute = 0
     private(set) var dayPart = DayPart(at: .now, calendar: .current)
 
@@ -142,6 +144,7 @@ final class AppModel {
         let minute = Int(now.timeIntervalSince1970 / 60)
         if minute != skyMinute {
             skyMinute = minute
+            withAnimation(.smooth) { self.minute = Date(timeIntervalSince1970: Double(minute) * 60) }
             let new = Self.skyNow()
             // Back after a while, the sun goes to where it is by now.
             if new != sky { withAnimation(.smooth(duration: 1.2)) { sky = new } }
@@ -218,7 +221,7 @@ final class AppModel {
     /// From a link in Calendar or a notification.
     func open(_ place: Page) {
         wasSentElsewhere = place == .todo
-        page = place
+        withAnimation(.smooth(duration: 0.4)) { page = place }
     }
 
     /// Someone opened a pack, here or in another app. Only shows it.
@@ -228,11 +231,11 @@ final class AppModel {
     }
 
     func add(_ pack: Pack, routines: Set<Int>, to target: PackTarget) {
-        change { $0.add(pack, routines: routines, to: target) }
+        withAnimation(Motion.behindSheet) { change { $0.add(pack, routines: routines, to: target) } }
         // Ends where the new tasks are.
         if case .tasks(let profile, _) = target, profile == todaysProfile.id {
             sheet = nil
-            page = .routine
+            withAnimation(Motion.behindSheet) { page = .routine }
         } else {
             sheet = data.hasSeenIntro ? .profiles : nil
         }
@@ -249,14 +252,16 @@ final class AppModel {
 
     /// Starts today's routine, unless one is already going.
     func startRoutine() {
-        page = .routine
+        if page != .routine { withAnimation(.smooth(duration: 0.4)) { page = .routine } }
         sheet = nil
         if let run, !run.isOver { return }
         let tasks = todaysTasks
         guard !tasks.isEmpty else { return }
-        change {
-            $0.run = RoutineRun(tasks: tasks, now: .now)
-            $0.morning.lastStart = .now
+        withAnimation(.smooth(duration: 0.5)) {
+            change {
+                $0.run = RoutineRun(tasks: tasks, now: .now)
+                $0.morning.lastStart = .now
+            }
         }
         Task { await askForNotifications() }
     }
@@ -269,25 +274,29 @@ final class AppModel {
     func closeRun() { change { $0.closeRun(at: .now, calendar: calendar) } }
 
     func saveTask(_ task: RoutineTask) {
-        change { data in
-            if let index = data.tasks.firstIndex(where: { $0.id == task.id }) {
-                let line = data.tasks[index].vaultID
-                data.tasks[index] = task
-                data.tasks[index].vaultID = line
-            } else {
-                data.tasks.append(task)
-                if data.tasks(on: .now, calendar: calendar).contains(where: { $0.id == task.id }) { data.run?.append(task) }
+        withAnimation(Motion.behindSheet) {
+            change { data in
+                if let index = data.tasks.firstIndex(where: { $0.id == task.id }) {
+                    let line = data.tasks[index].vaultID
+                    data.tasks[index] = task
+                    data.tasks[index].vaultID = line
+                } else {
+                    data.tasks.append(task)
+                    if data.tasks(on: .now, calendar: calendar).contains(where: { $0.id == task.id }) { data.run?.append(task) }
+                }
             }
         }
     }
 
     func add(_ preset: RoutinePreset, replacing: Bool) {
-        change { $0.add(preset, replacing: replacing, to: todaysProfile.id) }
         sheet = nil
-        page = .routine
+        withAnimation(Motion.behindSheet) {
+            change { $0.add(preset, replacing: replacing, to: todaysProfile.id) }
+            page = .routine
+        }
     }
 
-    func deleteTask(_ id: UUID) { change { $0.tasks.removeAll { $0.id == id } } }
+    func deleteTask(_ id: UUID) { withAnimation(Motion.behindSheet) { change { $0.tasks.removeAll { $0.id == id } } } }
 
     // MARK: Water
 
@@ -422,7 +431,7 @@ final class AppModel {
         await sendToReminders()
         guard let all = await reminders.reminders(hiding: [], known: data.linkedReminders) else { return nil }
         var copied: [RemoteReminder] = []
-        change(fromReminders: true) { copied = $0.copyReminders(all.filter { lists.contains($0.listID) }) }
+        withAnimation(.smooth) { change(fromReminders: true) { copied = $0.copyReminders(all.filter { lists.contains($0.listID) }) } }
         if copied.contains(where: \.reminds) { Task { await askForNotifications() } }
         return copied
     }
@@ -569,16 +578,16 @@ final class AppModel {
         }
         eventsDay = today
         readEvents = found
-        withAnimation(.smooth) { showEvents(at: .now) }
+        showEvents(at: .now)
     }
 
     /// Events that are over leave by themselves, and a new day brings its own.
     private func showEvents(at now: Date) {
         guard data.events.isOn || !events.isEmpty else { return }
         let left = data.events.isOn ? readEvents.left(at: now, calendar: calendar) : []
-        if left != events { events = left }
+        if left != events { withAnimation(.smooth) { events = left } }
         let next = left.firstClash(startingAt: now, minutes: todaysTasks.reduce(0) { $0 + $1.minutes })
-        if next != clash { clash = next }
+        if next != clash { withAnimation(.smooth) { clash = next } }
         if let eventsDay, eventsDay != calendar.startOfDay(for: now) {
             self.eventsDay = nil
             Task { await loadEvents() }
@@ -737,7 +746,7 @@ final class AppModel {
 
     func openNotification(_ id: String) {
         if id.hasPrefix(NotificationPlan.morningPrefix) { startRoutine() }
-        else if id.hasPrefix(NotificationPlan.runPrefix) { sheet = nil; page = .routine }
+        else if id.hasPrefix(NotificationPlan.runPrefix) { sheet = nil; open(.routine) }
         else if id.hasPrefix(NotificationPlan.todoPrefix) { sheet = nil; open(.todo) }
     }
 }

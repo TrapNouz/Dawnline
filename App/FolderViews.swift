@@ -67,7 +67,7 @@ struct FolderGroup: View {
             .frame(maxWidth: .infinity, minHeight: 52)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press(0.98))
         .tile(section.items.count + 1, of: rowCount)
         .accessibilityLabel("\(section.upcomingCount) upcoming in \(folder.name)")
         .accessibilityHint("Goes to Upcoming")
@@ -92,7 +92,7 @@ struct FolderGroup: View {
                 .multilineTextAlignment(.leading)
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press(0.98))
             .accessibilityLabel(folder.name)
             .accessibilityValue("\(detail), \(folder.isOpen ? "open" : "closed")")
             .accessibilityHint(folder.isOpen ? "Closes the folder" : "Opens the folder")
@@ -129,7 +129,7 @@ struct FolderGroup: View {
                 .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press(0.98))
         .tile(rowCount - 1, of: rowCount)
     }
 

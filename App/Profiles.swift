@@ -74,6 +74,8 @@ struct ProfileList: View {
                 }
             }
         }
+        .animation(.smooth, value: model.data.allProfiles)
+        .animation(.smooth, value: planned.map(\.day))
         .navigationTitle("Profiles")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editing) { ProfileEditor(profile: $0) }
@@ -163,7 +165,7 @@ struct ProfileEditor: View {
             .frame(minHeight: 56)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press(0.98))
         .tile()
         .accessibilityIdentifier("profileTasks")
     }
@@ -190,6 +192,8 @@ struct ProfileEditor: View {
             Text(weekdays.isEmpty ? "No days: you choose this profile yourself, or for a date." : "Other profiles are not used on these days, unless you choose one.")
                 .font(.subheadline)
                 .foregroundStyle(Palette.soft)
+                .contentTransition(.opacity)
+                .animation(.smooth(duration: 0.3), value: weekdays.isEmpty)
                 .padding(.horizontal, 18)
         }
     }
@@ -222,7 +226,7 @@ struct ProfileEditor: View {
             .tile()
             .confirmationDialog("Delete \(profile.name) and its tasks?", isPresented: $confirmsDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
-                    model.change { $0.removeProfile(profile.id) }
+                    withAnimation(Motion.behindSheet) { model.change { $0.removeProfile(profile.id) } }
                     dismiss()
                 }
             }
@@ -230,7 +234,7 @@ struct ProfileEditor: View {
 
     private func save() {
         let profile = RoutineProfile(id: original?.id ?? UUID(), name: trimmed, symbol: icon.symbol, weekdays: weekdays, minutes: hasOwnTime ? minutes : nil)
-        withAnimation(.smooth) {
+        withAnimation(Motion.behindSheet) {
             model.change { data in
                 data.save(profile)
                 if let copied { data.copyTasks(from: copied, to: profile.id) }
@@ -267,7 +271,7 @@ struct DayPlanner: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
                         let id = profile ?? model.data.profiles.first?.id ?? RoutineProfile.mainID
-                        model.change { $0.plan(id, on: day, calendar: model.calendar) }
+                        withAnimation(Motion.behindSheet) { model.change { $0.plan(id, on: day, calendar: model.calendar) } }
                         dismiss()
                     } label: { Label("Save", systemImage: "checkmark").foregroundStyle(Palette.onInk) }
                         .tint(Palette.ink)
@@ -296,7 +300,7 @@ struct WeekdayPicker: View {
                         .background { ScallopShape(amount: on ? 1 : 0).fill(on ? Palette.tone : .clear) }
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press(0.88))
                 .accessibilityLabel(model.calendar.weekdaySymbols[day - 1])
                 .accessibilityAddTraits(on ? .isSelected : [])
             }

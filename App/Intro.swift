@@ -4,6 +4,7 @@ import DawnlineCore
 /// Shown once: what the app does, and the one question it asks. The sun moves along as the pages turn.
 struct IntroView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var page = 0
     @State private var morning = MorningSettings(repeats: true, startsOnOpen: true)
 
@@ -22,24 +23,24 @@ struct IntroView: View {
                 }
                 .frame(minHeight: 46)
                 Spacer(minLength: 16)
-                words.id(page).transition(.opacity)
+                ZStack { words.id(page).transition(.swap(reduceMotion)) }
                 Spacer(minLength: 56)
             }
         } line: {
             HorizonView(progress: [0.14, 0.5, 0.86][page])
         } bottom: {
             VStack(spacing: 24) {
-                Group {
-                    switch page {
+                ZStack {
+                    Group { switch page {
                     case 0: promise
                     case 1: contents
                     default: question
-                    }
+                    } }
+                    .id(page)
+                    .transition(.swap(reduceMotion))
                 }
-                .id(page)
-                .transition(.opacity)
                 dots
-                buttons
+                ZStack { buttons.transition(.swap(reduceMotion)) }
             }
         }
         .onAppear { morning.minutes = model.data.morning.minutes }

@@ -349,6 +349,61 @@ final class DawnlineUITests: XCTestCase {
         shows("clean my clothes and walk the dog")
     }
 
+    // MARK: Films, to watch how things move
+
+    func testMotionOfTheRoutine() {
+        launch("-motion")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["start"].tap()
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 4)
+        app.buttons["Pause"].tap()
+        Thread.sleep(forTimeInterval: 2)
+        app.buttons["resume"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["done"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["startNext"].tap()
+        Thread.sleep(forTimeInterval: 2)
+        app.buttons["To-do"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["Routine"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        for _ in 0..<12 where app.buttons["Skip"].exists {
+            app.buttons["Skip"].tap()
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        XCTAssertTrue(app.buttons["Start again"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["Close"].tap()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertTrue(app.buttons["Settings"].exists)
+    }
+
+    func testMotionOfTodos() {
+        launch("-motion", "-todo", "-folders")
+        app.buttons["addButton"].tap()
+        typeName("Bake cookies")
+        app.buttons["List"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons["To-do"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1)
+        toggle("dateToggle").tap()
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.buttons["Mark Bake cookies done"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["Mark Bake cookies done"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        folder("Home").tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        folder("Work").tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        folder("Home").tap()
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
     /// Every icon in pictures, to see that they look right next to each other.
     func testLookingThroughAllIcons() {
         launch("-empty")

@@ -20,6 +20,7 @@ struct DawnlineApp: App {
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         @Bindable var model = model
@@ -48,6 +49,7 @@ struct RootView: View {
                 }
             }
             .tint(Palette.tick)
+            .showsProblems(when: true)
         }
         .task(id: scenePhase) {
             if scenePhase == .active { await model.watchVault() } else if scenePhase == .background { model.closed() }
@@ -62,11 +64,8 @@ struct RootView: View {
             Task { await model.syncReminders() }
             Task { await model.refreshCalendar() }
         }
-        .alert("Something went wrong", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(model.problem ?? "")
-        }
+        // Under an open sheet iOS can't show it, so the sheet does that then.
+        .showsProblems(when: model.sheet == nil)
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             model.tick()
@@ -82,14 +81,31 @@ struct RootView: View {
     }
 
     private var screens: some View {
-        Group {
+        // Next to each other, like pages.
+        ZStack {
             switch model.page {
-            case .routine: RoutineScreen()
-            case .todo: TodoScreen()
+            case .routine: RoutineScreen().transition(reduceMotion ? .opacity : .move(edge: .leading))
+            case .todo: TodoScreen().transition(reduceMotion ? .opacity : .move(edge: .trailing))
             }
         }
-        .transition(.opacity)
         .safeAreaInset(edge: .bottom, spacing: 0) { BottomBar() }
+    }
+}
+
+private extension View {
+    func showsProblems(when isInFront: Bool) -> some View { modifier(ProblemAlert(isInFront: isInFront)) }
+}
+
+private struct ProblemAlert: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let isInFront: Bool
+
+    func body(content: Content) -> some View {
+        content.alert("Something went wrong", isPresented: Binding(get: { isInFront && model.problem != nil }, set: { if !$0, isInFront { model.problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.problem ?? "")
+        }
     }
 }
 
@@ -97,6 +113,8 @@ struct RootView: View {
 @MainActor
 enum TestSupport {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-uiTest")
+    /// Nothing moves by itself, so screenshots can be compared. "-motion" is for filming.
+    static let isCalm = isOn && !has("-motion")
     private static func has(_ flag: String) -> Bool { ProcessInfo.processInfo.arguments.contains(flag) }
     /// Nil follows the phone.
     static var colorScheme: ColorScheme? { isOn && has("-dark") ? .dark : nil }

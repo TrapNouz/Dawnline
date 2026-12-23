@@ -70,7 +70,7 @@ struct FoldingTitle: View {
             .frame(minHeight: 44)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press(0.98))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue("\(count), \(isOpen ? "open" : "closed")")

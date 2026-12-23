@@ -12,6 +12,12 @@
 - A button at the top of the to-do page chooses which sections show.
 - Lists can remove items when they are done, for groceries and the like. A ticked item leaves after 2 seconds; tap it again to keep it.
 - **Copy my reminders** (Settings > Reminders): your open reminders become to-dos of Dawnline's own, for using one app instead of two. You choose the lists, and nothing is deleted from Reminders.
+- Everything moves smoothly now: the sun glides to the start of each task, pages slide, buttons give way under your finger, and new things settle into place.
+- Fixed: the phone did not tap back when you finished the last task.
+- Fixed: a message about a problem could get lost while a page was open on top.
+- Fixed: a to-do only turned late after something else changed.
+- Fixed: Reminders that were still loading could make connected to-dos lose their icons.
+- The moon is the right way round south of the equator.
 - Over 500 new icons, 925 in all, and thousands of words that lead to them: "fix the fence" gets a gate, "bake cookies" a cake.
 - Fixed: some words led to the wrong icon. "Win" showed a wine glass and "leaves" a door.
 - Fixed: a name with "%%" in it made the tasks after it double in a connected Obsidian vault.

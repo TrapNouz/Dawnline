@@ -101,7 +101,7 @@ struct PresetSuggestions: View {
                             .frame(minWidth: 150, alignment: .leading)
                             .background(Palette.quiet.opacity(0.6), in: .rect(cornerRadius: 26))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press(0.95))
                     }
                 }
             }
