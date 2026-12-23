@@ -94,6 +94,7 @@ jobs:
           xcrun simctl status_bar "$SIMULATOR" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
           # Some tests use Apple's Reminders and Calendar for real, so the app is allowed in beforehand.
           APP=TestBuild/Build/Products/Debug-iphonesimulator/Dawnline.app
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons' "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :NSRemindersFullAccessUsageDescription' "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :NSCalendarsFullAccessUsageDescription' "$APP/Info.plist"
           xcrun simctl install "$SIMULATOR" "$APP"

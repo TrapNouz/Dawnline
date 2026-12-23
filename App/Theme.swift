@@ -126,6 +126,11 @@ struct GroundShape: Shape {
 struct RippleLine: Shape {
     var end: Double
     var phase: Double
+    /// The line follows the sun when that moves by itself.
+    var animatableData: Double {
+        get { end }
+        set { end = newValue }
+    }
 
     func path(in rect: CGRect) -> Path {
         let horizon = Horizon(width: Double(rect.width))

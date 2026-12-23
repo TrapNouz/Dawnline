@@ -14,10 +14,13 @@ struct TaskEditor: View {
     @State private var bottleML = 500
     @State private var goal = 4
     @State private var weekdays: Set<Int>
+    @State private var profile: UUID
     @State private var confirmsDelete = false
 
-    init(task: RoutineTask?) {
+    /// `profile` is where a new task goes.
+    init(task: RoutineTask?, profile: UUID = RoutineProfile.mainID) {
         original = task
+        _profile = State(initialValue: task.map { $0.profileID ?? RoutineProfile.mainID } ?? profile)
         _name = State(initialValue: task?.name ?? "")
         _icon = State(initialValue: AutoIcon(symbol: task?.symbol, name: task?.name ?? "", fallback: Self.fallback))
         _minutes = State(initialValue: task?.minutes ?? 10)
@@ -49,6 +52,7 @@ struct TaskEditor: View {
                     IconPicker(name: name, icon: $icon)
                     steps
                     days
+                    if model.data.usesProfiles { profileRow }
                     if original != nil {
                         Button("Delete task", role: .destructive) { confirmsDelete = true }
                             .frame(maxWidth: .infinity, minHeight: 54)
@@ -101,34 +105,30 @@ struct TaskEditor: View {
     private var days: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Days").sectionTitle().padding(.horizontal, 4)
-            HStack(spacing: 4) {
-                ForEach(0..<7, id: \.self) { offset in
-                    let day = (model.calendar.firstWeekday - 1 + offset) % 7 + 1
-                    let on = weekdays.contains(day)
-                    Button { if on { weekdays.remove(day) } else { weekdays.insert(day) } } label: {
-                        Text(model.calendar.veryShortWeekdaySymbols[day - 1])
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(on ? Palette.toneInk : Palette.quietInk)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .background { ScallopShape(amount: on ? 1 : 0).fill(on ? Palette.tone : .clear) }
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(model.calendar.weekdaySymbols[day - 1])
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                }
-            }
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            .padding(10)
-            .tile()
-            .animation(.spring(duration: 0.35, bounce: 0.3), value: weekdays)
-            .sensoryFeedback(.selection, trigger: weekdays)
+            WeekdayPicker(weekdays: $weekdays)
         }
     }
 
+    private var profileRow: some View {
+        HStack {
+            Text("Profile").foregroundStyle(Palette.ink)
+            Spacer()
+            Picker("Profile", selection: $profile) {
+                ForEach(model.data.allProfiles) { Label($0.name, systemImage: $0.symbol).tag($0.id) }
+            }
+            .accessibilityIdentifier("taskProfile")
+        }
+        .padding(.leading, 18)
+        .padding(.trailing, 8)
+        .frame(minHeight: 56)
+        .tile()
+    }
+
     private func save() {
-        model.saveTask(RoutineTask(id: original?.id ?? UUID(), name: trimmed, symbol: icon.symbol, minutes: minutes,
-                                   kind: isWater ? .water(bottleML: bottleML, goal: goal) : .timed, weekdays: weekdays))
+        var task = RoutineTask(id: original?.id ?? UUID(), name: trimmed, symbol: icon.symbol, minutes: minutes,
+                               kind: isWater ? .water(bottleML: bottleML, goal: goal) : .timed, weekdays: weekdays)
+        task.profileID = profile == RoutineProfile.mainID ? nil : profile
+        model.saveTask(task)
         dismiss()
     }
 }
@@ -177,17 +177,32 @@ struct DoneButton: View {
     }
 }
 
-/// The whole routine: drag to reorder, swipe to delete, tap to change.
+/// The whole routine of one profile: drag to reorder, swipe to delete, tap to change.
 struct RoutineEditor: View {
     @Environment(AppModel.self) private var model
     @State private var editing: RoutineTask?
     @State private var adding = false
+    /// Nil shows the one for today.
+    @State private var chosen: UUID?
+
+    init(profile: UUID? = nil) { _chosen = State(initialValue: profile) }
+
+    private var profile: UUID { model.data.profile(chosen ?? model.todaysProfile.id).id }
 
     var body: some View {
+        let tasks = model.data.tasks(in: profile)
         NavigationStack {
             List {
+                if model.data.usesProfiles {
+                    Section {
+                        Picker("Profile", selection: Binding(get: { profile }, set: { chosen = $0 })) {
+                            ForEach(model.data.allProfiles) { Label($0.name, systemImage: $0.symbol).tag($0.id) }
+                        }
+                        .accessibilityIdentifier("routineProfile")
+                    }
+                }
                 Section {
-                    ForEach(model.data.tasks) { task in
+                    ForEach(tasks) { task in
                         Button { editing = task } label: {
                             HStack(spacing: 14) {
                                 Badge(symbol: task.symbol, fill: task.tint.fill, ink: task.tint.ink)
@@ -198,11 +213,25 @@ struct RoutineEditor: View {
                             }
                         }
                     }
-                    .onMove { from, to in model.change { $0.tasks.move(fromOffsets: from, toOffset: to) } }
-                    .onDelete { offsets in model.change { $0.tasks.remove(atOffsets: offsets) } }
+                    .onMove { from, to in
+                        var order = tasks.map(\.id)
+                        order.move(fromOffsets: from, toOffset: to)
+                        model.change { $0.setOrder(order, in: profile) }
+                    }
+                    .onDelete { offsets in
+                        let ids = Set(offsets.map { tasks[$0].id })
+                        model.change { data in data.tasks.removeAll { ids.contains($0.id) } }
+                    }
                     Button("Add a task", systemImage: "plus") { adding = true }
                 } footer: {
                     Text("Touch and hold a task to move it. Changes apply the next time you start.")
+                }
+                if !model.data.usesProfiles {
+                    Section {
+                        NavigationLink("Profiles", destination: ProfileList())
+                    } footer: {
+                        Text("Make a second routine, such as one for work.")
+                    }
                 }
             }
             .navigationTitle("Routine")
@@ -212,14 +241,11 @@ struct RoutineEditor: View {
                 ToolbarItem(placement: .confirmationAction) { DoneButton() }
             }
             .sheet(item: $editing) { TaskEditor(task: $0) }
-            .sheet(isPresented: $adding) { TaskEditor(task: nil) }
+            .sheet(isPresented: $adding) { TaskEditor(task: nil, profile: profile) }
         }
     }
 
     private func dayText(_ task: RoutineTask) -> String {
-        if task.weekdays == RoutineTask.everyDay { return "" }
-        let first = model.calendar.firstWeekday
-        let days = task.weekdays.sorted { ($0 - first + 7) % 7 < ($1 - first + 7) % 7 }
-        return ", " + days.map { model.calendar.shortWeekdaySymbols[$0 - 1] }.joined(separator: " ")
+        task.weekdays == RoutineTask.everyDay ? "" : ", " + model.dayNames(task.weekdays)
     }
 }

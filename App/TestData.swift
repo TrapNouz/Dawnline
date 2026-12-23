@@ -4,9 +4,14 @@ import DawnlineCore
 extension TestSupport {
     static func data() -> AppData {
         let arguments = ProcessInfo.processInfo.arguments
-        if arguments.contains("-empty") { return AppData() }
+        if arguments.contains("-empty") || arguments.contains("-intro") {
+            var data = AppData()
+            data.hasSeenIntro = !arguments.contains("-intro")
+            return data
+        }
         let calendar = Calendar.current, now = Date.now, today = calendar.startOfDay(for: now)
         var data = AppData(tasks: RoutinePreset.all[1].makeTasks())
+        data.hasSeenIntro = true
         data.setWater(ml: 500, on: now, calendar: calendar)
 
         var plants = TodoItem(title: "Water the plants", symbol: "leaf.fill", tint: .green, due: today, repeats: .weekly)
@@ -34,6 +39,17 @@ extension TestSupport {
         if arguments.contains("-bin") {
             data.todos += [TodoItem(title: "Old receipt", symbol: "receipt.fill"), TodoItem(title: "Cancel the gym", symbol: "dumbbell.fill", tint: .pink)]
             for (index, item) in data.todos.suffix(2).enumerated() { data.throwAway(item.id, at: calendar.date(byAdding: .day, value: index * 8 - 10, to: now) ?? now) }
+        }
+
+        if arguments.contains("-profiles") {
+            let work = RoutineProfile(name: "Work", symbol: "briefcase.fill")
+            data.save(work)
+            data.add(RoutinePreset.all[0], replacing: false, to: work.id)
+        }
+        // Opened a moment after the start time.
+        if arguments.contains("-morning") {
+            let parts = calendar.dateComponents([.hour, .minute], from: now)
+            data.morning = MorningSettings(minutes: (parts.hour ?? 0) * 60 + (parts.minute ?? 0), reminds: true, repeats: true, startsOnOpen: true)
         }
 
         if arguments.contains("-running"), let first = data.tasks.first {

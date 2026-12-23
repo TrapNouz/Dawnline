@@ -4,6 +4,11 @@ options:
   deploymentTarget:
     iOS: '26.0'
   xcodeVersion: '27.0'
+  # An icon is one file to Xcode, not a folder of pictures.
+  fileTypes:
+    icon:
+      file: true
+      buildPhase: resources
 packages:
   DawnlineCore:
     path: .

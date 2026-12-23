@@ -25,6 +25,8 @@ struct PresetPage: View {
     @Environment(AppModel.self) private var model
     let preset: RoutinePreset
     @State private var confirmsReplace = false
+    private var mine: [RoutineTask] { model.data.tasks(in: model.todaysProfile.id) }
+    private var target: String { model.data.usesProfiles ? model.todaysProfile.name : "my routine" }
 
     var body: some View {
         ScrollView {
@@ -64,13 +66,13 @@ struct PresetPage: View {
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
-                Button(model.data.tasks.isEmpty ? "Use this routine" : "Add to my routine") { model.add(preset, replacing: false) }
+                Button(mine.isEmpty ? "Use this routine" : "Add to \(target)") { model.add(preset, replacing: false) }
                     .buttonStyle(MorphButtonStyle())
                     .accessibilityIdentifier("addPreset")
-                if !model.data.tasks.isEmpty {
-                    Button("Replace my routine") { confirmsReplace = true }
+                if !mine.isEmpty {
+                    Button("Replace \(target)") { confirmsReplace = true }
                         .buttonStyle(MorphButtonStyle(kind: .tonal, height: 54))
-                        .confirmationDialog("Replace your \(model.data.tasks.count) tasks with this routine?", isPresented: $confirmsReplace, titleVisibility: .visible) {
+                        .confirmationDialog("Replace your \(mine.count) tasks with this routine?", isPresented: $confirmsReplace, titleVisibility: .visible) {
                             Button("Replace", role: .destructive) { model.add(preset, replacing: true) }
                         }
                 }

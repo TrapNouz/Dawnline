@@ -253,7 +253,7 @@ struct CalendarPage: View {
                 Toggle("Add my tasks to Calendar", isOn: Binding(get: { model.data.events.addsTasks }, set: { on in Task { await model.setAddsTasks(on) } }))
                     .accessibilityIdentifier("addTasks")
             } footer: {
-                Text("To-dos with a date go into a separate calendar named Dawnline, and so does your routine when the morning reminder is on. Your other calendars are never changed. Make changes in Dawnline: ones made in Calendar are replaced.")
+                Text("To-dos with a date go into a separate calendar named Dawnline, and so does your routine once it has a start time. Your other calendars are never changed. Make changes in Dawnline: ones made in Calendar are replaced.")
             }
             if model.eventsBlocked {
                 Section {

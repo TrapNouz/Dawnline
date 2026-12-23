@@ -40,7 +40,7 @@ Bottles can also be added outside the routine, from the start screen.
 - Shows what is left of today: all-day events first, then by time. Declined and cancelled ones stay away.
 - When a routine started now would end after the next event begins, a line says so. It never moves or shortens the routine.
 - Tasks go one way, into a calendar of their own named Dawnline. No other calendar is ever written to.
-- In there: open to-dos with a date (30 minutes when they have a time) and the next 14 mornings when the morning reminder is on. Items from Apple's Reminders stay out, since Calendar shows those itself.
+- In there: open to-dos with a date (30 minutes when they have a time) and the next 14 mornings once there is a start time. Items from Apple's Reminders stay out, since Calendar shows those itself.
 - Each event carries a `dawnline://` link, which opens the app and is how it is recognised. Anything else in that calendar is left alone.
 - Deleting the calendar switches this off. Switching it off removes the events, and the calendar if nothing else is in it.
 
@@ -60,8 +60,22 @@ Bottles can also be added outside the routine, from the start screen.
 
 **Presets** are never added or suggested unasked. The suggestion row is a setting, off by default.
 
+**Profiles** (nothing shows until a second one is made)
+- Each is a routine of its own, for any purpose. The first one is called Personal and can be renamed.
+- Which one a day has: the one chosen for that date, else the one for that weekday, else the one in use. A weekday belongs to one profile.
+- Picking another on the start screen lasts until the next pick, or for that day only when a date or weekday decides.
+- A profile can have its own start time. Copying tasks into a new profile makes them separate tasks.
+- In Obsidian's routine note a profile is a `##` heading with its name. A heading that is no profile stays the writer's own, and its tasks belong to the first one.
+
+**App icon**
+- Four Icon Composer files, so iOS adds the glass, the clear and the tinted look itself. Automatic follows the Home Screen, Light and Dark keep their look, Glass is see-through.
+
 **Mornings**
-- A notification at the chosen time. Tapping it starts the routine.
+- Off until switched on, in the introduction or in Settings. The introduction shows once and can be skipped.
+- A notification at the start time says the routine is starting. The routine itself begins when the app is opened, so no time is lost while the phone lies there.
+- It can come back every 2 minutes until the app is opened. iOS has no such thing and keeps at most 64 notifications, so 30 are planned ahead (an hour) for each of the next two mornings, and 16 places are kept for to-dos. Every morning gets the first one, however long the app stays closed.
+- Opening the app at or after the start time answers them for that day.
+- Optionally, opening the app starts the routine: once a day, from an hour before the start time until four hours after. Not when it was opened for a to-do.
 - A "Start routine" action for Shortcuts, so an automation can open the app at a set time. The app shows how to set it up.
 - No alarm. iOS may refuse to open an app while the phone is locked; the notification covers that.
 
@@ -81,7 +95,7 @@ Bottles can also be added outside the routine, from the start screen.
 ## Structure
 
 - `Core/`: rules with no UI (run clock, repeats, water, reminder planning, saving). Tested on any machine with Swift.
-- `App/`: SwiftUI screens, notifications and the Shortcuts action. iOS 26 or later.
+- `App/`: SwiftUI screens, notifications and the Shortcuts action. Built with the iOS 27 tools; also runs on the version before.
 - Everything is stored in one JSON file on the phone, and in the two notes when a vault is connected. No account, no network. New values are optional in the file, so older files keep opening.
 
 ## Not in version 1
