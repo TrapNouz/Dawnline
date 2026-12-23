@@ -12,6 +12,7 @@ struct DawnlineApp: App {
     var body: some Scene {
         WindowGroup {
             RootView().environment(model).preferredColorScheme(TestSupport.colorScheme)
+                .task { if let pack = TestSupport.packFile() { model.openPack(pack) } }
         }
     }
 }
@@ -42,6 +43,7 @@ struct RootView: View {
                 case .bin: BinSheet()
                 case .preset(let preset):
                     NavigationStack { PresetPage(preset: preset).toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } } }
+                case .pack(let opened): OpenedPackSheet(opened: opened)
                 case .settings: SettingsView()
                 }
             }
@@ -50,8 +52,9 @@ struct RootView: View {
         .task(id: scenePhase) {
             if scenePhase == .active { await model.watchVault() } else if scenePhase == .background { model.closed() }
         }
-        // From one of Dawnline's events in Calendar.
+        // A pack from another app, or one of Dawnline's events in Calendar.
         .onOpenURL { url in
+            if url.isFileURL { return model.openPack(url) }
             guard let place = url.host(), url.scheme == "dawnline" else { return }
             model.open(place == "todo" ? .todo : .routine)
         }

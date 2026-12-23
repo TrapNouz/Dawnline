@@ -247,3 +247,65 @@ struct BottomBar: View {
         .sensoryFeedback(.selection, trigger: on)
     }
 }
+
+/// The six colours as badges to choose from.
+struct TintPicker: View {
+    @Binding var tint: Tint
+
+    var body: some View {
+        HStack {
+            ForEach(Tint.allCases, id: \.self) { option in
+                Button { tint = option } label: {
+                    ScallopShape(amount: option == tint ? 1 : 0).fill(option.ink).frame(width: 32, height: 32)
+                        .overlay { if option == tint { Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(option.fill) } }
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(option.label)
+                .accessibilityAddTraits(option == tint ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .tile()
+        .animation(.spring(duration: 0.35, bounce: 0.3), value: tint)
+        .sensoryFeedback(.selection, trigger: tint)
+    }
+}
+
+/// A task of a routine that is only looked at, such as one in a pack.
+struct TaskPreview: View {
+    let name: String
+    let symbol: String
+    let minutes: Int
+    var isWater = false
+    var detail: String?
+
+    var body: some View {
+        HStack(spacing: 14) {
+            let tint: Tint = isWater ? .blue : .orange
+            Badge(symbol: symbol, fill: tint.fill, ink: tint.ink)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(.body.weight(.medium)).foregroundStyle(Palette.ink)
+                if let detail { Text(detail).font(.subheadline).foregroundStyle(Palette.soft) }
+            }
+            Spacer(minLength: 8)
+            Text("\(minutes) min").foregroundStyle(Palette.soft).monospacedDigit()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension View {
+    /// The page colour with a little dawn at the top.
+    func dawnPage() -> some View {
+        background {
+            Palette.page
+                .overlay(alignment: .top) { LinearGradient(colors: [Palette.dawnTop, Palette.page], startPoint: .top, endPoint: .bottom).frame(height: 360) }
+                .ignoresSafeArea()
+        }
+    }
+}

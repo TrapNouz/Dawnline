@@ -652,7 +652,11 @@ private struct RoutineFields: Equatable {
 }
 
 private extension String {
-    var oneLine: String { components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces) }
+    /// A name as it stands in a note. "%%" would start a comment there and hide every line after it, so its signs are kept apart.
+    var oneLine: String {
+        components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: "%(?=%)", with: #"%\\"#, options: .regularExpression)
+    }
 }
 
 private extension BinItem {

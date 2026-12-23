@@ -53,6 +53,7 @@ struct SettingsView: View {
                         if model.data.usesProfiles { LabeledContent("Profiles", value: model.todaysProfile.name) } else { Text("Profiles") }
                     }
                     NavigationLink("Ready-made routines", destination: PresetList())
+                    NavigationLink("Packs", destination: PackList())
                     Toggle("Suggest routines", isOn: Binding(get: { model.data.suggestsPresets }, set: { on in model.change { $0.suggestsPresets = on } }))
                         .accessibilityIdentifier("suggestsPresets")
                 } header: {

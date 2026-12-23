@@ -7,7 +7,7 @@ final class AppModel {
     enum Page { case routine, todo }
 
     enum Sheet: Identifiable {
-        case newTask, editTask(RoutineTask), routine, profiles, newTodo(folder: UUID?), editTodo(TodoItem), editList(TodoList), editFolder(TodoFolder), bin, preset(RoutinePreset), settings
+        case newTask, editTask(RoutineTask), routine, profiles, newTodo(folder: UUID?), editTodo(TodoItem), editList(TodoList), editFolder(TodoFolder), bin, preset(RoutinePreset), pack(OpenedPack), settings
         var id: String {
             switch self {
             case .newTask: "newTask"
@@ -20,6 +20,7 @@ final class AppModel {
             case .editFolder(let folder): folder.id.uuidString
             case .bin: "bin"
             case .preset(let preset): preset.id
+            case .pack(let opened): opened.id.uuidString
             case .settings: "settings"
             }
         }
@@ -63,7 +64,7 @@ final class AppModel {
     @ObservationIgnored private var calendarTimer: Task<Void, Never>?
     @ObservationIgnored private var isSyncing = false
     @ObservationIgnored private var needsSync = false
-    @ObservationIgnored private var wasSentToTodo = false
+    @ObservationIgnored private var wasSentElsewhere = false
     @ObservationIgnored private let vault = VaultFiles()
     @ObservationIgnored private var vaultTask: Task<Void, Never>?
     @ObservationIgnored private var vaultTimer: Task<Void, Never>?
@@ -184,6 +185,12 @@ final class AppModel {
         return tasks.isEmpty ? "No tasks" : "\(tasks.count) \(tasks.count == 1 ? "task" : "tasks"), \(tasks.reduce(0) { $0 + $1.minutes }) min"
     }
 
+    /// A time of day, from minutes after midnight.
+    func timeText(_ minutes: Int) -> String {
+        let time = calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: .now) ?? .now
+        return time.formatted(date: .omitted, time: .shortened)
+    }
+
     /// "Mon Tue", in the order this calendar has them.
     func dayNames(_ weekdays: Set<Int>) -> String {
         let first = calendar.firstWeekday
@@ -196,22 +203,39 @@ final class AppModel {
         isJustOpened = false
         // A tapped notification or link arrives right after opening, and may want something else.
         try? await Task.sleep(for: .milliseconds(300))
-        guard data.hasSeenIntro, sheet == nil, !wasSentToTodo, data.startsOnOpening(at: .now, calendar: calendar) else { return }
+        guard data.hasSeenIntro, sheet == nil, !wasSentElsewhere, data.startsOnOpening(at: .now, calendar: calendar) else { return }
         withAnimation(.smooth) { startRoutine() }
     }
 
     /// The app is no longer on the screen.
     func closed() {
         isJustOpened = true
-        wasSentToTodo = false
+        wasSentElsewhere = false
         finishVault()
         finishCalendar()
     }
 
     /// From a link in Calendar or a notification.
     func open(_ place: Page) {
-        wasSentToTodo = place == .todo
+        wasSentElsewhere = place == .todo
         page = place
+    }
+
+    /// Someone opened a pack, here or in another app. Only shows it.
+    func openPack(_ url: URL) {
+        wasSentElsewhere = true
+        Task { sheet = .pack(OpenedPack(result: await PackFile.read(url))) }
+    }
+
+    func add(_ pack: Pack, routines: Set<Int>, to target: PackTarget) {
+        change { $0.add(pack, routines: routines, to: target) }
+        // Ends where the new tasks are.
+        if case .tasks(let profile, _) = target, profile == todaysProfile.id {
+            sheet = nil
+            page = .routine
+        } else {
+            sheet = data.hasSeenIntro ? .profiles : nil
+        }
     }
 
     /// Nil leaves everything as it was.

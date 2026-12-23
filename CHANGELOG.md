@@ -2,6 +2,7 @@
 
 ## 1.4.0
 
+- Packs: put your routines in a file and send it to anyone with Dawnline. Tapping a pack shows what is in it first; then its routines become profiles, join a routine you have, or replace one. Settings > Packs.
 - To-dos for later days wait in a new Upcoming section, sorted by day, and show in their folder by themselves on the day. The page moves on at midnight too.
 - Each folder can keep its later to-dos instead: Edit folder > Show upcoming tasks in this folder.
 - A routine can be paused. The task's time stands still, a timer shows how long the pause has lasted, and Resume goes on with the time that was left.
@@ -10,6 +11,7 @@
 - The routine page greets by the time of day: morning, afternoon or evening.
 - A button at the top of the to-do page chooses which sections show.
 - Lists can remove items when they are done, for groceries and the like. A ticked item leaves after 2 seconds; tap it again to keep it.
+- Fixed: a name with "%%" in it made the tasks after it double in a connected Obsidian vault.
 
 ## 1.3.0
 

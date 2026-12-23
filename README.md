@@ -6,6 +6,7 @@ An iPhone app that walks you through your morning one task at a time, with a to-
 - **Profiles:** separate routines for work, home or anything else. Switch by hand, by weekday, or for one date.
 - **Water:** a routine task that counts bottles towards a daily goal.
 - **Ready-made routines:** ten to choose from in Settings. They are only suggested on the start screen if you switch that on.
+- **Packs:** your routines in a file, to share with anyone who has Dawnline. You see what is in a pack before anything is added.
 - **To-do:** reminders, repeating to-dos and lists, sorted into folders that open like sections. Later ones wait in Upcoming until their day, and you choose which sections show.
 - **Apple's Reminders:** connect it, and each of its lists becomes a folder. Changes go both ways.
 - **Apple's Calendar:** today's events under your routine, with a word when the two would overlap, and your to-dos and mornings in a Dawnline calendar. Google and Outlook calendars on the iPhone work too.

@@ -644,6 +644,93 @@ final class DawnlineUITests: XCTestCase {
         shows("Drink water")
     }
 
+    // MARK: Packs
+
+    func testMakingAPack() {
+        launch("-profiles")
+        openSettings("Packs")
+        XCTAssertTrue(app.buttons["makePack"].waitForExistence(timeout: 5))
+        shot("94 no packs yet")
+        app.buttons["makePack"].tap()
+        typeName("Strong start")
+        shot("95 new pack")
+        let work = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Work'")).firstMatch
+        for _ in 0..<5 where !work.isHittable { app.swipeUp() }
+        work.tap()
+        XCTAssertTrue(work.isSelected)
+        shot("96 pack routines")
+        app.buttons["save"].tap()
+        // The page as others will see it.
+        XCTAssertTrue(app.buttons["sharePack"].waitForExistence(timeout: 5))
+        let personal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Personal'")).firstMatch
+        personal.tap()
+        shows("Breakfast")
+        shot("97 own pack")
+        app.buttons["sharePack"].tap()
+        // iOS shows what is sent, with its name.
+        let sent = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Strong start'"))
+        let sheet = app.otherElements["ActivityListView"].firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 20))
+        XCTAssertGreaterThan(sent.count, 0)
+        shot("98 sharing a pack")
+    }
+
+    func testOpeningAPack() {
+        launch("-pack")
+        shows("Train and rest")
+        shows("Made by Sam")
+        shot("99 opened pack")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Gym day'")).firstMatch.tap()
+        shows("Workout")
+        shot("A0 pack routine open")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Gym day'")).firstMatch.tap()
+        toggle("usesTimes").tap()
+        shot("A1 pack options")
+        app.buttons["addPack"].tap()
+        // Both are there, and what was there before stayed.
+        shows("Gym day")
+        shows("Rest day")
+        shows("Personal")
+        shot("A2 profiles from a pack")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["profileMenu"].waitForExistence(timeout: 5))
+    }
+
+    func testOnePackRoutineReplacesMine() {
+        launch("-pack", "-dark")
+        shows("Train and rest")
+        app.buttons["Add Gym day"].tap()
+        XCTAssertFalse(app.buttons["Add Gym day"].isSelected)
+        shot("A3 one routine chosen")
+        let target = app.buttons["packTarget"].firstMatch
+        for _ in 0..<3 where !target.isHittable { app.swipeUp() }
+        target.tap()
+        app.buttons["My routine"].firstMatch.tap()
+        toggle("replaces").tap()
+        shot("A4 replace")
+        app.buttons["addPack"].tap()
+        app.buttons["Replace"].firstMatch.tap()
+        shows("5 tasks, 46 min")
+        XCTAssertFalse(app.buttons["profileMenu"].exists)
+    }
+
+    func testAPackFillsAnEmptyRoutine() {
+        launch("-empty", "-pack")
+        shows("Train and rest")
+        app.buttons["Add Rest day"].tap()
+        XCTAssertEqual(app.buttons["addPack"].label, "Add to my routine")
+        app.buttons["addPack"].tap()
+        shows("7 tasks, 84 min")
+    }
+
+    func testAFileThatIsNoPack() {
+        launch("-badPack")
+        shows("This pack can't be opened")
+        shot("A5 not a pack")
+        app.buttons["Close"].tap()
+        shows("5 tasks, 34 min")
+    }
+
     func testChoosingAnIcon() {
         launch()
         openSettings("App icon")

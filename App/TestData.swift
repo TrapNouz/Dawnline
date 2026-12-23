@@ -86,6 +86,21 @@ extension TestSupport {
 }
 
 extension TestSupport {
+    /// A pack to open right away, as if it was tapped in Messages. "-badPack" is a file that only looks like one.
+    static func packFile() -> URL? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard isOn, arguments.contains("-pack") || arguments.contains("-badPack") else { return nil }
+        let run = RoutinePreset.all.first { $0.id == "gym" }?.makeTasks() ?? [], rest = RoutinePreset.all.first { $0.id == "calm" }?.makeTasks() ?? []
+        let pack = Pack(name: "Train and rest", about: "Three gym mornings a week, and quiet ones in between.", author: "Sam", symbol: "dumbbell.fill", tint: .green, routines: [
+            Pack.Routine(name: "Gym day", symbol: "dumbbell.fill", weekdays: [2, 4, 6], start: 390, tasks: run),
+            Pack.Routine(name: "Rest day", symbol: "leaf.fill", tasks: rest)
+        ])
+        guard arguments.contains("-badPack") else { return try? PackFile(pack: pack).write() }
+        let file = URL.temporaryDirectory.appending(path: "Holiday.dawnline")
+        try? Data("not a pack".utf8).write(to: file)
+        return file
+    }
+
     /// A small vault to connect in the interface tests, where no one can pick a folder. Nil in normal launches.
     static func vault() -> URL? {
         guard isOn else { return nil }

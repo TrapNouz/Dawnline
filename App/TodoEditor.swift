@@ -108,7 +108,7 @@ struct TodoEditor: View {
                         .controlSize(.large)
                     }
                     IconPicker(name: name, icon: $icon)
-                    colours
+                    TintPicker(tint: $tint)
                     switch kind {
                     case .todo:
                         schedule
@@ -130,27 +130,6 @@ struct TodoEditor: View {
         }
         .onChange(of: kind) { icon.update(name: name, fallback: kind.fallback) }
         .onChange(of: name) { icon.update(name: name, fallback: kind.fallback) }
-    }
-
-    private var colours: some View {
-        HStack {
-            ForEach(Tint.allCases, id: \.self) { option in
-                Button { tint = option } label: {
-                    ScallopShape(amount: option == tint ? 1 : 0).fill(option.ink).frame(width: 32, height: 32)
-                        .overlay { if option == tint { Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(option.fill) } }
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(option.label)
-                .accessibilityAddTraits(option == tint ? .isSelected : [])
-            }
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
-        .tile()
-        .animation(.spring(duration: 0.35, bounce: 0.3), value: tint)
-        .sensoryFeedback(.selection, trigger: tint)
     }
 
     private var scheduleCount: Int { hasDate ? (hasTime ? 6 : 5) : 1 }

@@ -53,6 +53,26 @@ struct Bench {
     func todo(_ title: String) -> TodoItem? { data.todos.first { $0.title == title } }
 }
 
+@Suite struct CommentSignTests {
+    /// "%%" starts a comment in Obsidian. In a name it once hid every line after it, and Dawnline added those again at each sync.
+    @Test func commentSignsInNamesHideNothing() {
+        let folder = TodoFolder(name: "50%% off")
+        var inside = TodoItem(title: "Buy %% shoes")
+        inside.folderID = folder.id
+        var data = AppData(todos: [TodoItem(title: "%%"), TodoItem(title: "After"), inside])
+        data.folders = [folder]
+        data.lists = [TodoList(name: "List %%", entries: [ListEntry(title: "%% one"), ListEntry(title: "Two")])]
+        var bench = Bench(data)
+        for _ in 0..<3 { bench.sync() }
+        #expect(bench.data.todos.map(\.title) == ["%%", "After", "Buy %% shoes"])
+        #expect(bench.data.folders.map(\.name) == ["50%% off"] && bench.data.todos[2].folderID == folder.id)
+        #expect(bench.data.lists.map(\.name) == ["List %%"] && bench.data.lists[0].entries.map(\.title) == ["%% one", "Two"])
+        bench.edit("- [ ] After", "- [x] After")
+        bench.sync()
+        #expect(bench.todo("After")?.isDone == true)
+    }
+}
+
 @Suite struct VaultNoteTests {
     @Test(arguments: [
         "", "\n", "Just text", "- [ ] One\n- [x] Two  \n", "# A\r\n\r\n- [ ] Windows\r\n", "---\ntags: [a]\n---\n- [ ] x ^abc\n",
