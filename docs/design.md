@@ -102,6 +102,7 @@ Bottles can also be added outside the routine, from the start screen.
 - From Google: scalloped badges, a rippling progress line, tinted buttons that change shape when pressed, lists as connected tiles.
 - The sun moves along the horizon as the timer, and the sky brightens through the morning.
 - Follows light and dark mode, text size and Reduce Motion.
+- Motion: the routine is one page all along. Its words and buttons change in place, and the sun glides to where it belongs next. The two pages lie side by side. What changes behind a sheet waits until the sheet is out of the way. With Reduce Motion everything only fades.
 
 ## Approaches considered
 

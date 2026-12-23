@@ -77,6 +77,11 @@ import Testing
         #expect(min(new, 1 - new) < 0.04)
     }
 
+    @Test func theMoonFillsFromTheOtherSideInTheSouth() {
+        #expect(sky("Australia/Sydney", 12, 21, 1).isMoonMirrored)
+        #expect(!sky("America/Toronto", 12, 21, 1).isMoonMirrored)
+    }
+
     @Test func zonesWithoutACityStillWork() {
         #expect(sky("UTC", 3, 21, 12).phase == .day)
         #expect(sky("UTC", 3, 21, 0).phase == .night)

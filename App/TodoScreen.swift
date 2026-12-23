@@ -4,7 +4,10 @@ import DawnlineCore
 struct TodoScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var showsDone = false
+    @State private var position: ScrollPosition
+
+    /// `start` is how far down the page was when it was last left.
+    init(start: Double) { _position = State(initialValue: start > 1 ? ScrollPosition(y: start) : ScrollPosition(edge: .top)) }
 
     var body: some View {
         // Reading the day makes the page sort itself again at midnight.
@@ -54,6 +57,8 @@ struct TodoScreen: View {
                 .padding(.bottom, 24)
             }
         }
+        .scrollPosition($position)
+        .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in model.todoScroll = y }
         .scrollIndicators(.hidden)
         .coversStatusBar()
         .background {
@@ -96,8 +101,8 @@ struct TodoScreen: View {
         if shown.contains(.upcoming) { UpcomingSection(items: sections.upcoming).id(TodoPart.upcoming) }
         if shown.contains(.done) {
             VStack(alignment: .leading, spacing: 10) {
-                FoldingTitle(title: "Done", count: sections.done.count, isOpen: showsDone) { showsDone.toggle() }
-                if showsDone { rows(sections.done).transition(.unfold(0, reduceMotion: reduceMotion)) }
+                FoldingTitle(title: "Done", count: sections.done.count, isOpen: model.showsDone) { model.showsDone.toggle() }
+                if model.showsDone { rows(sections.done).transition(.unfold(0, reduceMotion: reduceMotion)) }
             }
         }
     }

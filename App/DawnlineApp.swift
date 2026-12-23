@@ -85,7 +85,7 @@ struct RootView: View {
         ZStack {
             switch model.page {
             case .routine: RoutineScreen().transition(reduceMotion ? .opacity : .move(edge: .leading))
-            case .todo: TodoScreen().transition(reduceMotion ? .opacity : .move(edge: .trailing))
+            case .todo: TodoScreen(start: model.todoScroll).transition(reduceMotion ? .opacity : .move(edge: .trailing))
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { BottomBar() }

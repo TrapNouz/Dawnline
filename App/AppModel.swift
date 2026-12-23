@@ -73,6 +73,9 @@ final class AppModel {
     /// The app was opened and has not yet looked whether to start the routine.
     @ObservationIgnored private var isJustOpened = true
     /// Items ticked a moment ago in a list that removes them, and until when they stay.
+    /// How the to-do page was left, for when it is shown again.
+    @ObservationIgnored var todoScroll = 0.0
+    var showsDone = false
     @ObservationIgnored private var leaving: [UUID: Date] = [:]
     /// Changes at midnight, so whatever is sorted by day moves by itself while the app is open.
     private(set) var today = Calendar.current.startOfDay(for: .now)

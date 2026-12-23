@@ -349,6 +349,23 @@ final class DawnlineUITests: XCTestCase {
         shows("clean my clothes and walk the dog")
     }
 
+    func testTheTodoPageStaysWhereItWas() {
+        launch("-todo", "-upcoming")
+        let list = app.staticTexts["Groceries"].firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 10))
+        let top = list.frame.minY
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1.5)
+        let left = list.frame.minY
+        XCTAssertLessThan(left, top - 20, "the page must be long enough to scroll")
+        app.buttons["Routine"].tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        app.buttons["To-do"].tap()
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(list.frame.minY, left, accuracy: 3)
+    }
+
     // MARK: Films, to watch how things move
 
     func testMotionOfTheRoutine() {
