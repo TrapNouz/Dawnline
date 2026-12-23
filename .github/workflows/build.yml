@@ -10,6 +10,10 @@ on:
         description: Only draw the app icons, to look at them
         default: false
         type: boolean
+      only:
+        description: Run only these app tests (names with spaces between), and build no app
+        default: ''
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -53,7 +57,7 @@ jobs:
   build:
     if: ${{ !inputs.icons_only }}
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
@@ -69,6 +73,7 @@ jobs:
       - name: Generate the Xcode project
         run: brew install xcodegen && xcodegen generate
       - name: Test the core rules
+        if: ${{ !inputs.only }}
         run: swift test --parallel
       - name: Pick a simulator
         run: |
@@ -95,7 +100,14 @@ jobs:
           xcodebuild build-for-testing -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
             -derivedDataPath TestBuild CODE_SIGNING_ALLOWED=NO
       - name: Run the app tests
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
+          CHOSEN=()
+          for name in $ONLY; do
+            [[ "$name" =~ ^[A-Za-z0-9]+$ ]] || { echo "Not a test name: $name"; exit 1; }
+            CHOSEN+=("-only-testing:DawnlineUITests/DawnlineUITests/$name")
+          done
           xcrun simctl bootstatus "$SIMULATOR" -b
           xcrun simctl status_bar "$SIMULATOR" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
           # Some tests use Apple's Reminders and Calendar for real, so the app is allowed in beforehand.
@@ -107,7 +119,7 @@ jobs:
           xcrun simctl privacy "$SIMULATOR" grant reminders app.dawnline.ios
           xcrun simctl privacy "$SIMULATOR" grant calendar app.dawnline.ios
           xcodebuild test-without-building -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
-            -derivedDataPath TestBuild -parallel-testing-enabled NO -resultBundlePath TestResults.xcresult CODE_SIGNING_ALLOWED=NO
+            -derivedDataPath TestBuild -parallel-testing-enabled NO -resultBundlePath TestResults.xcresult CODE_SIGNING_ALLOWED=NO ${CHOSEN[@]+"${CHOSEN[@]}"}
       - name: Export the screenshots
         if: always()
         run: |
@@ -142,12 +154,14 @@ jobs:
           path: Screenshots
           if-no-files-found: ignore
       - name: Build the unsigned app
+        if: ${{ !inputs.only }}
         run: |
           xcodebuild build -project Dawnline.xcodeproj -scheme Dawnline -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
             MARKETING_VERSION="$APP_VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
       - name: Package the IPA
+        if: ${{ !inputs.only }}
         run: |
           mkdir -p staging/Payload
           ditto build/Build/Products/Release-iphoneos/Dawnline.app staging/Payload/Dawnline.app
@@ -161,6 +175,7 @@ jobs:
               print(*(i.get(k) for k in ("SizeOnDisk", "Name", "AssetType", "Idiom", "Scale", "PixelWidth", "Appearance", "Compression")))' || true
           cd staging && /usr/bin/zip -qry "../Dawnline-$APP_VERSION.ipa" Payload
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.only }}
         with:
           name: Dawnline-${{ env.APP_VERSION }}-unsigned-IPA
           path: '*.ipa'

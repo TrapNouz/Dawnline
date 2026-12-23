@@ -45,6 +45,7 @@ final class DawnlineUITests: XCTestCase {
             let button = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch
             XCTAssertTrue(button.waitForExistence(timeout: 5), "\(row) is not in the settings")
             button.tap()
+            XCTAssertTrue(app.navigationBars[row].buttons["Done"].waitForExistence(timeout: 5), "\(row) has no Done to close the settings")
         }
     }
 
@@ -537,6 +538,98 @@ final class DawnlineUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
     }
 
+    func testMotionOfTheTodoPage() {
+        launch("-motion", "-todo", "-upcoming")
+        XCTAssertTrue(app.buttons["sectionMenu"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        folder("Personal").tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["sectionMenu"].tap()
+        XCTAssertTrue(app.buttons["Folders"].waitForExistence(timeout: 5))
+        app.buttons["Folders"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["Folders"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.95)).tap()
+        Thread.sleep(forTimeInterval: 1)
+        app.swipeUp()
+        app.buttons["Upcoming"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["Upcoming"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    /// Pages grow out of their buttons. Those must still be there and work after each way of closing.
+    func testMotionOfPagesFromTheirButtons() {
+        launch("-motion", "-todo", "-folders", "-bin")
+        let add = app.buttons["addButton"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        for _ in 0..<2 {
+            add.tap()
+            XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5))
+            Thread.sleep(forTimeInterval: 1.2)
+            pullDown(to: 0.16)
+            Thread.sleep(forTimeInterval: 0.8)
+            XCTAssertTrue(app.buttons["save"].isHittable, "a small pull leaves it open")
+            pullDown()
+            XCTAssertTrue(app.buttons["save"].waitForNonExistence(timeout: 5), "pulling down closes the page")
+            Thread.sleep(forTimeInterval: 1.2)
+            XCTAssertTrue(add.isHittable)
+        }
+        app.staticTexts["Send the invoice"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1.2)
+        pullDown()
+        XCTAssertTrue(app.buttons["save"].waitForNonExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1.2)
+        app.buttons["bin"].tap()
+        Thread.sleep(forTimeInterval: 1.8)
+        pullDown()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["Routine"].tap()
+        XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1.2)
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForNonExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1.2)
+        XCTAssertTrue(app.buttons["Settings"].isHittable)
+        shot("C1 after closing every page")
+    }
+
+    private func pullDown(to end: CGFloat = 0.9) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.11))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: end)))
+    }
+
+    func testAPackThatArrivesWhileSettingsIsOpen() {
+        launch("-pack", "-later")
+        XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 10))
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        shows("Train and rest")
+        XCTAssertFalse(app.navigationBars["Settings"].exists)
+    }
+
+    func testMotionOfTheStartPage() {
+        launch("-motion", "-profiles")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["profileMenu"].tap()
+        app.buttons["Work"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 2)
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Set a start time'")).firstMatch
+        card.tap()
+        turnOn("startTime")
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["Done"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(card.exists)
+    }
+
     /// Every icon in pictures, to see that they look right next to each other.
     func testLookingThroughAllIcons() {
         launch("-empty")
@@ -732,7 +825,6 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertEqual(toggle("addRoutine").value as? String, "0", "the routine is a choice of its own")
         turnOn("addRoutine")
         shot("52 calendar settings")
-        app.navigationBars.buttons.firstMatch.tap()
         app.buttons["Done"].tap()
         shows("If you start now, Team meeting begins before your routine ends.")
         app.swipeUp()

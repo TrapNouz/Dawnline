@@ -202,10 +202,13 @@ public struct DataFile: Sendable {
     public let url: URL
     public init(url: URL) { self.url = url }
 
-    /// Nil when nothing was saved yet. A file that can't be read is set aside, never overwritten.
+    /// The file is there, but iOS does not give it out, such as before the phone was unlocked once. It may be fine later.
+    public struct Locked: Error {}
+
+    /// Nil when nothing was saved yet. A file that can't be understood is set aside, never overwritten.
     public func load() throws -> AppData? {
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-        let bytes = try Data(contentsOf: url)
+        guard let bytes = try? Data(contentsOf: url) else { throw Locked() }
         do {
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .custom { decoder in
@@ -217,10 +220,15 @@ public struct DataFile: Sendable {
             }
             return try decoder.decode(AppData.self, from: bytes)
         } catch {
-            let aside = url.deletingPathExtension().appendingPathExtension("unreadable-\(Int(Date().timeIntervalSince1970)).json")
-            try FileManager.default.moveItem(at: url, to: aside)
+            try setAside()
             throw error
         }
+    }
+
+    /// Keeps the file under another name, so a new one can be started.
+    public func setAside() throws {
+        let aside = url.deletingPathExtension().appendingPathExtension("unreadable-\(Int(Date().timeIntervalSince1970)).json")
+        try FileManager.default.moveItem(at: url, to: aside)
     }
 
     public func save(_ data: AppData) throws {

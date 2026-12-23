@@ -14,6 +14,23 @@ private func days(_ n: Int) -> Date { calendar.date(byAdding: .day, value: n, to
     private let milk = TodoItem(title: "Buy milk", notes: "Oat", due: now, hasTime: true, reminds: true, repeats: .weekly)
     private let packing = TodoList(name: "Packing", entries: [ListEntry(title: "Socks", isDone: true)])
 
+    @Test func savingSomethingThatIsInTheBinTakesItOut() {
+        var data = AppData(todos: [milk], lists: [packing])
+        data.throwAway(milk.id, at: now)
+        data.throwAway(packing.id, at: now)
+        data.save(milk)
+        data.save(packing)
+        #expect(data.todos == [milk])
+        #expect(data.lists == [packing])
+        #expect(data.bin.isEmpty)
+        var renamed = milk
+        renamed.title = "Buy oat milk"
+        data.todos[0].vaultID = "abc"
+        data.save(renamed)
+        #expect(data.todos.map(\.title) == ["Buy oat milk"])
+        #expect(data.todos[0].vaultID == "abc")
+    }
+
     @Test func throwingAwayAndRestoringKeepsEverything() {
         var data = AppData(todos: [milk], lists: [packing])
         data.throwAway(milk.id, at: now)

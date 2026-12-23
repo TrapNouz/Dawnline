@@ -1,18 +1,27 @@
 import EventKit
 import SwiftUI
 import UserNotifications
+import DawnlineCore
 
 @main
 struct DawnlineApp: App {
     private let notifications = NotificationDelegate()
     @State private var model = AppModel.shared
 
-    init() { UNUserNotificationCenter.current().delegate = notifications }
+    init() {
+        UNUserNotificationCenter.current().delegate = notifications
+        // Ready before the first editor opens.
+        Task.detached(priority: .utility) { IconCatalog.prepare() }
+    }
 
     var body: some Scene {
         WindowGroup {
             RootView().environment(model).preferredColorScheme(TestSupport.colorScheme)
-                .task { if let pack = TestSupport.packFile() { model.openPack(pack) } }
+                .task {
+                    guard let pack = TestSupport.packFile() else { return }
+                    if TestSupport.opensPackLater { try? await Task.sleep(for: .seconds(6)) }
+                    model.openPack(pack)
+                }
         }
     }
 }
@@ -21,37 +30,19 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var pageSpace
 
     var body: some View {
         @Bindable var model = model
         Group {
-            if model.data.hasSeenIntro { screens } else { IntroView() }
+            if model.isLocked { Palette.page.ignoresSafeArea() } else if model.data.hasSeenIntro { screens } else { IntroView() }
         }
         .transition(.opacity)
         .tint(Palette.tick)
         .overlay { FlightLayer(trash: model.trash) }
-        .sheet(item: $model.sheet) { sheet in
-            Group {
-                switch sheet {
-                case .newTask: TaskEditor(task: nil, profile: model.todaysProfile.id)
-                case .editTask(let task): TaskEditor(task: task)
-                case .routine: RoutineEditor()
-                case .profiles: NavigationStack { ProfileList().toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } } }
-                case .newTodo(let folder): TodoEditor(folderID: folder)
-                case .editTodo(let item): TodoEditor(item: item)
-                case .editList(let list): TodoEditor(list: list)
-                case .editFolder(let folder): TodoEditor(folder: folder)
-                case .bin: BinSheet()
-                case .preset(let preset):
-                    NavigationStack { PresetPage(preset: preset).toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } } }
-                case .pack(let opened): OpenedPackSheet(opened: opened)
-                case .settings: SettingsView()
-                case .startTime: NavigationStack { StartTimePage() }
-                }
-            }
-            .tint(Palette.tick)
-            .showsProblems(when: true)
-        }
+        .environment(\.pageSpace, pageSpace)
+        .fullScreenCover(item: sheet(growing: true)) { page($0) }
+        .sheet(item: sheet(growing: false)) { page($0) }
         .task(id: scenePhase) {
             if scenePhase == .active { await model.watchVault() } else if scenePhase == .background { model.closed() }
         }
@@ -62,8 +53,7 @@ struct RootView: View {
             model.open(place == "todo" ? .todo : .routine)
         }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: DispatchQueue.main)) { _ in
-            Task { await model.syncReminders() }
-            Task { await model.refreshCalendar() }
+            model.storeChanged()
         }
         // Under an open sheet iOS can't show it, so the sheet does that then.
         .showsProblems(when: model.sheet == nil)
@@ -79,6 +69,39 @@ struct RootView: View {
                 try? await Task.sleep(for: .milliseconds(250))
             }
         }
+    }
+
+    /// What grows out of a button fills the screen: iOS lets a sheet that grows jump up when it is let go while being pulled down.
+    /// With Reduce Motion nothing grows, and everything is a sheet.
+    private func sheet(growing: Bool) -> Binding<AppModel.Sheet?> {
+        Binding {
+            model.sheet.flatMap { ($0.hasOrigin && !reduceMotion) == growing ? $0 : nil }
+        } set: { if $0 == nil { model.sheet = nil } }
+    }
+
+    private func page(_ sheet: AppModel.Sheet) -> some View {
+        Group {
+            switch sheet {
+            case .newTask: TaskEditor(task: nil, profile: model.todaysProfile.id)
+            case .editTask(let task): TaskEditor(task: task)
+            case .routine: RoutineEditor()
+            case .profiles: NavigationStack { ProfileList().toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } } }
+            case .newTodo(let folder): TodoEditor(folderID: folder)
+            case .editTodo(let item): TodoEditor(item: item)
+            case .editList(let list): TodoEditor(list: list)
+            case .editFolder(let folder): TodoEditor(folder: folder)
+            case .bin: BinSheet()
+            case .preset(let preset):
+                NavigationStack { PresetPage(preset: preset).toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } } }
+            case .pack(let opened): OpenedPackSheet(opened: opened)
+            case .settings: SettingsView()
+            case .startTime: NavigationStack { StartTimePage() }
+            }
+        }
+        .tint(Palette.tick)
+        .showsProblems(when: true)
+        .environment(\.pageSpace, nil)
+        .growsOutOf(sheet.id, in: reduceMotion || !sheet.hasOrigin ? nil : pageSpace)
     }
 
     private var screens: some View {
@@ -129,4 +152,6 @@ enum TestSupport {
         return calendar.date(bySettingHour: hour, minute: 0, second: 0, of: .now)
     }
     static var page: AppModel.Page { has("-todo") ? .todo : .routine }
+    /// The pack arrives while a page is open.
+    static var opensPackLater: Bool { isOn && has("-later") }
 }

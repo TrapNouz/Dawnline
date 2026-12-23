@@ -102,6 +102,7 @@ struct PresetSuggestions: View {
                             .background(Palette.quiet.opacity(0.6), in: .rect(cornerRadius: 26))
                         }
                         .buttonStyle(.press(0.95))
+                        .opensPage(preset.id)
                     }
                 }
             }

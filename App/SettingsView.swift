@@ -13,11 +13,11 @@ struct SettingsView: View {
                 Section {
                     row("Start time", "When your routine should begin", "bell.fill", .orange, value: Text(model.data.morning.reminds ? model.timeText(startMinutes) : "Off")) { StartTimePage() }
                     row("Routine", "Cooldown, profiles and packs", "sunrise.fill", .orange) { RoutineSettings() }
-                    row("Bin", "Deleted to-dos and lists", "trash.fill", .green, value: Text("\(model.data.bin.count)")) { BinPage() }
+                    row("Bin", "Deleted to-dos and lists", "trash.fill", .green, value: Text("\(model.data.bin.count)")) { BinPage().closesSettings() }
                 }
                 Section {
                     row("Connections", "Calendar, Reminders and Obsidian", "link", .violet, value: Text(connections)) { ConnectionsPage() }
-                    row("App icon", "Choose how Dawnline looks", "app.fill", .blue, value: Text((AppIcon.current ?? .dark).title)) { AppIconPage() }
+                    row("App icon", "Choose how Dawnline looks", "app.fill", .blue, value: Text((AppIcon.current ?? .dark).title)) { AppIconPage().closesSettings() }
                     row("About", "Version and privacy", "info", .gray) { AboutPage() }
                 }
             }
@@ -29,7 +29,7 @@ struct SettingsView: View {
     private var startMinutes: Int { model.todaysProfile.minutes ?? model.data.morning.minutes }
 
     private var connections: String {
-        if model.eventsBlocked || model.vaultProblem != nil { return "Needs attention" }
+        if model.eventsBlocked || model.remindersBlocked || model.vaultProblem != nil { return "Needs attention" }
         let count = [model.data.events.isOn || model.data.events.addsTasks, model.data.reminders.isOn, model.data.vault != nil].filter { $0 }.count
         return count == 0 ? "Off" : "\(count) on"
     }
@@ -55,8 +55,11 @@ private extension View {
     func settingsPage(_ title: LocalizedStringKey) -> some View {
         navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { CloseButton() } }
+            .closesSettings()
     }
+
+    /// For the pages that are also shown elsewhere, or have a title of their own.
+    func closesSettings() -> some View { toolbar { ToolbarItem(placement: .confirmationAction) { CloseButton() } } }
 }
 
 /// Closes the settings from any page, where `dismiss` would only go back.
@@ -116,7 +119,7 @@ struct StartTimePage: View {
             }
             NotificationsOff()
             Section {
-                NavigationLink("Open by itself", destination: ShortcutGuide())
+                NavigationLink("Open by itself", destination: ShortcutGuide().closesSettings())
             } footer: {
                 Text("Use Apple's Shortcuts app to open Dawnline at a set time.")
             }
@@ -132,6 +135,7 @@ struct StartTimePage: View {
         var text = "On days that have tasks, a notification tells you it's time. Tap it, and your routine starts."
         if morning.repeats { text += " It comes back every 2 minutes, for up to an hour, until you open Dawnline." }
         if morning.startsOnOpen { text += " Opening the app yourself starts it too, from an hour before until 4 hours after." }
+        for profile in model.data.allProfiles { if let minutes = profile.minutes { text += " \(profile.name) has its own start time: \(model.timeText(minutes))." } }
         return text
     }
 }
@@ -148,12 +152,12 @@ private struct RoutineSettings: View {
                 Text("The cooldown is the break between two tasks. While your routine is paused, a notification comes every 5 minutes, for up to 2 hours, until you go on.")
             }
             Section {
-                NavigationLink { ProfileList() } label: {
+                NavigationLink { ProfileList().closesSettings() } label: {
                     // With an empty value VoiceOver would have no name for the row.
                     if model.data.usesProfiles { LabeledContent("Profiles", value: model.todaysProfile.name) } else { Text("Profiles") }
                 }
-                NavigationLink("Packs", destination: PackList())
-                NavigationLink("Ready-made routines", destination: PresetList())
+                NavigationLink("Packs", destination: PackList().closesSettings())
+                NavigationLink("Ready-made routines", destination: PresetList().closesSettings())
             }
             Section {
                 Toggle("Suggest routines", isOn: model.setting(\.suggestsPresets).animation(.smooth)).accessibilityIdentifier("suggestsPresets")
@@ -171,11 +175,11 @@ private struct ConnectionsPage: View {
     var body: some View {
         Form {
             Section {
-                NavigationLink { CalendarPage() } label: {
+                NavigationLink { CalendarPage().closesSettings() } label: {
                     LabeledContent("Calendar", value: model.eventsBlocked ? "Needs attention" : model.data.events.isOn || model.data.events.addsTasks ? "On" : "Off")
                 }
-                NavigationLink { RemindersPage() } label: { LabeledContent("Reminders", value: model.data.reminders.isOn ? "On" : "Off") }
-                NavigationLink { ObsidianPage() } label: {
+                NavigationLink { RemindersPage().closesSettings() } label: { LabeledContent("Reminders", value: model.remindersBlocked ? "Needs attention" : model.data.reminders.isOn ? "On" : "Off") }
+                NavigationLink { ObsidianPage().closesSettings() } label: {
                     LabeledContent("Obsidian", value: model.vaultProblem != nil ? "Needs attention" : model.data.vault?.name ?? "Off")
                 }
             } footer: {

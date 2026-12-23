@@ -108,6 +108,7 @@ struct ProfileList: View {
 /// Adds or changes a profile.
 struct ProfileEditor: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
 
     private let original: RoutineProfile?
@@ -205,15 +206,17 @@ struct ProfileEditor: View {
                     .padding(.horizontal, 18)
                     .frame(minHeight: 56)
                     .tile(0, of: hasOwnTime ? 2 : 1)
+                    .zIndex(1)
                 if hasOwnTime {
                     DatePicker("Start time", selection: $minutes.time(in: model.calendar), displayedComponents: .hourAndMinute)
                         .padding(.horizontal, 18)
                         .frame(minHeight: 56)
                         .tile(1, of: 2)
+                        .transition(.unfold(0, reduceMotion: reduceMotion))
                 }
             }
             if hasOwnTime, !model.data.morning.reminds {
-                Text("Works once it is on in Settings › Start time.").font(.subheadline).foregroundStyle(Palette.soft).padding(.horizontal, 18)
+                Text("Works once it is on in Settings › Start time.").font(.subheadline).foregroundStyle(Palette.soft).padding(.horizontal, 18).transition(.settle(reduceMotion))
             }
         }
         .foregroundStyle(Palette.ink)

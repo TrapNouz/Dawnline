@@ -49,7 +49,20 @@ struct TileShape {
     }
 }
 
+extension EnvironmentValues {
+    /// Joins a page to the button it grows out of. Nil inside a page, which has no buttons like that.
+    @Entry var pageSpace: Namespace.ID?
+}
+
 extension View {
+    /// The page with this id grows out of here, and goes back in here. `fill` is the button's own colour, if it isn't see-through.
+    func opensPage(_ id: String, radius: CGFloat = 26, fill: Color = .clear) -> some View { modifier(PageOrigin(id: id, radius: radius, fill: fill)) }
+
+    /// `space` is nil when the page should just slide up.
+    @ViewBuilder func growsOutOf(_ id: String, in space: Namespace.ID?) -> some View {
+        if let space { navigationTransition(.zoom(sourceID: id, in: space)) } else { self }
+    }
+
     func tile(_ index: Int = 0, of count: Int = 1, single: Bool = false) -> some View {
         frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.tile, in: TileShape.make(index: index, count: count, single: single))
@@ -57,6 +70,24 @@ extension View {
 
     func sectionTitle() -> some View {
         font(.title3.weight(.semibold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// iOS hides what a page grows out of while the page is open, and some versions forget to show it again.
+/// So that is a copy behind the button, never the button itself.
+private struct PageOrigin: ViewModifier {
+    @Environment(\.pageSpace) private var space
+    let id: String
+    let radius: CGFloat
+    let fill: Color
+
+    func body(content: Content) -> some View {
+        content.background {
+            if let space {
+                // Not quite clear: iOS doesn't find an empty view, and lets the page grow out of the middle of the screen.
+                Palette.tile.opacity(0.01).matchedTransitionSource(id: id, in: space) { $0.background(fill).clipShape(.rect(cornerRadius: radius)) }
+            }
+        }
     }
 }
 
@@ -222,6 +253,7 @@ struct BottomBar: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.press(0.9))
+            .opensPage(model.page == .routine ? "newTask" : "newTodo", radius: 22, fill: Palette.add)
             .accessibilityLabel(model.page == .routine ? "Add a task" : "Add a to-do")
             .accessibilityIdentifier("addButton")
         }
@@ -248,6 +280,30 @@ struct BottomBar: View {
         .buttonStyle(.press(0.94))
         .accessibilityAddTraits(on ? .isSelected : [])
         .sensoryFeedback(.selection, trigger: on)
+    }
+}
+
+/// A switch that has to wait for iOS, such as for a permission. It stays where it was put until the answer is there.
+struct WaitingToggle: View {
+    let title: LocalizedStringKey
+    let isOn: Bool
+    let set: @MainActor (Bool) async -> Void
+    @State private var wanted: Bool?
+
+    init(_ title: LocalizedStringKey, isOn: Bool, set: @escaping @MainActor (Bool) async -> Void) {
+        self.title = title
+        self.isOn = isOn
+        self.set = set
+    }
+
+    var body: some View {
+        Toggle(title, isOn: Binding(get: { wanted ?? isOn }, set: { new in
+            wanted = new
+            Task {
+                await set(new)
+                withAnimation(.smooth) { wanted = nil }
+            }
+        }))
     }
 }
 

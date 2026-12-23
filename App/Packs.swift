@@ -175,6 +175,7 @@ struct OwnPackPage: View {
 /// Makes a pack or changes one.
 struct PackEditor: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
 
     private let original: OwnPack?
@@ -216,7 +217,7 @@ struct PackEditor: View {
                     TintPicker(tint: $tint)
                     words
                     if choices.count > 1 { routines }
-                    if haveTimes { times }
+                    if haveTimes { times.transition(.settle(reduceMotion)) }
                     if let original { deleteButton(original) }
                 }
                 .padding(16)
@@ -431,6 +432,7 @@ struct OpenedPackSheet: View {
 
 private struct AddPackPage: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let pack: Pack
     @State private var chosen: Set<Int> = []
     /// Nil makes a new profile.
@@ -449,7 +451,7 @@ private struct AddPackPage: View {
             VStack(spacing: 24) {
                 PackHeader(pack: pack)
                 PackRoutines(routines: pack.routines, chosen: $chosen)
-                if !picked.isEmpty { options }
+                if !picked.isEmpty { options.transition(.settle(reduceMotion)) }
             }
             .padding(16)
         }
@@ -475,6 +477,7 @@ private struct AddPackPage: View {
         }
         .animation(.smooth(duration: 0.3), value: chosen)
         .animation(.smooth(duration: 0.3), value: target)
+        .animation(.smooth(duration: 0.3), value: usesTimes)
     }
 
     private var taskCount: String {
@@ -511,15 +514,17 @@ private struct AddPackPage: View {
                     .padding(.trailing, 8)
                     .frame(minHeight: 56)
                     .tile(0, of: count)
+                    .zIndex(1)
+                    .transition(.settle(reduceMotion))
                 }
                 if isTaken {
-                    Toggle("Replace what's there", isOn: $replaces).padding(.horizontal, 18).frame(minHeight: 56).tile(count - 1, of: count).accessibilityIdentifier("replaces")
+                    Toggle("Replace what's there", isOn: $replaces).padding(.horizontal, 18).frame(minHeight: 56).tile(count - 1, of: count).accessibilityIdentifier("replaces").transition(.unfold(0, reduceMotion: reduceMotion))
                 } else if offersTimes {
-                    Toggle("Use its days and start time", isOn: $usesTimes).padding(.horizontal, 18).frame(minHeight: 56).tile(count - 1, of: count).accessibilityIdentifier("usesTimes")
+                    Toggle("Use its days and start time", isOn: $usesTimes).padding(.horizontal, 18).frame(minHeight: 56).tile(count - 1, of: count).accessibilityIdentifier("usesTimes").transition(.unfold(0, reduceMotion: reduceMotion))
                 }
             }
             .foregroundStyle(Palette.ink)
-            if let note = note(offersTimes) { Text(note).font(.subheadline).foregroundStyle(Palette.soft).padding(.horizontal, 18) }
+            if let note = note(offersTimes) { Text(note).font(.subheadline).foregroundStyle(Palette.soft).padding(.horizontal, 18).contentTransition(.opacity).transition(.settle(reduceMotion)) }
         }
     }
 
