@@ -164,7 +164,8 @@ public struct TodoSections: Equatable, Sendable {
     public var lists: [TodoList] = []
     public var folders: [FolderSection] = []
 
-    /// To-dos in a folder show there, whatever their date, except those finished on an earlier day.
+    /// To-dos for later days wait in Upcoming and show in their folder on the day, unless the folder keeps them.
+    /// Those finished on an earlier day are done, wherever they were.
     public init(_ data: AppData, now: Date, calendar: Calendar) {
         let start = calendar.startOfDay(for: now)
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
@@ -176,13 +177,21 @@ public struct TodoSections: Equatable, Sendable {
         for item in data.todos {
             if let completed = item.completedAt, completed < start { done.append(item) }
             else if let place = item.folderID.flatMap({ places[$0] }) {
-                folders[place].items.append(item)
-                if !item.isDone, let due = item.due, due < tomorrow { folders[place].dueCount += 1 }
+                if let due = item.due, due >= tomorrow {
+                    folders[place].upcoming.append(item)
+                    if !folders[place].folder.keepsUpcoming { upcoming.append(item) }
+                } else {
+                    folders[place].items.append(item)
+                    if !item.isDone, item.due != nil { folders[place].dueCount += 1 }
+                }
             }
             else if let due = item.due, due >= tomorrow { upcoming.append(item) }
             else { today.append(item) }
         }
-        for index in folders.indices { folders[index].items.sort(by: Self.order) }
+        for index in folders.indices {
+            folders[index].items.sort(by: Self.order)
+            folders[index].upcoming.sort(by: Self.order)
+        }
         today.sort(by: Self.order)
         upcoming.sort(by: Self.order)
         done.sort { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }

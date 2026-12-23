@@ -83,6 +83,7 @@ public struct AppData: Codable, Equatable, Sendable {
     public var reminders = ReminderSettings()
     public var vault: VaultLink?
     public var events = CalendarSettings()
+    public var todoView = TodoView()
     /// The person has seen what the app does and answered its one question.
     public var hasSeenIntro = false
     public var mainProfile = RoutineProfile(id: RoutineProfile.mainID, name: "Personal")
@@ -120,6 +121,7 @@ public struct AppData: Codable, Equatable, Sendable {
         reminders = try values.decodeIfPresent(ReminderSettings.self, forKey: .reminders) ?? ReminderSettings()
         vault = try values.decodeIfPresent(VaultLink.self, forKey: .vault)
         events = try values.decodeIfPresent(CalendarSettings.self, forKey: .events) ?? CalendarSettings()
+        todoView = try values.decodeIfPresent(TodoView.self, forKey: .todoView) ?? TodoView()
         hasSeenIntro = try values.decodeIfPresent(Bool.self, forKey: .hasSeenIntro) ?? false
         mainProfile = try values.decodeIfPresent(RoutineProfile.self, forKey: .mainProfile) ?? mainProfile
         profiles = try values.decodeIfPresent([RoutineProfile].self, forKey: .profiles) ?? []
