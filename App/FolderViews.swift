@@ -41,16 +41,6 @@ struct FolderGroup: View {
             }
         }
         .sensoryFeedback(.selection, trigger: folder.isOpen)
-        .confirmationDialog("Remove “\(folder.name)”?", isPresented: $confirmsRemove, titleVisibility: .visible) {
-            Button("Keep what's inside") { withAnimation(.smooth) { model.removeFolder(folder.id, throwingAwayContents: false) } }
-            if !section.isEmpty {
-                Button("Throw everything in the bin", role: .destructive) { withAnimation(.smooth) { model.removeFolder(folder.id, throwingAwayContents: true) } }
-            }
-        } message: {
-            if (section.items + section.upcoming).contains(where: { $0.reminderID != nil }) {
-                Text("Throwing everything away also deletes its reminders from Apple's Reminders app.")
-            }
-        }
     }
 
     private func unfold(_ index: Int) -> AnyTransition { .unfold(index, reduceMotion: reduceMotion) }
@@ -103,6 +93,17 @@ struct FolderGroup: View {
                 Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Palette.quietInk).dynamicTypeSize(...DynamicTypeSize.xxLarge).frame(width: 48, height: 52).contentShape(.rect)
             }
             .accessibilityLabel("Options for \(folder.name)")
+            // Comes from the button that was tapped.
+            .confirmationDialog("Remove “\(folder.name)”?", isPresented: $confirmsRemove, titleVisibility: .visible) {
+                Button("Keep what's inside") { withAnimation(.smooth) { model.removeFolder(folder.id, throwingAwayContents: false) } }
+                if !section.isEmpty {
+                    Button("Throw everything in the bin", role: .destructive) { withAnimation(.smooth) { model.removeFolder(folder.id, throwingAwayContents: true) } }
+                }
+            } message: {
+                if (section.items + section.upcoming).contains(where: { $0.reminderID != nil }) {
+                    Text("Throwing everything away also deletes its reminders from Apple's Reminders app.")
+                }
+            }
         }
         .padding(.leading, 14)
         .padding(.vertical, 9)

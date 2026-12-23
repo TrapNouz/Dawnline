@@ -105,7 +105,7 @@ Bottles can also be added outside the routine, from the start screen.
 - From Google: scalloped badges, a rippling progress line, tinted buttons that change shape when pressed, lists as connected tiles.
 - The sun moves along the horizon as the timer, and the sky brightens through the morning.
 - Follows light and dark mode, text size and Reduce Motion.
-- Motion: the routine is one page all along. Its words and buttons change in place, and the sun glides to where it belongs next. The two pages lie side by side. What changes behind a sheet waits until the sheet is out of the way. With Reduce Motion everything only fades.
+- Motion: the routine is one page all along. Its words and buttons change in place, and the sun glides to where it belongs next. The two pages lie side by side. What changes behind a sheet waits until the sheet is out of the way. Rows, cards and sections settle in and out, and what a switch turns on comes out from behind it. Sheets keep iOS's own motion: growing them out of the button they came from can leave that button invisible after a swipe down (an iOS 26 bug). With Reduce Motion everything only fades.
 
 ## Approaches considered
 
@@ -117,6 +117,8 @@ Bottles can also be added outside the routine, from the start screen.
 
 - `Core/`: rules with no UI (run clock, repeats, water, reminder planning, saving). Tested on any machine with Swift.
 - `App/`: SwiftUI screens, notifications and the Shortcuts action. Built with the iOS 27 tools; also runs on the version before.
+- Nothing slow happens on the main thread: saving, planning notifications and merging the vault run in the background, one at a time, always with the latest state. iOS is asked for a little more time when the app is left.
+- A file iOS does not give out yet (before the first unlock) is waited for, never replaced.
 - Everything is stored in one JSON file on the phone, and in the two notes when a vault is connected. No account, no network. New values are optional in the file, so older files keep opening.
 
 ## Not in version 1

@@ -190,19 +190,24 @@ actor AppleCalendar: EventSource {
 /// Today's events under the routine, with a word when the routine would run into one.
 struct EventList: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let events = model.events
         VStack(alignment: .leading, spacing: 10) {
             Text("Calendar").sectionTitle()
             VStack(spacing: 3) {
-                ForEach(Array(events.enumerated()), id: \.element.id) { index, event in row(event, index: index, count: events.count) }
+                ForEach(Array(events.enumerated()), id: \.element.id) { index, event in
+                    row(event, index: index, count: events.count).transition(.settle(reduceMotion))
+                }
             }
             if let clash = model.clash {
                 Text("If you start now, \(name(clash)) begins before your routine ends.")
                     .font(.subheadline)
                     .foregroundStyle(Palette.soft)
                     .padding(.horizontal, 14)
+                    .contentTransition(.opacity)
+                    .transition(.settle(reduceMotion))
             }
         }
     }

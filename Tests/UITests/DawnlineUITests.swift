@@ -537,6 +537,43 @@ final class DawnlineUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
     }
 
+    func testMotionOfTheTodoPage() {
+        launch("-motion", "-todo", "-upcoming")
+        XCTAssertTrue(app.buttons["sectionMenu"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        folder("Personal").tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["sectionMenu"].tap()
+        XCTAssertTrue(app.buttons["Folders"].waitForExistence(timeout: 5))
+        app.buttons["Folders"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["Folders"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.95)).tap()
+        Thread.sleep(forTimeInterval: 1)
+        app.swipeUp()
+        app.buttons["Upcoming"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["Upcoming"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    func testMotionOfTheStartPage() {
+        launch("-motion", "-profiles")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["profileMenu"].tap()
+        app.buttons["Work"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 2)
+        let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Set a start time'")).firstMatch
+        card.tap()
+        turnOn("startTime")
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["Done"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(card.exists)
+    }
+
     /// Every icon in pictures, to see that they look right next to each other.
     func testLookingThroughAllIcons() {
         launch("-empty")

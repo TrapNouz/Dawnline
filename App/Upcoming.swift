@@ -21,6 +21,7 @@ struct UpcomingSection: View {
                                 ForEach(Array(group.items.enumerated()), id: \.element.id) { index, item in
                                     TodoRow(item: item, index: index, count: group.items.count,
                                             folder: item.folderID.flatMap { id in model.data.folders.first { $0.id == id } }, namesDay: !isOneDay(group.when))
+                                        .transition(.settle(reduceMotion))
                                 }
                             }
                         }

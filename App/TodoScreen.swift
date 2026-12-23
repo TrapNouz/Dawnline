@@ -5,6 +5,7 @@ struct TodoScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var position: ScrollPosition
+    @State private var showsAllDone = false
 
     /// `start` is how far down the page was when it was last left.
     init(start: Double) { _position = State(initialValue: start > 1 ? ScrollPosition(y: start) : ScrollPosition(edge: .top)) }
@@ -24,7 +25,7 @@ struct TodoScreen: View {
                         .padding(.leading, 16)
                         .padding(.top, 12)
                         Spacer(minLength: 8)
-                        if !isEmpty { SectionMenu() }
+                        if !isEmpty { SectionMenu().transition(.pop(reduceMotion)) }
                     }
                     .padding(.trailing, 4)
                     .padding(.top, 8)
@@ -38,6 +39,7 @@ struct TodoScreen: View {
                             Button("Add a to-do") { model.sheet = .newTodo(folder: nil) }.buttonStyle(MorphButtonStyle(kind: .tonal, height: 52)).frame(width: 200)
                         }
                         .padding(.top, 60)
+                        .transition(.settle(reduceMotion))
                     } else {
                         content(sections) {
                             withAnimation(.smooth) {
@@ -85,31 +87,50 @@ struct TodoScreen: View {
                 }
             }
             .padding(.top, 60)
+            .transition(.settle(reduceMotion))
         } else if shown.allSatisfy({ $0 == .upcoming || $0 == .done }) {
-            Text("Nothing for today").foregroundStyle(Palette.soft).padding(.horizontal, 16)
+            Text("Nothing for today").foregroundStyle(Palette.soft).padding(.horizontal, 16).transition(.settle(reduceMotion))
         }
         if shown.contains(.today) {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Reminders").sectionTitle().padding(.horizontal, 16)
                 rows(sections.today)
             }
+            .transition(.settle(reduceMotion))
         }
         if shown.contains(.folders) {
-            VStack(spacing: 10) { ForEach(sections.folders) { FolderGroup(section: $0, openUpcoming: openUpcoming) } }
+            VStack(spacing: 10) { ForEach(sections.folders) { FolderGroup(section: $0, openUpcoming: openUpcoming).transition(.settle(reduceMotion)) } }
+                .transition(.settle(reduceMotion))
         }
-        if shown.contains(.lists) { ForEach(sections.lists) { list in ListGroup(list: list) } }
-        if shown.contains(.upcoming) { UpcomingSection(items: sections.upcoming).id(TodoPart.upcoming) }
+        if shown.contains(.lists) { ForEach(sections.lists) { list in ListGroup(list: list).transition(.settle(reduceMotion)) } }
+        if shown.contains(.upcoming) { UpcomingSection(items: sections.upcoming).id(TodoPart.upcoming).transition(.settle(reduceMotion)) }
         if shown.contains(.done) {
             VStack(alignment: .leading, spacing: 10) {
-                FoldingTitle(title: "Done", count: sections.done.count, isOpen: model.showsDone) { model.showsDone.toggle() }
-                if model.showsDone { rows(sections.done).transition(.unfold(0, reduceMotion: reduceMotion)) }
+                FoldingTitle(title: "Done", count: sections.done.count, isOpen: model.showsDone) { model.showsDone.toggle() }.zIndex(1)
+                if model.showsDone {
+                    // Months of finished to-dos at once would hold the page up.
+                    let isCut = sections.done.count > 30 && !showsAllDone
+                    VStack(spacing: 10) {
+                        rows(isCut ? Array(sections.done.prefix(20)) : sections.done)
+                        if isCut {
+                            Button("Show all \(sections.done.count)") { withAnimation(.smooth) { showsAllDone = true } }
+                                .buttonStyle(MorphButtonStyle(kind: .tonal, height: 48))
+                                .frame(width: 180)
+                                .transition(.settle(reduceMotion))
+                        }
+                    }
+                    .transition(.unfold(0, reduceMotion: reduceMotion))
+                }
             }
+            .transition(.settle(reduceMotion))
         }
     }
 
     private func rows(_ items: [TodoItem]) -> some View {
         VStack(spacing: 3) {
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in TodoRow(item: item, index: index, count: items.count) }
+            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                TodoRow(item: item, index: index, count: items.count).transition(.settle(reduceMotion))
+            }
         }
     }
 }
@@ -260,6 +281,7 @@ struct ListGroup: View {
                         .padding(.horizontal, 20)
                         .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
                         .tile()
+                        .transition(.settle(reduceMotion))
                 }
             }
         }

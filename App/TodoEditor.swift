@@ -45,6 +45,7 @@ struct TodoEditor: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let item: TodoItem?
     private let list: TodoList?
@@ -115,14 +116,20 @@ struct TodoEditor: View {
                     TintPicker(tint: $tint)
                     switch kind {
                     case .todo:
-                        schedule
-                        details
+                        Group {
+                            schedule
+                            details
+                        }
+                        .transition(.swap(reduceMotion))
                     case .list:
-                        listItems
-                        doneChoice
-                    case .folder: upcomingChoice
+                        Group {
+                            listItems
+                            doneChoice
+                        }
+                        .transition(.swap(reduceMotion))
+                    case .folder: upcomingChoice.transition(.swap(reduceMotion))
                     }
-                    if kind != .folder, !model.data.folders.isEmpty { folderRow }
+                    if kind != .folder, !model.data.folders.isEmpty { folderRow.transition(.settle(reduceMotion)) }
                     if item != nil || list != nil { deleteButton }
                 }
                 .padding(16)
@@ -143,18 +150,18 @@ struct TodoEditor: View {
 
     private var schedule: some View {
         VStack(spacing: 3) {
-            Toggle("Date", isOn: $hasDate).editorRow().tile(0, of: scheduleCount).accessibilityIdentifier("dateToggle")
+            Toggle("Date", isOn: $hasDate).editorRow().tile(0, of: scheduleCount).accessibilityIdentifier("dateToggle").zIndex(2)
             if hasDate {
-                DatePicker("Day", selection: $due, displayedComponents: .date).editorRow().tile(1, of: scheduleCount)
-                Toggle("Time", isOn: $hasTime).editorRow().tile(2, of: scheduleCount)
+                DatePicker("Day", selection: $due, displayedComponents: .date).editorRow().tile(1, of: scheduleCount).transition(unfold(0))
+                Toggle("Time", isOn: $hasTime).editorRow().tile(2, of: scheduleCount).zIndex(1).transition(unfold(1))
                 if hasTime {
-                    DatePicker("At", selection: $due, displayedComponents: .hourAndMinute).editorRow().tile(3, of: scheduleCount)
+                    DatePicker("At", selection: $due, displayedComponents: .hourAndMinute).editorRow().tile(3, of: scheduleCount).transition(unfold(0))
                 }
                 Toggle(isOn: $reminds) {
                     Text("Remind me")
                     if !hasTime { Text("At 9:00 that day").font(.subheadline).foregroundStyle(Palette.soft) }
                 }
-                .editorRow().tile(scheduleCount - 2, of: scheduleCount)
+                .editorRow().tile(scheduleCount - 2, of: scheduleCount).transition(unfold(2))
                 HStack {
                     Text("Repeat")
                     Spacer()
@@ -162,10 +169,13 @@ struct TodoEditor: View {
                         ForEach(Repeat.allCases, id: \.self) { Text($0.label(for: due, calendar: model.calendar)).tag($0) }
                     }
                 }
-                .editorRow().tile(scheduleCount - 1, of: scheduleCount)
+                .editorRow().tile(scheduleCount - 1, of: scheduleCount).transition(unfold(3))
             }
         }
     }
+
+    /// Out from behind the switch that turned it on.
+    private func unfold(_ index: Int) -> AnyTransition { .unfold(index, reduceMotion: reduceMotion) }
 
     private var details: some View {
         VStack(spacing: 3) {
@@ -202,6 +212,7 @@ struct TodoEditor: View {
                 .padding(.trailing, 6)
                 .padding(.vertical, 6)
                 .tile(entries.firstIndex(where: { $0.id == entry.id }) ?? 0, of: entries.count + 1)
+                .transition(.settle(reduceMotion))
             }
             Button("Add item", systemImage: "plus", action: addEntry)
                 .font(.body.weight(.semibold))

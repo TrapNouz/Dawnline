@@ -427,6 +427,8 @@ enum Motion {
 extension AnyTransition {
     /// One thing in place of another.
     @MainActor static func swap(_ reduceMotion: Bool) -> AnyTransition { reduceMotion ? .opacity : AnyTransition(.blurReplace) }
+    /// A row, a card or a section that comes or goes between others: it settles into the room they make for it.
+    static func settle(_ reduceMotion: Bool) -> AnyTransition { reduceMotion ? .opacity : .scale(scale: 0.93).combined(with: .opacity) }
     /// Something small that comes or goes on its own.
     static func pop(_ reduceMotion: Bool) -> AnyTransition { reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity) }
 }
