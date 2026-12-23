@@ -569,6 +569,9 @@ final class DawnlineUITests: XCTestCase {
             add.tap()
             XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5))
             Thread.sleep(forTimeInterval: 1.2)
+            pullDown(to: 0.16)
+            Thread.sleep(forTimeInterval: 0.8)
+            XCTAssertTrue(app.buttons["save"].isHittable, "a small pull leaves it open")
             pullDown()
             XCTAssertTrue(app.buttons["save"].waitForNonExistence(timeout: 5), "pulling down closes the page")
             Thread.sleep(forTimeInterval: 1.2)
@@ -597,60 +600,18 @@ final class DawnlineUITests: XCTestCase {
         shot("C1 after closing every page")
     }
 
-    private func pullDown(flick: Bool = false) {
-        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.11)), end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: flick ? 0.5 : 0.9))
-        if flick {
-            top.press(forDuration: 0.02, thenDragTo: end, withVelocity: .fast, thenHoldForDuration: 0)
-        } else {
-            top.press(forDuration: 0.05, thenDragTo: end)
-        }
+    private func pullDown(to end: CGFloat = 0.9) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.11))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: end)))
     }
 
-    // Ways to let a page grow out of its button, filmed side by side. They go away once one is chosen.
-    func testMotionWayCover() { film(way: "cover") }
-    func testMotionWayCoverFlick() { film(way: "cover", flick: true) }
-    func testMotionWaySheet() { film(way: "sheet") }
-    func testMotionWayLarge() { film(way: "large") }
-    func testMotionWayPaint() { film(way: "paint") }
-    func testMotionWayFlick() { film(way: "copy", flick: true) }
-
-    private func film(way: String, flick: Bool = false) {
-        launch("-motion", "-todo", "-folders", "-bin", "-way", way)
-        let add = app.buttons["addButton"]
-        XCTAssertTrue(add.waitForExistence(timeout: 10))
-        Thread.sleep(forTimeInterval: 1.5)
-        add.tap()
-        XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5))
-        Thread.sleep(forTimeInterval: 1)
-        // Pulled a little and let go: the page stays.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.11))
-            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
-        Thread.sleep(forTimeInterval: 1)
-        if app.buttons["save"].exists { pullDown(flick: flick) }
-        Thread.sleep(forTimeInterval: 1.5)
-        shot("W \(way)\(flick ? " flick" : "") after add")
-        app.staticTexts["Send the invoice"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5))
-        Thread.sleep(forTimeInterval: 1)
-        pullDown(flick: flick)
-        Thread.sleep(forTimeInterval: 1.5)
-        shot("W \(way)\(flick ? " flick" : "") after row")
-        app.buttons["bin"].tap()
-        Thread.sleep(forTimeInterval: 1.5)
-        pullDown(flick: flick)
-        Thread.sleep(forTimeInterval: 1.5)
-        shot("W \(way)\(flick ? " flick" : "") after bin")
-        app.buttons["Routine"].tap()
-        XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 5))
-        Thread.sleep(forTimeInterval: 1)
+    func testAPackThatArrivesWhileSettingsIsOpen() {
+        launch("-pack", "-later")
+        XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 10))
         app.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
-        Thread.sleep(forTimeInterval: 1)
-        app.buttons["Done"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 1.5)
-        shot("W \(way)\(flick ? " flick" : "") after settings")
-        add.tap()
-        XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5), "every button still works")
+        shows("Train and rest")
+        XCTAssertFalse(app.navigationBars["Settings"].exists)
     }
 
     func testMotionOfTheStartPage() {

@@ -300,7 +300,15 @@ final class AppModel {
     /// Someone opened a pack, here or in another app. Only shows it.
     func openPack(_ url: URL) {
         wasSentElsewhere = true
-        Task { sheet = .pack(OpenedPack(result: await PackFile.read(url))) }
+        Task {
+            let opened = OpenedPack(result: await PackFile.read(url))
+            // A page that fills the screen has to be gone before a sheet can come up.
+            if sheet?.hasOrigin == true {
+                sheet = nil
+                try? await Task.sleep(for: .milliseconds(700))
+            }
+            sheet = .pack(opened)
+        }
     }
 
     func add(_ pack: Pack, routines: Set<Int>, to target: PackTarget) {

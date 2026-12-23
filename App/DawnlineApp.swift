@@ -17,7 +17,11 @@ struct DawnlineApp: App {
     var body: some Scene {
         WindowGroup {
             RootView().environment(model).preferredColorScheme(TestSupport.colorScheme)
-                .task { if let pack = TestSupport.packFile() { model.openPack(pack) } }
+                .task {
+                    guard let pack = TestSupport.packFile() else { return }
+                    if TestSupport.opensPackLater { try? await Task.sleep(for: .seconds(6)) }
+                    model.openPack(pack)
+                }
         }
     }
 }
@@ -37,8 +41,8 @@ struct RootView: View {
         .tint(Palette.tick)
         .overlay { FlightLayer(trash: model.trash) }
         .environment(\.pageSpace, pageSpace)
-        .sheet(item: page(asCover: false)) { page($0) }
-        .fullScreenCover(item: page(asCover: true)) { page($0) }
+        .fullScreenCover(item: sheet(growing: true)) { page($0) }
+        .sheet(item: sheet(growing: false)) { page($0) }
         .task(id: scenePhase) {
             if scenePhase == .active { await model.watchVault() } else if scenePhase == .background { model.closed() }
         }
@@ -67,10 +71,11 @@ struct RootView: View {
         }
     }
 
-    private func page(asCover: Bool) -> Binding<AppModel.Sheet?> {
+    /// What grows out of a button fills the screen: iOS lets a sheet that grows jump up when it is let go while being pulled down.
+    /// With Reduce Motion nothing grows, and everything is a sheet.
+    private func sheet(growing: Bool) -> Binding<AppModel.Sheet?> {
         Binding {
-            guard let sheet = model.sheet else { return nil }
-            return (TestSupport.way == "cover" && sheet.hasOrigin) == asCover ? sheet : nil
+            model.sheet.flatMap { ($0.hasOrigin && !reduceMotion) == growing ? $0 : nil }
         } set: { if $0 == nil { model.sheet = nil } }
     }
 
@@ -96,8 +101,7 @@ struct RootView: View {
         .tint(Palette.tick)
         .showsProblems(when: true)
         .environment(\.pageSpace, nil)
-        .growsOutOf(sheet.id, in: reduceMotion || !sheet.hasOrigin || TestSupport.way == "sheet" ? nil : pageSpace)
-        .modifier(PageWay())
+        .growsOutOf(sheet.id, in: reduceMotion || !sheet.hasOrigin ? nil : pageSpace)
     }
 
     private var screens: some View {
@@ -109,16 +113,6 @@ struct RootView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { BottomBar() }
-    }
-}
-
-private struct PageWay: ViewModifier {
-    func body(content: Content) -> some View {
-        switch TestSupport.way {
-        case "large": content.presentationDetents([.large])
-        case "paint": content.presentationBackground(Palette.page)
-        default: content
-        }
     }
 }
 
@@ -158,9 +152,6 @@ enum TestSupport {
         return calendar.date(bySettingHour: hour, minute: 0, second: 0, of: .now)
     }
     static var page: AppModel.Page { has("-todo") ? .todo : .routine }
-    /// For comparing ways to let a page grow out of its button. Goes away once one is chosen.
-    static let way: String = {
-        let arguments = ProcessInfo.processInfo.arguments
-        return isOn ? arguments.firstIndex(of: "-way").flatMap { arguments.dropFirst($0 + 1).first } ?? "" : ""
-    }()
+    /// The pack arrives while a page is open.
+    static var opensPackLater: Bool { isOn && has("-later") }
 }
