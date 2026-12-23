@@ -36,6 +36,21 @@ extension TestSupport {
             for index in data.todos.indices { data.todos[index].folderID = index < 2 ? work.id : home.id }
             data.lists[0].folderID = home.id
         }
+        if arguments.contains("-upcoming") {
+            let personal = TodoFolder(name: "Personal", symbol: "person.fill", tint: .blue)
+            var trip = TodoFolder(name: "Vacation", symbol: "suitcase.fill", tint: .green)
+            trip.keepsUpcoming = true
+            data.folders = [personal, trip]
+            func add(_ title: String, _ symbol: String, _ tint: Tint, in folder: TodoFolder?, after days: Int?) {
+                var item = TodoItem(title: title, symbol: symbol, tint: tint, due: days.flatMap { calendar.date(byAdding: .day, value: $0, to: today) })
+                item.folderID = folder?.id
+                data.todos.append(item)
+            }
+            add("Pay rent", "house.fill", .orange, in: personal, after: 2)
+            add("Renew the passport", "person.text.rectangle.fill", .violet, in: personal, after: 45)
+            add("Pack the bags", "suitcase.fill", .green, in: trip, after: 3)
+            add("Find the passport", "magnifyingglass", .orange, in: trip, after: nil)
+        }
         if arguments.contains("-bin") {
             data.todos += [TodoItem(title: "Old receipt", symbol: "receipt.fill"), TodoItem(title: "Cancel the gym", symbol: "dumbbell.fill", tint: .pink)]
             for (index, item) in data.todos.suffix(2).enumerated() { data.throwAway(item.id, at: calendar.date(byAdding: .day, value: index * 8 - 10, to: now) ?? now) }
@@ -50,6 +65,16 @@ extension TestSupport {
         if arguments.contains("-morning") {
             let parts = calendar.dateComponents([.hour, .minute], from: now)
             data.morning = MorningSettings(minutes: (parts.hour ?? 0) * 60 + (parts.minute ?? 0), reminds: true, repeats: true, startsOnOpen: true)
+        }
+        // The start time is off and two minutes away, and an earlier one was answered today.
+        if arguments.contains("-notify") {
+            let soon = calendar.dateComponents([.hour, .minute], from: now.addingTimeInterval(150))
+            data.morning = MorningSettings(minutes: (soon.hour ?? 0) * 60 + (soon.minute ?? 0))
+            data.morning.lastAnswer = now
+        }
+
+        if arguments.contains("-done") {
+            data.routineResults = [data.finishedForToday(at: now, calendar: calendar)]
         }
 
         if arguments.contains("-running"), let first = data.tasks.first {
@@ -67,6 +92,21 @@ extension TestSupport {
 }
 
 extension TestSupport {
+    /// A pack to open right away, as if it was tapped in Messages. "-badPack" is a file that only looks like one.
+    static func packFile() -> URL? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard isOn, arguments.contains("-pack") || arguments.contains("-badPack") else { return nil }
+        let run = RoutinePreset.all.first { $0.id == "gym" }?.makeTasks() ?? [], rest = RoutinePreset.all.first { $0.id == "calm" }?.makeTasks() ?? []
+        let pack = Pack(name: "Train and rest", about: "Three gym mornings a week, and quiet ones in between.", author: "Sam", symbol: "dumbbell.fill", tint: .green, routines: [
+            Pack.Routine(name: "Gym day", symbol: "dumbbell.fill", weekdays: [2, 4, 6], start: 390, tasks: run),
+            Pack.Routine(name: "Rest day", symbol: "leaf.fill", tasks: rest)
+        ])
+        guard arguments.contains("-badPack") else { return try? PackFile(pack: pack).write() }
+        let file = URL.temporaryDirectory.appending(path: "Holiday.dawnline")
+        try? Data("not a pack".utf8).write(to: file)
+        return file
+    }
+
     /// A small vault to connect in the interface tests, where no one can pick a folder. Nil in normal launches.
     static func vault() -> URL? {
         guard isOn else { return nil }
@@ -105,7 +145,8 @@ actor SampleEvents: EventSource {
 actor SampleReminders: ReminderSource {
     private var stored = [
         RemoteReminder(id: "1", listName: "Groceries", title: "Buy milk"), RemoteReminder(id: "2", listName: "Groceries", title: "Buy bread"),
-        RemoteReminder(id: "3", listName: "Family", title: "Call grandma", due: .now, priority: .high)
+        RemoteReminder(id: "3", listName: "Family", title: "Call grandma", due: .now, priority: .high),
+        RemoteReminder(id: "4", listName: "Family", title: "Water grandpa's plants", due: .now.addingTimeInterval(86400 * 3), extras: [.repeats])
     ]
 
     func hasAccess() -> Bool { true }

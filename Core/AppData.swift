@@ -57,6 +57,14 @@ extension AppData {
         return true
     }
 
+    /// A start time that was just moved to later today counts today, even after an earlier one was answered.
+    public mutating func renewMorning(since old: AppData, at now: Date, calendar: Calendar) {
+        guard run?.isOver ?? true, let start = morningStart(on: now, calendar: calendar), start > now,
+              start != old.morningStart(on: now, calendar: calendar) else { return }
+        morning.lastStart = nil
+        morning.lastAnswer = nil
+    }
+
     /// Opening the app now should start the routine: around its start time, once a day.
     public func startsOnOpening(at now: Date, calendar: Calendar) -> Bool {
         guard morning.startsOnOpen, run == nil, let start = morningStart(on: now, calendar: calendar) else { return false }
@@ -83,6 +91,11 @@ public struct AppData: Codable, Equatable, Sendable {
     public var reminders = ReminderSettings()
     public var vault: VaultLink?
     public var events = CalendarSettings()
+    public var todoView = TodoView()
+    /// Today's finished routines, one for each profile at most.
+    public var routineResults: [RoutineResult] = []
+    /// Packs made here, to share again.
+    public var packs: [OwnPack] = []
     /// The person has seen what the app does and answered its one question.
     public var hasSeenIntro = false
     public var mainProfile = RoutineProfile(id: RoutineProfile.mainID, name: "Personal")
@@ -120,6 +133,9 @@ public struct AppData: Codable, Equatable, Sendable {
         reminders = try values.decodeIfPresent(ReminderSettings.self, forKey: .reminders) ?? ReminderSettings()
         vault = try values.decodeIfPresent(VaultLink.self, forKey: .vault)
         events = try values.decodeIfPresent(CalendarSettings.self, forKey: .events) ?? CalendarSettings()
+        todoView = try values.decodeIfPresent(TodoView.self, forKey: .todoView) ?? TodoView()
+        routineResults = try values.decodeIfPresent([RoutineResult].self, forKey: .routineResults) ?? []
+        packs = try values.decodeIfPresent([OwnPack].self, forKey: .packs) ?? []
         hasSeenIntro = try values.decodeIfPresent(Bool.self, forKey: .hasSeenIntro) ?? false
         mainProfile = try values.decodeIfPresent(RoutineProfile.self, forKey: .mainProfile) ?? mainProfile
         profiles = try values.decodeIfPresent([RoutineProfile].self, forKey: .profiles) ?? []
@@ -138,6 +154,11 @@ public struct AppData: Codable, Equatable, Sendable {
         var changed = run?.catchUp(to: now) ?? false
         if let ended = run?.endedAt, calendar.startOfDay(for: ended) < calendar.startOfDay(for: now) {
             run = nil
+            changed = true
+        }
+        // A pause nobody came back to must not hold up the next day's routine.
+        if let run, run.pauseLength(at: now) > 4 * 3600, let paused = run.pausedAt, !calendar.isDate(paused, inSameDayAs: now) {
+            self.run = nil
             changed = true
         }
         if emptyExpired(now: now, calendar: calendar) { changed = true }

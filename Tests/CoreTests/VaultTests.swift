@@ -53,6 +53,35 @@ struct Bench {
     func todo(_ title: String) -> TodoItem? { data.todos.first { $0.title == title } }
 }
 
+@Suite struct CommentSignTests {
+    /// "%%" starts a comment in Obsidian. In a name it once hid every line after it, and Dawnline added those again at each sync.
+    @Test func commentSignsInNamesHideNothing() {
+        let folder = TodoFolder(name: "50%% off")
+        var inside = TodoItem(title: "Buy %% shoes")
+        inside.folderID = folder.id
+        var data = AppData(todos: [TodoItem(title: "%%"), TodoItem(title: "After"), inside])
+        data.folders = [folder]
+        data.lists = [TodoList(name: "List %%", entries: [ListEntry(title: "%% one"), ListEntry(title: "Two")])]
+        var bench = Bench(data)
+        for _ in 0..<3 { bench.sync() }
+        #expect(bench.data.todos.map(\.title) == ["%%", "After", "Buy %% shoes"])
+        #expect(bench.data.folders.map(\.name) == ["50%% off"] && bench.data.todos[2].folderID == folder.id)
+        #expect(bench.data.lists.map(\.name) == ["List %%"] && bench.data.lists[0].entries.map(\.title) == ["%% one", "Two"])
+        bench.edit("- [ ] After", "- [x] After")
+        bench.sync()
+        #expect(bench.todo("After")?.isDone == true)
+    }
+
+    @Test func commentSignsInNotesHideNothing() {
+        let notes = ["Code: 20%% off\nUntil Friday", "Seen %% by nobody %% here"]
+        var bench = Bench(AppData(todos: [TodoItem(title: "Shoes", notes: notes[0]), TodoItem(title: "Socks", notes: notes[1]), TodoItem(title: "After")]))
+        for _ in 0..<3 { bench.sync() }
+        #expect(bench.data.todos.map(\.notes) == notes + [""])
+        let file = bench.tasks ?? ""
+        #expect(file.contains("20%\\% off") && file.contains("Seen %% by nobody %% here"))
+    }
+}
+
 @Suite struct VaultNoteTests {
     @Test(arguments: [
         "", "\n", "Just text", "- [ ] One\n- [x] Two  \n", "# A\r\n\r\n- [ ] Windows\r\n", "---\ntags: [a]\n---\n- [ ] x ^abc\n",

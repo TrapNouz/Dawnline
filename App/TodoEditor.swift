@@ -54,6 +54,8 @@ struct TodoEditor: View {
     @State private var icon: AutoIcon
     @State private var tint: Tint
     @State private var folderID: UUID?
+    @State private var keepsUpcoming: Bool
+    @State private var removesDone: Bool
     @State private var notes: String
     @State private var hasDate: Bool
     @State private var hasTime: Bool
@@ -74,6 +76,8 @@ struct TodoEditor: View {
         _name = State(initialValue: name)
         _icon = State(initialValue: AutoIcon(symbol: item?.symbol ?? list?.symbol ?? folder?.symbol, name: name, fallback: kind.fallback))
         _tint = State(initialValue: item?.tint ?? list?.tint ?? folder?.tint ?? .orange)
+        _removesDone = State(initialValue: list?.removesDone ?? false)
+        _keepsUpcoming = State(initialValue: folder?.keepsUpcoming ?? false)
         _folderID = State(initialValue: item?.folderID ?? list?.folderID ?? folderID)
         _notes = State(initialValue: item?.notes ?? "")
         _hasDate = State(initialValue: item?.due != nil)
@@ -104,13 +108,15 @@ struct TodoEditor: View {
                         .controlSize(.large)
                     }
                     IconPicker(name: name, icon: $icon)
-                    colours
+                    TintPicker(tint: $tint)
                     switch kind {
                     case .todo:
                         schedule
                         details
-                    case .list: listItems
-                    case .folder: EmptyView()
+                    case .list:
+                        listItems
+                        doneChoice
+                    case .folder: upcomingChoice
                     }
                     if kind != .folder, !model.data.folders.isEmpty { folderRow }
                     if item != nil || list != nil { deleteButton }
@@ -118,33 +124,15 @@ struct TodoEditor: View {
                 .padding(16)
                 .animation(.smooth(duration: 0.3), value: hasDate)
                 .animation(.smooth(duration: 0.3), value: hasTime)
+                .animation(.smooth(duration: 0.35), value: kind)
+                .animation(.smooth(duration: 0.3), value: removesDone)
+                .animation(.smooth(duration: 0.3), value: keepsUpcoming)
             }
             .editorPage(title: isNew ? kind.newTitle : kind.editTitle,
                         top: Palette.skyTop, canSave: !trimmed.isEmpty, save: save)
         }
         .onChange(of: kind) { icon.update(name: name, fallback: kind.fallback) }
         .onChange(of: name) { icon.update(name: name, fallback: kind.fallback) }
-    }
-
-    private var colours: some View {
-        HStack {
-            ForEach(Tint.allCases, id: \.self) { option in
-                Button { tint = option } label: {
-                    ScallopShape(amount: option == tint ? 1 : 0).fill(option.ink).frame(width: 32, height: 32)
-                        .overlay { if option == tint { Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(option.fill) } }
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(option.label)
-                .accessibilityAddTraits(option == tint ? .isSelected : [])
-            }
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
-        .tile()
-        .animation(.spring(duration: 0.35, bounce: 0.3), value: tint)
-        .sensoryFeedback(.selection, trigger: tint)
     }
 
     private var scheduleCount: Int { hasDate ? (hasTime ? 6 : 5) : 1 }
@@ -203,7 +191,7 @@ struct TodoEditor: View {
                     Button { withAnimation(.smooth) { entries.removeAll { $0.id == entry.id } } } label: {
                         Image(systemName: "minus.circle.fill").font(.title3).foregroundStyle(Palette.quietInk).frame(width: 44, height: 44)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press(0.85))
                     .accessibilityLabel("Remove \(entry.title)")
                 }
                 .padding(.leading, 18)
@@ -217,6 +205,28 @@ struct TodoEditor: View {
                 .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                 .tile(entries.count, of: entries.count + 1)
                 .accessibilityIdentifier("addItem")
+        }
+    }
+
+    private var doneChoice: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle("Remove items when done", isOn: $removesDone).editorRow().tile().accessibilityIdentifier("removesDone")
+            Text(removesDone ? "A ticked item leaves the list after 2 seconds. Tap it again before that to keep it." : "Ticked items stay on the list.")
+                .font(.footnote)
+                .foregroundStyle(Palette.soft)
+                .contentTransition(.opacity)
+                .padding(.horizontal, 18)
+        }
+    }
+
+    private var upcomingChoice: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle("Show upcoming tasks in this folder", isOn: $keepsUpcoming).editorRow().tile().accessibilityIdentifier("keepsUpcoming")
+            Text(keepsUpcoming ? "Later tasks are at the bottom of this folder." : "Later tasks wait in Upcoming and show here on their day.")
+                .font(.footnote)
+                .foregroundStyle(Palette.soft)
+                .contentTransition(.opacity)
+                .padding(.horizontal, 18)
         }
     }
 
@@ -273,7 +283,7 @@ struct TodoEditor: View {
             saved.priority = priority
             saved.reminds = hasDate && reminds
             saved.schedule(due: date, hasTime: hasTime, repeats: repeats)
-            withAnimation(.smooth) { model.saveTodo(saved) }
+            withAnimation(Motion.behindSheet) { model.saveTodo(saved) }
         case .list:
             let kept = entries.compactMap { entry -> ListEntry? in
                 var entry = entry
@@ -282,13 +292,15 @@ struct TodoEditor: View {
             }
             var saved = TodoList(id: list?.id ?? UUID(), name: trimmed, symbol: icon.symbol, tint: tint, entries: kept)
             saved.folderID = folderID
-            withAnimation(.smooth) { model.saveList(saved) }
+            saved.removesDone = removesDone
+            withAnimation(Motion.behindSheet) { model.saveList(saved) }
         case .folder:
             var saved = folder ?? TodoFolder(name: trimmed)
             saved.name = trimmed
             saved.symbol = icon.symbol
             saved.tint = tint
-            withAnimation(.smooth) { model.saveFolder(saved) }
+            saved.keepsUpcoming = keepsUpcoming
+            withAnimation(Motion.behindSheet) { model.saveFolder(saved) }
         }
         dismiss()
     }

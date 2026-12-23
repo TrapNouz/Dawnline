@@ -39,17 +39,8 @@ struct PresetPage: View {
                 .multilineTextAlignment(.center)
                 VStack(spacing: 3) {
                     ForEach(Array(preset.steps.enumerated()), id: \.offset) { index, step in
-                        HStack(spacing: 14) {
-                            let tint: Tint = step.isWater ? .blue : .orange
-                            Badge(symbol: IconCatalog.match(step.name) ?? preset.symbol, fill: tint.fill, ink: tint.ink)
-                            Text(step.name).font(.body.weight(.medium)).foregroundStyle(Palette.ink)
-                            Spacer(minLength: 8)
-                            Text("\(step.minutes) min").foregroundStyle(Palette.soft).monospacedDigit()
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
-                        .tile(index, of: preset.steps.count)
-                        .accessibilityElement(children: .combine)
+                        TaskPreview(name: step.name, symbol: IconCatalog.match(step.name) ?? preset.symbol, minutes: step.minutes, isWater: step.isWater)
+                            .tile(index, of: preset.steps.count)
                     }
                 }
                 Text("\(preset.minutes) min in all. \(days) You can change everything afterwards.")
@@ -59,11 +50,7 @@ struct PresetPage: View {
             }
             .padding(16)
         }
-        .background {
-            Palette.page
-                .overlay(alignment: .top) { LinearGradient(colors: [Palette.dawnTop, Palette.page], startPoint: .top, endPoint: .bottom).frame(height: 360) }
-                .ignoresSafeArea()
-        }
+        .dawnPage()
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
                 Button(mine.isEmpty ? "Use this routine" : "Add to \(target)") { model.add(preset, replacing: false) }
@@ -114,7 +101,7 @@ struct PresetSuggestions: View {
                             .frame(minWidth: 150, alignment: .leading)
                             .background(Palette.quiet.opacity(0.6), in: .rect(cornerRadius: 26))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press(0.95))
                     }
                 }
             }

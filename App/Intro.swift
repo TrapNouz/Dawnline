@@ -4,11 +4,12 @@ import DawnlineCore
 /// Shown once: what the app does, and the one question it asks. The sun moves along as the pages turn.
 struct IntroView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var page = 0
     @State private var morning = MorningSettings(repeats: true, startsOnOpen: true)
 
     var body: some View {
-        MorningPage(stage: page) {
+        MorningPage(phase: [.dawn, .morning, .day][page]) {
             VStack(spacing: 8) {
                 HStack {
                     if page > 0 { GlassIconButton(title: "Back", symbol: "chevron.left") { turn(to: page - 1) } }
@@ -22,24 +23,24 @@ struct IntroView: View {
                 }
                 .frame(minHeight: 46)
                 Spacer(minLength: 16)
-                words.id(page).transition(.opacity)
+                ZStack { words.id(page).transition(.swap(reduceMotion)) }
                 Spacer(minLength: 56)
             }
         } line: {
             HorizonView(progress: [0.14, 0.5, 0.86][page])
         } bottom: {
             VStack(spacing: 24) {
-                Group {
-                    switch page {
+                ZStack {
+                    Group { switch page {
                     case 0: promise
                     case 1: contents
                     default: question
-                    }
+                    } }
+                    .id(page)
+                    .transition(.swap(reduceMotion))
                 }
-                .id(page)
-                .transition(.opacity)
                 dots
-                buttons
+                ZStack { buttons.transition(.swap(reduceMotion)) }
             }
         }
         .onAppear { morning.minutes = model.data.morning.minutes }
@@ -53,7 +54,7 @@ struct IntroView: View {
                 .font(.largeTitle.weight(.bold))
                 .foregroundStyle(Palette.ink)
                 .accessibilityAddTraits(.isHeader)
-            Text(["Your morning, one task at a time.", "Use as much or as little of it as you like.", "Dawnline can tell you when your routine starts."][page])
+            Text(["Your routine, one task at a time.", "Use as much or as little of it as you like.", "Dawnline can tell you when your routine starts."][page])
                 .font(.title3)
                 .foregroundStyle(Palette.ink.opacity(0.8))
         }
@@ -70,10 +71,10 @@ struct IntroView: View {
 
     private var contents: some View {
         VStack(spacing: 3) {
-            row(0, "sun.horizon.fill", .orange, "Routine", "Timed tasks, with profiles for work, home or anything else")
+            row(0, "sun.horizon.fill", .orange, "Routine", "Timed tasks, one after another")
             row(1, "checklist", .green, "To-do", "Reminders, lists and folders")
             row(2, "drop.fill", .blue, "Water", "Count your bottles along the way")
-            row(3, "link", .violet, "Your other apps", "Connect Calendar, Reminders or Obsidian if you want")
+            row(3, "link", .violet, "Your other apps", "Calendar, Reminders, Obsidian")
         }
     }
 
@@ -82,7 +83,7 @@ struct IntroView: View {
             Badge(symbol: symbol, fill: tint.fill, ink: tint.ink)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.medium)).foregroundStyle(Palette.ink)
-                Text(detail).font(.subheadline).foregroundStyle(Palette.soft)
+                Text(detail).font(.subheadline).foregroundStyle(Palette.soft).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
@@ -101,7 +102,7 @@ struct IntroView: View {
                 Toggle(isOn: $morning.repeats) { label("Remind me every 2 minutes", "For up to an hour, until you open it") }
                     .modifier(QuestionRow(index: 1))
                     .accessibilityIdentifier("introRepeats")
-                Toggle(isOn: $morning.startsOnOpen) { label("Start when I open the app", "In the morning, without tapping Start") }
+                Toggle(isOn: $morning.startsOnOpen) { label("Start when I open the app", "Once a day, around that time") }
                     .modifier(QuestionRow(index: 2))
                     .accessibilityIdentifier("introStartsOnOpen")
             }

@@ -7,7 +7,7 @@ final class AppModel {
     enum Page { case routine, todo }
 
     enum Sheet: Identifiable {
-        case newTask, editTask(RoutineTask), routine, profiles, newTodo(folder: UUID?), editTodo(TodoItem), editList(TodoList), editFolder(TodoFolder), bin, preset(RoutinePreset), settings
+        case newTask, editTask(RoutineTask), routine, profiles, newTodo(folder: UUID?), editTodo(TodoItem), editList(TodoList), editFolder(TodoFolder), bin, preset(RoutinePreset), pack(OpenedPack), settings
         var id: String {
             switch self {
             case .newTask: "newTask"
@@ -20,6 +20,7 @@ final class AppModel {
             case .editFolder(let folder): folder.id.uuidString
             case .bin: "bin"
             case .preset(let preset): preset.id
+            case .pack(let opened): opened.id.uuidString
             case .settings: "settings"
             }
         }
@@ -63,7 +64,7 @@ final class AppModel {
     @ObservationIgnored private var calendarTimer: Task<Void, Never>?
     @ObservationIgnored private var isSyncing = false
     @ObservationIgnored private var needsSync = false
-    @ObservationIgnored private var wasSentToTodo = false
+    @ObservationIgnored private var wasSentElsewhere = false
     @ObservationIgnored private let vault = VaultFiles()
     @ObservationIgnored private var vaultTask: Task<Void, Never>?
     @ObservationIgnored private var vaultTimer: Task<Void, Never>?
@@ -71,6 +72,18 @@ final class AppModel {
     @ObservationIgnored private var vaultData: AppData?
     /// The app was opened and has not yet looked whether to start the routine.
     @ObservationIgnored private var isJustOpened = true
+    /// Items ticked a moment ago in a list that removes them, and until when they stay.
+    /// How the to-do page was left, for when it is shown again.
+    @ObservationIgnored var todoScroll = 0.0
+    var showsDone = false
+    @ObservationIgnored private var leaving: [UUID: Date] = [:]
+    /// Changes at midnight, so whatever is sorted by day moves by itself while the app is open.
+    private(set) var today = Calendar.current.startOfDay(for: .now)
+    private(set) var sky = AppModel.skyNow()
+    /// The minute it is. Changes while the app is open.
+    private(set) var minute = Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 / 60).rounded(.down) * 60)
+    @ObservationIgnored private var skyMinute = 0
+    private(set) var dayPart = DayPart(at: .now, calendar: .current)
 
     private init() {
         if TestSupport.isOn {
@@ -107,6 +120,7 @@ final class AppModel {
     func change(fromReminders: Bool = false, fromVault: Bool = false, _ edit: (inout AppData) -> Void) {
         var copy = data
         edit(&copy)
+        copy.renewMorning(since: data, at: .now, calendar: calendar)
         guard copy != data else { return }
         let news = fromReminders ? [] : copy.reminderChanges(since: data)
         data = copy
@@ -119,10 +133,31 @@ final class AppModel {
         Task { await syncReminders() }
     }
 
+    private static func skyNow() -> Sky {
+        let calendar = Calendar.current, now = TestSupport.skyTime(calendar) ?? .now
+        return Sky(at: now, place: Place(of: calendar.timeZone, at: now), calendar: calendar)
+    }
+
     /// Called a few times a second while the app is open.
     func tick() {
         let now = Date.now
+        let day = calendar.startOfDay(for: now)
+        if day != today { withAnimation(.smooth) { today = day } }
+        let part = DayPart(at: now, calendar: calendar)
+        if part != dayPart { withAnimation(.smooth) { dayPart = part } }
+        let minute = Int(now.timeIntervalSince1970 / 60)
+        if minute != skyMinute {
+            skyMinute = minute
+            withAnimation(.smooth) { self.minute = Date(timeIntervalSince1970: Double(minute) * 60) }
+            let new = Self.skyNow()
+            // Back after a while, the sun goes to where it is by now.
+            if new != sky { withAnimation(.smooth(duration: 1.2)) { sky = new } }
+        }
         showEvents(at: now)
+        leaving = leaving.filter { $0.value > now }
+        if data.hasDoneEntriesToRemove(except: Set(leaving.keys)) {
+            withAnimation(.smooth(duration: 0.4)) { change { $0.removeDoneEntries(except: Set(leaving.keys)) } }
+        }
         var copy = data
         let hasNews = copy.refresh(now: now, calendar: calendar)
         guard copy.answerMorning(at: now, calendar: calendar) || hasNews else { return }
@@ -140,8 +175,14 @@ final class AppModel {
     // MARK: Routine
 
     var run: RoutineRun? { data.run }
-    var todaysTasks: [RoutineTask] { data.tasks(on: .now, calendar: calendar) }
-    var todaysProfile: RoutineProfile { data.profile(on: .now, calendar: calendar) }
+    var todaysTasks: [RoutineTask] {
+        _ = today
+        return data.tasks(on: .now, calendar: calendar)
+    }
+    var todaysProfile: RoutineProfile {
+        _ = today
+        return data.profile(on: .now, calendar: calendar)
+    }
 
     func useProfile(_ id: UUID) { change { $0.use(id, now: .now, calendar: calendar) } }
 
@@ -149,6 +190,12 @@ final class AppModel {
     func summary(of profile: UUID) -> String {
         let tasks = data.tasks(in: profile)
         return tasks.isEmpty ? "No tasks" : "\(tasks.count) \(tasks.count == 1 ? "task" : "tasks"), \(tasks.reduce(0) { $0 + $1.minutes }) min"
+    }
+
+    /// A time of day, from minutes after midnight.
+    func timeText(_ minutes: Int) -> String {
+        let time = calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: .now) ?? .now
+        return time.formatted(date: .omitted, time: .shortened)
     }
 
     /// "Mon Tue", in the order this calendar has them.
@@ -163,22 +210,39 @@ final class AppModel {
         isJustOpened = false
         // A tapped notification or link arrives right after opening, and may want something else.
         try? await Task.sleep(for: .milliseconds(300))
-        guard data.hasSeenIntro, sheet == nil, !wasSentToTodo, data.startsOnOpening(at: .now, calendar: calendar) else { return }
+        guard data.hasSeenIntro, sheet == nil, !wasSentElsewhere, data.startsOnOpening(at: .now, calendar: calendar) else { return }
         withAnimation(.smooth) { startRoutine() }
     }
 
     /// The app is no longer on the screen.
     func closed() {
         isJustOpened = true
-        wasSentToTodo = false
+        wasSentElsewhere = false
         finishVault()
         finishCalendar()
     }
 
     /// From a link in Calendar or a notification.
     func open(_ place: Page) {
-        wasSentToTodo = place == .todo
-        page = place
+        wasSentElsewhere = place == .todo
+        withAnimation(.smooth(duration: 0.4)) { page = place }
+    }
+
+    /// Someone opened a pack, here or in another app. Only shows it.
+    func openPack(_ url: URL) {
+        wasSentElsewhere = true
+        Task { sheet = .pack(OpenedPack(result: await PackFile.read(url))) }
+    }
+
+    func add(_ pack: Pack, routines: Set<Int>, to target: PackTarget) {
+        withAnimation(Motion.behindSheet) { change { $0.add(pack, routines: routines, to: target) } }
+        // Ends where the new tasks are.
+        if case .tasks(let profile, _) = target, profile == todaysProfile.id {
+            sheet = nil
+            withAnimation(Motion.behindSheet) { page = .routine }
+        } else {
+            sheet = data.hasSeenIntro ? .profiles : nil
+        }
     }
 
     /// Nil leaves everything as it was.
@@ -192,14 +256,16 @@ final class AppModel {
 
     /// Starts today's routine, unless one is already going.
     func startRoutine() {
-        page = .routine
+        if page != .routine { withAnimation(.smooth(duration: 0.4)) { page = .routine } }
         sheet = nil
         if let run, !run.isOver { return }
         let tasks = todaysTasks
         guard !tasks.isEmpty else { return }
-        change {
-            $0.run = RoutineRun(tasks: tasks, now: .now)
-            $0.morning.lastStart = .now
+        withAnimation(.smooth(duration: 0.5)) {
+            change {
+                $0.run = RoutineRun(tasks: tasks, now: .now)
+                $0.morning.lastStart = .now
+            }
         }
         Task { await askForNotifications() }
     }
@@ -207,32 +273,45 @@ final class AppModel {
     func finish(_ id: UUID) { change { $0.run?.markDone(id, at: .now) } }
     func startNext(after id: UUID) { change { $0.run?.startNext(after: id, at: .now) } }
     func addMinute(to id: UUID) { change { $0.run?.addMinute(to: id, at: .now) } }
-    func closeRun() { change { $0.run = nil } }
+    func pauseRun() { change { $0.run?.pause(at: .now) } }
+    func resumeRun() { change { $0.run?.resume(at: .now) } }
+    func closeRun() { change { $0.closeRun(at: .now, calendar: calendar) } }
 
     func saveTask(_ task: RoutineTask) {
-        change { data in
-            if let index = data.tasks.firstIndex(where: { $0.id == task.id }) {
-                let line = data.tasks[index].vaultID
-                data.tasks[index] = task
-                data.tasks[index].vaultID = line
-            } else {
-                data.tasks.append(task)
-                if data.tasks(on: .now, calendar: calendar).contains(where: { $0.id == task.id }) { data.run?.append(task) }
+        withAnimation(Motion.behindSheet) {
+            change { data in
+                if let index = data.tasks.firstIndex(where: { $0.id == task.id }) {
+                    let line = data.tasks[index].vaultID
+                    data.tasks[index] = task
+                    data.tasks[index].vaultID = line
+                } else {
+                    data.tasks.append(task)
+                    if data.tasks(on: .now, calendar: calendar).contains(where: { $0.id == task.id }) { data.run?.append(task) }
+                }
             }
         }
     }
 
     func add(_ preset: RoutinePreset, replacing: Bool) {
-        change { $0.add(preset, replacing: replacing, to: todaysProfile.id) }
         sheet = nil
-        page = .routine
+        withAnimation(Motion.behindSheet) {
+            change { $0.add(preset, replacing: replacing, to: todaysProfile.id) }
+            page = .routine
+        }
     }
 
-    func deleteTask(_ id: UUID) { change { $0.tasks.removeAll { $0.id == id } } }
+    func deleteTask(_ id: UUID) { withAnimation(Motion.behindSheet) { change { $0.tasks.removeAll { $0.id == id } } } }
 
     // MARK: Water
 
-    var waterToday: Int { data.waterML(on: .now, calendar: calendar) }
+    var routineResult: RoutineResult? {
+        _ = today
+        return data.routineResult(on: .now, calendar: calendar)
+    }
+    var waterToday: Int {
+        _ = today
+        return data.waterML(on: .now, calendar: calendar)
+    }
     func setWater(ml: Int) { change { $0.setWater(ml: ml, on: .now, calendar: calendar) } }
 
     // MARK: To-do
@@ -296,6 +375,8 @@ final class AppModel {
             guard let l = data.lists.firstIndex(where: { $0.id == list.id }),
                   let e = data.lists[l].entries.firstIndex(where: { $0.id == entry.id }) else { return }
             data.lists[l].entries[e].isDone.toggle()
+            // Long enough to take back a tick on the wrong one.
+            if data.lists[l].removesDone { leaving[entry.id] = .now.addingTimeInterval(2) }
         }
     }
 
@@ -335,6 +416,34 @@ final class AppModel {
         remindersBlocked = false
         change { $0.reminders.isOn = true }
         await syncReminders()
+    }
+
+    enum OpenReminders {
+        case blocked, failed, found([RemoteReminder])
+    }
+
+    /// Everything in Reminders that could be copied.
+    func openReminders() async -> OpenReminders {
+        guard await reminders.askForAccess() else { return .blocked }
+        await sendToReminders()
+        guard let all = await reminders.reminders(hiding: [], known: []) else { return .failed }
+        return .found(data.newToCopy(all))
+    }
+
+    /// Copies the open reminders of these lists, as they are right now. Nil when Reminders can't be read.
+    func copyReminders(from lists: Set<String>) async -> [RemoteReminder]? {
+        await sendToReminders()
+        guard let all = await reminders.reminders(hiding: [], known: data.linkedReminders) else { return nil }
+        var copied: [RemoteReminder] = []
+        withAnimation(.smooth) { change(fromReminders: true) { copied = $0.copyReminders(all.filter { lists.contains($0.listID) }) } }
+        if copied.contains(where: \.reminds) { Task { await askForNotifications() } }
+        return copied
+    }
+
+    /// Changes made here that are still on their way must arrive first, or copying would undo them.
+    private func sendToReminders() async {
+        await syncReminders()
+        while isSyncing { try? await Task.sleep(for: .milliseconds(50)) }
     }
 
     func reminderLists() async -> [ReminderListInfo] { data.reminders.isOn ? await reminders.lists() : [] }
@@ -473,16 +582,16 @@ final class AppModel {
         }
         eventsDay = today
         readEvents = found
-        withAnimation(.smooth) { showEvents(at: .now) }
+        showEvents(at: .now)
     }
 
     /// Events that are over leave by themselves, and a new day brings its own.
     private func showEvents(at now: Date) {
         guard data.events.isOn || !events.isEmpty else { return }
         let left = data.events.isOn ? readEvents.left(at: now, calendar: calendar) : []
-        if left != events { events = left }
+        if left != events { withAnimation(.smooth) { events = left } }
         let next = left.firstClash(startingAt: now, minutes: todaysTasks.reduce(0) { $0 + $1.minutes })
-        if next != clash { clash = next }
+        if next != clash { withAnimation(.smooth) { clash = next } }
         if let eventsDay, eventsDay != calendar.startOfDay(for: now) {
             self.eventsDay = nil
             Task { await loadEvents() }
@@ -613,21 +722,23 @@ final class AppModel {
     // MARK: Notifications
 
     func askForNotifications() async {
-        guard !TestSupport.isOn else { return }
+        guard !TestSupport.isSilent else { return }
         notificationsBlocked = !(await Notifications.ask())
         updateNotifications(force: true)
     }
 
     /// Called when the app comes to the front: the permission may have changed in Settings.
     func refreshNotifications() async {
-        guard !TestSupport.isOn else { return }
-        notificationsBlocked = await Notifications.isBlocked()
+        guard !TestSupport.isSilent else { return }
+        // Something is waiting to be sent, but on a new iPhone nobody may have been asked yet.
+        let isNeeded = data.hasSeenIntro && !NotificationPlan.make(for: data, now: .now, calendar: calendar).isEmpty
+        notificationsBlocked = isNeeded ? !(await Notifications.ask()) : await Notifications.isBlocked()
         await Notifications.clearMornings()
         updateNotifications(force: true)
     }
 
     private func updateNotifications(force: Bool = false) {
-        guard !TestSupport.isOn else { return }
+        guard !TestSupport.isSilent else { return }
         let plan = NotificationPlan.make(for: data, now: .now, calendar: calendar)
         guard force || plan != lastPlan else { return }
         lastPlan = plan
@@ -641,7 +752,7 @@ final class AppModel {
 
     func openNotification(_ id: String) {
         if id.hasPrefix(NotificationPlan.morningPrefix) { startRoutine() }
-        else if id.hasPrefix(NotificationPlan.runPrefix) { sheet = nil; page = .routine }
+        else if id.hasPrefix(NotificationPlan.runPrefix) { sheet = nil; open(.routine) }
         else if id.hasPrefix(NotificationPlan.todoPrefix) { sheet = nil; open(.todo) }
     }
 }

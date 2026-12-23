@@ -26,6 +26,9 @@ enum Notifications {
             content.title = item.title
             content.body = item.body
             content.sound = .default
+            // Like Calendar's: a start time or a reminder should not wait for a summary or the end of a Focus.
+            // iOS treats it as a normal one in a build that is signed without that permission.
+            content.interruptionLevel = item.id.hasPrefix(NotificationPlan.runPrefix) ? .active : .timeSensitive
             let trigger: UNCalendarNotificationTrigger
             switch item.trigger {
             case .at(let date):
@@ -43,9 +46,10 @@ enum Notifications {
 final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        // A running routine is already on screen, so its changes only make a sound.
+        // While the routine is on screen, its changes only make a sound. On the to-do page or under a sheet they would be missed.
         let isRun = notification.request.identifier.hasPrefix(NotificationPlan.runPrefix)
-        completionHandler(isRun ? [.sound] : [.banner, .list, .sound])
+        let isSeen = isRun && Thread.isMainThread && MainActor.assumeIsolated { AppModel.shared.page == .routine && AppModel.shared.sheet == nil }
+        completionHandler(isSeen ? [.sound] : [.banner, .list, .sound])
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,

@@ -147,37 +147,79 @@ struct RippleLine: Shape {
 // MARK: Sky and sun
 
 struct SkyView: View {
-    /// 0 before sunrise, 1 morning, 2 day.
-    let stage: Int
-
-    private static let dawn = [Palette.dynamic(0xA9BBE6, 0x182345), Palette.dynamic(0xD9CBE0, 0x43375C), Palette.dynamic(0xFFD9B5, 0x8A573F)]
-    private static let morning = [Palette.dynamic(0xA5CBF7, 0x17335A), Palette.dynamic(0xDBE6F7, 0x3A5275), Palette.dynamic(0xFFECCF, 0x86694C)]
-    private static let day = [Palette.dynamic(0x8EC5FF, 0x123B68), Palette.dynamic(0xCDE5FF, 0x2C5985), Palette.dynamic(0xF6FAFF, 0x5F7F9E)]
+    let phase: Sky.Phase
 
     var body: some View {
         ZStack {
-            layer(Self.dawn)
-            layer(Self.morning).opacity(stage >= 1 ? 1 : 0)
-            layer(Self.day).opacity(stage >= 2 ? 1 : 0)
+            ForEach(Sky.Phase.allCases, id: \.self) { each in
+                LinearGradient(stops: [
+                    .init(color: each.colors[0], location: 0),
+                    .init(color: each.colors[1], location: 0.45),
+                    .init(color: each.colors[2], location: 0.84)
+                ], startPoint: .top, endPoint: .bottom)
+                .opacity(each == phase ? 1 : 0)
+            }
+            Stars().opacity(phase == .night ? 1 : 0)
         }
-        .animation(.easeInOut(duration: 1.6), value: stage)
+        // Whatever fades out must not let the page behind it through.
+        .background(phase.colors[1])
+        .animation(.easeInOut(duration: 1.6), value: phase)
         .accessibilityHidden(true)
     }
+}
 
-    private func layer(_ colors: [Color]) -> some View {
-        LinearGradient(stops: [
-            .init(color: colors[0], location: 0),
-            .init(color: colors[1], location: 0.45),
-            .init(color: colors[2], location: 0.84)
-        ], startPoint: .top, endPoint: .bottom)
+private extension Sky.Phase {
+    /// Light enough for dark text by day and by night. In dark mode it is the other way round.
+    var colors: [Color] {
+        switch self {
+        case .night: Self.night
+        case .dawn: Self.dawn
+        case .morning: Self.morning
+        case .day: Self.day
+        case .dusk: Self.dusk
+        }
+    }
+
+    private static let night = [Palette.dynamic(0x8E9FD8, 0x070B1C), Palette.dynamic(0xB0BBE4, 0x121B3B), Palette.dynamic(0xD6D8EF, 0x2A3660)]
+    private static let dawn = [Palette.dynamic(0xA9BBE6, 0x182345), Palette.dynamic(0xD9CBE0, 0x43375C), Palette.dynamic(0xFFD9B5, 0x8A573F)]
+    private static let morning = [Palette.dynamic(0xA5CBF7, 0x17335A), Palette.dynamic(0xDBE6F7, 0x3A5275), Palette.dynamic(0xFFECCF, 0x86694C)]
+    private static let day = [Palette.dynamic(0x8EC5FF, 0x123B68), Palette.dynamic(0xCDE5FF, 0x2C5985), Palette.dynamic(0xF6FAFF, 0x5F7F9E)]
+    private static let dusk = [Palette.dynamic(0xA3A6DE, 0x171B40), Palette.dynamic(0xE3BBD0, 0x51305A), Palette.dynamic(0xFFC59E, 0x94503A)]
+}
+
+/// Always the same stars, so they stay put between two looks at the page.
+private struct Stars: View {
+    private static let all: [(x: Double, y: Double, size: Double, light: Double)] = {
+        var seed: UInt64 = 20_261_223
+        func next() -> Double {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return Double(seed >> 40) / Double(1 << 24)
+        }
+        return (0..<46).map { _ in (next(), next() * 0.5, 1 + next() * 1.6, 0.35 + next() * 0.55) }
+    }()
+
+    var body: some View {
+        Canvas { context, size in
+            for star in Self.all {
+                let spot = CGRect(x: star.x * size.width, y: star.y * size.height, width: star.size, height: star.size)
+                context.fill(Path(ellipseIn: spot), with: .color(.white.opacity(star.light)))
+            }
+        }
     }
 }
 
 struct HorizonView: View {
+    /// How far the sun or the moon is on its way across, 0 to 1.
     var progress: Double
-    var phase: Double = 0
-    /// The whole sun is up, once the morning is done.
-    var risen = false
+    /// How high it is above halfway behind the horizon, in points.
+    var lift = 0.0
+    /// At 1 the line runs all the way, once the routine is done.
+    var full = 0.0
+    /// 0 is the sun, 1 the moon.
+    var moon = 0.0
+    var moonAge = 0.5
+    var isMoonMirrored = false
+    var phase = 0.0
 
     var body: some View {
         GeometryReader { geo in
@@ -185,9 +227,13 @@ struct HorizonView: View {
             let horizon = Horizon(width: width)
             let x = horizon.sunX(progress: progress)
             ZStack(alignment: .topLeading) {
-                sun.position(x: x, y: horizon.y(at: x) - (risen ? 74 : 0))
+                ZStack {
+                    if moon < 1 { sun.opacity(1 - moon) }
+                    if moon > 0 { MoonView(age: moonAge).scaleEffect(x: isMoonMirrored ? -1 : 1).opacity(moon) }
+                }
+                .position(x: x, y: horizon.y(at: x) - lift)
                 GroundShape().fill(Palette.ground)
-                RippleLine(end: risen ? width : x, phase: phase)
+                RippleLine(end: x + (width - x) * full, phase: phase)
                     .stroke(Palette.line, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
             }
         }
@@ -211,6 +257,132 @@ struct HorizonView: View {
             Circle()
                 .fill(RadialGradient(colors: Self.disc, center: UnitPoint(x: 0.5, y: 0.35), startRadius: 0, endRadius: 46))
                 .frame(width: 76, height: 76)
+        }
+    }
+}
+
+/// The horizon of the routine page. The sun never jumps: it glides to the start of each task, and back to its place in the sky at the end.
+struct RoutineHorizon: View {
+    /// Nil before and after the routine.
+    let run: RoutineRun?
+    let sky: Sky
+    let isFull: Bool
+    /// Nothing moves by itself.
+    let isCalm: Bool
+    @State private var shown: Moment
+    @State private var glide: Glide?
+
+    private struct Moment: Equatable {
+        var run: RoutineRun?
+        var sky: Sky
+        var isFull: Bool
+    }
+
+    private struct Pose: Equatable {
+        var progress: Double, lift: Double, full: Double, moon: Double
+
+        func mixed(with other: Pose, by part: Double) -> Pose {
+            func mix(_ a: Double, _ b: Double) -> Double { a + (b - a) * part }
+            return Pose(progress: mix(progress, other.progress), lift: mix(lift, other.lift), full: mix(full, other.full), moon: mix(moon, other.moon))
+        }
+
+        func isFar(from other: Pose) -> Bool {
+            abs(progress - other.progress) > 0.002 || abs(lift - other.lift) > 0.5 || abs(full - other.full) > 0.002 || moon != other.moon
+        }
+    }
+
+    private struct Glide {
+        static let time = 1.1
+        let from: Pose
+        let start: Date
+    }
+
+    init(run: RoutineRun?, sky: Sky, isFull: Bool, isCalm: Bool) {
+        self.run = run
+        self.sky = sky
+        self.isFull = isFull
+        self.isCalm = isCalm
+        _shown = State(initialValue: Moment(run: run, sky: sky, isFull: isFull))
+    }
+
+    var body: some View {
+        let isRunning = shown.run.map { !$0.isPaused } ?? false
+        TimelineView(.animation(minimumInterval: isCalm ? 1 : glide == nil ? 1.0 / 30 : nil, paused: !isRunning && glide == nil)) { context in
+            // While nothing moves, the timeline stands still and its date is an old one.
+            let pose = pose(shown, at: glide == nil && !isRunning ? .now : context.date)
+            HorizonView(progress: pose.progress, lift: pose.lift, full: pose.full, moon: pose.moon, moonAge: shown.sky.moonAge,
+                        isMoonMirrored: shown.sky.isMoonMirrored, phase: isCalm ? 0 : ripple(at: context.date))
+        }
+        // It moves by itself, frame by frame. Only its place on the page follows the page.
+        .transaction { $0.animation = nil }
+        .geometryGroup()
+        .onChange(of: Moment(run: run, sky: sky, isFull: isFull)) { _, new in
+            let now = Date.now, from = pose(shown, at: now)
+            shown = new
+            guard !isCalm, from.isFar(from: target(new, at: now)) else { return }
+            glide = Glide(from: from, start: now)
+        }
+        .task(id: glide?.start) {
+            guard glide != nil else { return }
+            try? await Task.sleep(for: .seconds(Glide.time + 0.05))
+            if !Task.isCancelled { glide = nil }
+        }
+    }
+
+    private func target(_ moment: Moment, at now: Date) -> Pose {
+        let sky = moment.sky, moon = sky.hasMoon ? 1.0 : 0
+        if let run = moment.run { return Pose(progress: run.progress(at: now), lift: 0, full: 0, moon: moon) }
+        return Pose(progress: sky.place, lift: 119 * sky.height - 45, full: moment.isFull ? 1 : 0, moon: moon)
+    }
+
+    private func pose(_ moment: Moment, at now: Date) -> Pose {
+        let target = target(moment, at: now)
+        guard let glide else { return target }
+        let part = min(1, max(0, now.timeIntervalSince(glide.start) / Glide.time))
+        return glide.from.mixed(with: target, by: part * part * part * (part * (part * 6 - 15) + 10))
+    }
+
+    /// Counted from the start of the task, which moves along with a pause. So the ripple goes on where it stopped.
+    private func ripple(at date: Date) -> Double {
+        guard let run = shown.run else { return 0 }
+        return ((run.pausedAt ?? date).timeIntervalSince(run.startedAt) * 1.4).truncatingRemainder(dividingBy: 2 * .pi)
+    }
+}
+
+/// The moon as it is tonight: a thin crescent, a half or a full one.
+private struct MoonView: View {
+    let age: Double
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(RadialGradient(colors: [.white.opacity(0.5), .white.opacity(0.14), .white.opacity(0)], center: .center, startRadius: 24, endRadius: 130))
+                .frame(width: 260, height: 260)
+            Circle().fill(.white.opacity(0.2)).frame(width: 66, height: 66)
+            LitMoon(age: age)
+                .fill(LinearGradient(colors: [Palette.dynamic(0xFFFFFF, 0xFFFDF5), Palette.dynamic(0xF3F1FA, 0xDCE0F2)], startPoint: .top, endPoint: .bottom))
+                .frame(width: 66, height: 66)
+        }
+    }
+}
+
+private struct LitMoon: Shape {
+    let age: Double
+
+    func path(in rect: CGRect) -> Path {
+        let radius = Double(rect.width) / 2, isGrowing = age < 0.5
+        // A new moon can't be seen, so it stays a thin crescent.
+        let edge = min(0.78, cos(2 * .pi * age))
+        func point(_ step: Int, _ reach: Double) -> CGPoint {
+            let angle = Double(step) / 40 * .pi
+            let x = sin(angle) * radius * reach
+            return CGPoint(x: Double(rect.midX) + (isGrowing ? x : -x), y: Double(rect.midY) - cos(angle) * radius)
+        }
+        return Path { path in
+            path.move(to: point(0, 1))
+            for step in 1...40 { path.addLine(to: point(step, 1)) }
+            for step in (0..<40).reversed() { path.addLine(to: point(step, edge)) }
+            path.closeSubpath()
         }
     }
 }
@@ -243,6 +415,38 @@ private struct StatusBarCover: ViewModifier {
                     .accessibilityHidden(true)
             }
     }
+}
+
+// MARK: Motion
+
+enum Motion {
+    /// For what changes behind a closing sheet: it waits until there is something to see. The change itself is saved at once.
+    static let behindSheet = Animation.smooth(duration: 0.45).delay(0.22)
+}
+
+extension AnyTransition {
+    /// One thing in place of another.
+    @MainActor static func swap(_ reduceMotion: Bool) -> AnyTransition { reduceMotion ? .opacity : AnyTransition(.blurReplace) }
+    /// Something small that comes or goes on its own.
+    static func pop(_ reduceMotion: Bool) -> AnyTransition { reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity) }
+}
+
+/// Gives way a little under the finger.
+struct PressStyle: ButtonStyle {
+    var scale = 0.97
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
+            .animation(.spring(duration: 0.3, bounce: 0.4), value: configuration.isPressed)
+    }
+}
+
+extension ButtonStyle where Self == PressStyle {
+    static var press: PressStyle { PressStyle() }
+    static func press(_ scale: Double) -> PressStyle { PressStyle(scale: scale) }
 }
 
 // MARK: Buttons

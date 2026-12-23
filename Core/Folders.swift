@@ -9,6 +9,8 @@ public struct TodoFolder: Identifiable, Codable, Equatable, Sendable {
     public var isOpen: Bool
     /// Made for a list in Apple's Reminders, and removed again once nothing is left in it.
     public var isFromReminders: Bool
+    /// Its to-dos for later days show in it too, instead of waiting in Upcoming.
+    public var keepsUpcoming = false
 
     public init(id: UUID = UUID(), name: String, symbol: String = "folder.fill", tint: Tint = .blue, isOpen: Bool = true, isFromReminders: Bool = false) {
         self.id = id
@@ -18,19 +20,36 @@ public struct TodoFolder: Identifiable, Codable, Equatable, Sendable {
         self.isOpen = isOpen
         self.isFromReminders = isFromReminders
     }
+
+    /// Written out so that files saved before a value existed still open.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        symbol = try values.decode(String.self, forKey: .symbol)
+        tint = try values.decode(Tint.self, forKey: .tint)
+        isOpen = try values.decode(Bool.self, forKey: .isOpen)
+        isFromReminders = try values.decode(Bool.self, forKey: .isFromReminders)
+        keepsUpcoming = try values.decodeIfPresent(Bool.self, forKey: .keepsUpcoming) ?? false
+    }
 }
 
 /// A folder with what is in it, ready to show.
 public struct FolderSection: Equatable, Identifiable, Sendable {
     public let folder: TodoFolder
+    /// For today, late, or without a date.
     public var items: [TodoItem]
+    /// For later days. They show here or in Upcoming, whichever the folder is set to.
+    public var upcoming: [TodoItem] = []
     public var lists: [TodoList]
     /// Open to-dos that are for today or late.
     public var dueCount: Int
     public var id: UUID { folder.id }
-    /// Everything not ticked yet, list items included.
+    /// Open to-dos for later days.
+    public var upcomingCount: Int { upcoming.count { !$0.isDone } }
+    /// Everything else not ticked yet, list items included.
     public var leftCount: Int { items.count { !$0.isDone } + lists.reduce(0) { $0 + $1.entries.count - $1.doneCount } }
-    public var isEmpty: Bool { items.isEmpty && lists.isEmpty }
+    public var isEmpty: Bool { items.isEmpty && upcoming.isEmpty && lists.isEmpty }
 }
 
 extension AppData {

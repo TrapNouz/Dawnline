@@ -12,6 +12,7 @@ struct DawnlineApp: App {
     var body: some Scene {
         WindowGroup {
             RootView().environment(model).preferredColorScheme(TestSupport.colorScheme)
+                .task { if let pack = TestSupport.packFile() { model.openPack(pack) } }
         }
     }
 }
@@ -19,6 +20,7 @@ struct DawnlineApp: App {
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         @Bindable var model = model
@@ -42,16 +44,19 @@ struct RootView: View {
                 case .bin: BinSheet()
                 case .preset(let preset):
                     NavigationStack { PresetPage(preset: preset).toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } } }
+                case .pack(let opened): OpenedPackSheet(opened: opened)
                 case .settings: SettingsView()
                 }
             }
             .tint(Palette.tick)
+            .showsProblems(when: true)
         }
         .task(id: scenePhase) {
             if scenePhase == .active { await model.watchVault() } else if scenePhase == .background { model.closed() }
         }
-        // From one of Dawnline's events in Calendar.
+        // A pack from another app, or one of Dawnline's events in Calendar.
         .onOpenURL { url in
+            if url.isFileURL { return model.openPack(url) }
             guard let place = url.host(), url.scheme == "dawnline" else { return }
             model.open(place == "todo" ? .todo : .routine)
         }
@@ -59,11 +64,8 @@ struct RootView: View {
             Task { await model.syncReminders() }
             Task { await model.refreshCalendar() }
         }
-        .alert("Something went wrong", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(model.problem ?? "")
-        }
+        // Under an open sheet iOS can't show it, so the sheet does that then.
+        .showsProblems(when: model.sheet == nil)
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             model.tick()
@@ -79,14 +81,31 @@ struct RootView: View {
     }
 
     private var screens: some View {
-        Group {
+        // Next to each other, like pages.
+        ZStack {
             switch model.page {
-            case .routine: RoutineScreen()
-            case .todo: TodoScreen()
+            case .routine: RoutineScreen().transition(reduceMotion ? .opacity : .move(edge: .leading))
+            case .todo: TodoScreen(start: model.todoScroll).transition(reduceMotion ? .opacity : .move(edge: .trailing))
             }
         }
-        .transition(.opacity)
         .safeAreaInset(edge: .bottom, spacing: 0) { BottomBar() }
+    }
+}
+
+private extension View {
+    func showsProblems(when isInFront: Bool) -> some View { modifier(ProblemAlert(isInFront: isInFront)) }
+}
+
+private struct ProblemAlert: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let isInFront: Bool
+
+    func body(content: Content) -> some View {
+        content.alert("Something went wrong", isPresented: Binding(get: { isInFront && model.problem != nil }, set: { if !$0, isInFront { model.problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.problem ?? "")
+        }
     }
 }
 
@@ -94,8 +113,19 @@ struct RootView: View {
 @MainActor
 enum TestSupport {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-uiTest")
+    /// Nothing moves by itself, so screenshots can be compared. "-motion" is for filming.
+    static let isCalm = isOn && !has("-motion")
+    /// Notifications stay off, except in the test that waits for one.
+    static let isSilent = isOn && !has("-notify")
     private static func has(_ flag: String) -> Bool { ProcessInfo.processInfo.arguments.contains(flag) }
     /// Nil follows the phone.
     static var colorScheme: ColorScheme? { isOn && has("-dark") ? .dark : nil }
+    /// The sky at a fixed hour, so that screenshots can be compared. "-hour 22" picks another one.
+    static func skyTime(_ calendar: Calendar) -> Date? {
+        guard isOn else { return nil }
+        let arguments = ProcessInfo.processInfo.arguments
+        let hour = arguments.firstIndex(of: "-hour").flatMap { arguments.dropFirst($0 + 1).first }.flatMap(Int.init) ?? 9
+        return calendar.date(bySettingHour: hour, minute: 0, second: 0, of: .now)
+    }
     static var page: AppModel.Page { has("-todo") ? .todo : .routine }
 }

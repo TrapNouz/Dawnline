@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.4.0
+
+- Packs: put your routines in a file and send it to anyone with Dawnline. Tapping a pack shows what is in it first; then its routines become profiles, join a routine you have, or replace one. Settings > Packs.
+- To-dos for later days wait in a new Upcoming section, sorted by day, and show in their folder by themselves on the day. The page moves on at midnight too.
+- Each folder can keep its later to-dos instead: Edit folder > Show upcoming tasks in this folder.
+- A routine can be paused. The task's time stands still, a timer shows how long the pause has lasted, and Resume goes on with the time that was left.
+- After the routine, the page says Routine complete, or how much of it was done, until the next day. It can still be started again.
+- The sky on the routine page follows the day: sunrise, day, sunset, and at night the moon as it is tonight. It uses the time zone of the iPhone, not its location.
+- The routine page greets by the time of day: morning, afternoon or evening.
+- A button at the top of the to-do page chooses which sections show.
+- Lists can remove items when they are done, for groceries and the like. A ticked item leaves after 2 seconds; tap it again to keep it.
+- **Copy my reminders** (Settings > Reminders): your open reminders become to-dos of Dawnline's own, for using one app instead of two. You choose the lists, and nothing is deleted from Reminders.
+- Everything moves smoothly now: the sun glides to the start of each task, pages slide, buttons give way under your finger, and new things settle into place.
+- Fixed: the phone did not tap back when you finished the last task.
+- Fixed: a message about a problem could get lost while a page was open on top.
+- Fixed: when the next task started while you were on the to-do page, there was only a sound. Now a banner says which one.
+- Fixed: iOS keeps a copy of every pack that is opened, and Dawnline did not clear it away.
+- Fixed: the to-do page jumped back to the top after a look at the routine.
+- Fixed: a start time switched on or changed during the day sent no notification until the next day.
+- Notifications come from Dawnline only. What it adds to Calendar no longer has an alert there as well.
+- The routine page says so when notifications are off and the start time can't reach you.
+- Fixed: after adding a task, a strip of sky flashed under the start time.
+- Fixed: a to-do only turned late after something else changed.
+- Fixed: Reminders that were still loading could make connected to-dos lose their icons.
+- The moon is the right way round south of the equator.
+- Over 500 new icons, 925 in all, and thousands of words that lead to them: "fix the fence" gets a gate, "bake cookies" a cake.
+- Fixed: some words led to the wrong icon. "Win" showed a wine glass and "leaves" a door.
+- Fixed: a name with "%%" in it made the tasks after it double in a connected Obsidian vault. In the notes of a to-do it hid the ones after it.
+
 ## 1.3.0
 
 - A start time for your routine. A notification says it is starting, and can come back every 2 minutes, for up to an hour, until you open Dawnline. The time only starts running once you open the app.

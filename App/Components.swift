@@ -32,6 +32,8 @@ struct Badge: View {
             .frame(width: size, height: size)
             .background { ScallopShape(amount: scalloped ? 1 : 0).fill(fill) }
             .animation(.spring(duration: 0.5, bounce: 0.35), value: scalloped)
+            .animation(.smooth(duration: 0.3), value: symbol)
+            .animation(.smooth(duration: 0.3), value: fill)
             .accessibilityHidden(true)
     }
 }
@@ -113,7 +115,7 @@ struct StepRow: View {
                 .background(Palette.tone, in: UnevenRoundedRectangle(topLeadingRadius: leading ? 22 : 8, bottomLeadingRadius: leading ? 22 : 8,
                                                                     bottomTrailingRadius: leading ? 8 : 22, topTrailingRadius: leading ? 8 : 22))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press(0.9))
         .buttonRepeatBehavior(.enabled)
     }
 }
@@ -186,7 +188,7 @@ struct WaterDrops: View {
                 .frame(width: 46, height: 48)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press(0.8))
         .accessibilityLabel("Bottle \(index + 1) of \(goal)")
         .accessibilityAddTraits(full ? .isSelected : [])
     }
@@ -219,7 +221,7 @@ struct BottomBar: View {
                     // A tap on a corner would otherwise reach what scrolls behind it.
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press(0.9))
             .accessibilityLabel(model.page == .routine ? "Add a task" : "Add a to-do")
             .accessibilityIdentifier("addButton")
         }
@@ -231,7 +233,8 @@ struct BottomBar: View {
     private func item(_ page: AppModel.Page, _ title: LocalizedStringKey, _ symbol: String) -> some View {
         let on = model.page == page
         return Button {
-            withAnimation(.spring(duration: 0.4, bounce: 0.25)) { model.page = page }
+            // Without a bounce: the page behind it slides along, and must not show an edge.
+            withAnimation(.smooth(duration: 0.4)) { model.page = page }
         } label: {
             VStack(spacing: 1) {
                 Image(systemName: symbol).font(.system(size: 20, weight: .medium)).frame(height: 24)
@@ -242,8 +245,70 @@ struct BottomBar: View {
             .background { if on { Capsule().fill(Palette.tone).matchedGeometryEffect(id: "tab", in: space) } }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press(0.94))
         .accessibilityAddTraits(on ? .isSelected : [])
         .sensoryFeedback(.selection, trigger: on)
+    }
+}
+
+/// The six colours as badges to choose from.
+struct TintPicker: View {
+    @Binding var tint: Tint
+
+    var body: some View {
+        HStack {
+            ForEach(Tint.allCases, id: \.self) { option in
+                Button { tint = option } label: {
+                    ScallopShape(amount: option == tint ? 1 : 0).fill(option.ink).frame(width: 32, height: 32)
+                        .overlay { if option == tint { Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(option.fill) } }
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.press(0.85))
+                .accessibilityLabel(option.label)
+                .accessibilityAddTraits(option == tint ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .tile()
+        .animation(.spring(duration: 0.35, bounce: 0.3), value: tint)
+        .sensoryFeedback(.selection, trigger: tint)
+    }
+}
+
+/// A task of a routine that is only looked at, such as one in a pack.
+struct TaskPreview: View {
+    let name: String
+    let symbol: String
+    let minutes: Int
+    var isWater = false
+    var detail: String?
+
+    var body: some View {
+        HStack(spacing: 14) {
+            let tint: Tint = isWater ? .blue : .orange
+            Badge(symbol: symbol, fill: tint.fill, ink: tint.ink)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(.body.weight(.medium)).foregroundStyle(Palette.ink)
+                if let detail { Text(detail).font(.subheadline).foregroundStyle(Palette.soft) }
+            }
+            Spacer(minLength: 8)
+            Text("\(minutes) min").foregroundStyle(Palette.soft).monospacedDigit()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension View {
+    /// The page colour with a little dawn at the top.
+    func dawnPage() -> some View {
+        background {
+            Palette.page
+                .overlay(alignment: .top) { LinearGradient(colors: [Palette.dawnTop, Palette.page], startPoint: .top, endPoint: .bottom).frame(height: 360) }
+                .ignoresSafeArea()
+        }
     }
 }

@@ -14,8 +14,11 @@ Get moving in the morning without having to decide what comes next.
 - At zero the next task starts by itself. A task that was not marked done stays unfinished.
 - Done early: the rest of the time is free time. The next task can also be started right away.
 - "+1 min" pushes everything after it back. "Skip" starts the next task now.
+- Pause stops the clock, and with it every later start and notification. The page counts up how long the pause has lasted and says what is left of the task. A pause from the day before that lasted over 4 hours ends the run.
 - Each task has a name, an icon, a length and the weekdays it runs on.
 - The run follows the clock, so it stays right while the phone is locked or the app is closed.
+- The sky follows the day: night, dawn, morning, day and dusk, with the sun from left to right between sunrise and sunset, then the moon in its real phase. The times are worked out from the city of the phone's time zone, so nothing asks for a location. While a routine runs, the sun or moon follows the task's time instead, and the sky stays that of the hour.
+- The page greets by the time of day. Once the routine was done it says "Routine complete" instead, or "Done for today" with how many tasks were finished, until the next day. A routine that was ended early, or in which nothing was ticked, does not count. Each profile has its own.
 
 **Water** is a kind of routine task: bottle size, daily goal, and a drop to tap for each bottle.
 Bottles can also be added outside the routine, from the start screen.
@@ -24,12 +27,17 @@ Bottles can also be added outside the routine, from the start screen.
 - To-dos have an icon, notes, date, time, reminder, repeat and priority.
 - Lists (such as groceries) have an icon and items to tick off.
 - Repeating to-dos come back on their next date the day after they are ticked.
-- Folders are sections: a to-do or list in a folder shows there, whatever its date. The folder says how much is left and how much is for today.
+- The page is called Today, so it shows what is for today, late or without a date.
+- Later to-dos wait in Upcoming: closed at first, with a count, then by day for a week, next week, and by month. It is a view, not a folder: a to-do keeps its folder all along and shows there on its day, at midnight if the app is open.
+- Folders are sections. The folder says how much is left and how much is for today, or that only later ones are left, with a row that leads to them. A folder can also be set to keep its later to-dos.
+- A list can remove its ticked items. They leave after 2 seconds, so a tick on the wrong one can be taken back, and do not go to the bin: a week of groceries would bury everything else in it.
+- The button at the top hides sections. Nothing in them changes, and their notifications still come. The button is orange while something is hidden.
 - Deleting puts things in the bin, with no question first, because they can be put back. The bin's place in the bottom bar is fixed, so the row can fly into it. A shorter time that would delete something at once asks first.
 - Finished to-dos can drop into the bin as well. Off by default; repeating ones and ones from Reminders never do.
 
 **Apple's Reminders** (off by default)
 - Reminders is always right: changes made here are sent first, then its state is taken over.
+- Copying makes own to-dos and turns the connection off. Reminders stays as it was. What was copied is remembered, so copying or connecting again shows nothing twice.
 - Only fields that were changed are written, so places, subtasks and unusual repeats survive.
 - Icon, colour and folder exist only in Dawnline. A list becomes a folder once; moving a to-do to another folder here is kept.
 - Apple's app does the reminding for these, so nothing rings twice.
@@ -41,6 +49,7 @@ Bottles can also be added outside the routine, from the start screen.
 - When a routine started now would end after the next event begins, a line says so. It never moves or shortens the routine.
 - Tasks go one way, into a calendar of their own named Dawnline. No other calendar is ever written to.
 - In there: open to-dos with a date (30 minutes when they have a time) and the next 14 mornings once there is a start time. Items from Apple's Reminders stay out, since Calendar shows those itself.
+- They have no alert. The notification comes from Dawnline, and Calendar would add its own default one.
 - Each event carries a `dawnline://` link, which opens the app and is how it is recognised. Anything else in that calendar is left alone.
 - Deleting the calendar switches this off. Switching it off removes the events, and the calendar if nothing else is in it.
 
@@ -58,6 +67,15 @@ Bottles can also be added outside the routine, from the start screen.
 - `Core/IconCatalog.swift` maps English words and phrases to symbols. A whole phrase beats a word, a telling word beats a common one.
 - The icon follows the name until one is picked by hand. Symbols that stand for Apple's own products are left out.
 
+**Packs** are routines in a small JSON file ending in `.dawnline`, sent with the share sheet and opened from any app.
+
+- A pack holds names, icons, times, weekdays and water goals. It never holds results, to-dos, settings or anything that runs.
+- Opening one only shows it. Routines become new profiles by default; one routine can also join or replace an existing one, with a question before replacing.
+- Weekdays and start times are sent only if the maker switches that on, and used only if the receiver does. They never take a weekday from another profile.
+- A file can come from anyone, so every value is limited and cleaned: at most 1 MB, 20 routines and 100 tasks each, known icons only, no hidden characters.
+- The first number in the file is its format. A file from a newer app says so instead of opening wrongly. Format 1 must keep opening forever.
+- A pack made here points at profiles, so sharing it again sends the tasks as they are then.
+
 **Presets** are never added or suggested unasked. The suggestion row is a setting, off by default.
 
 **Profiles** (nothing shows until a second one is made)
@@ -74,7 +92,8 @@ Bottles can also be added outside the routine, from the start screen.
 - Off until switched on, in the introduction or in Settings. The introduction shows once and can be skipped.
 - A notification at the start time says the routine is starting. The routine itself begins when the app is opened, so no time is lost while the phone lies there.
 - It can come back every 2 minutes until the app is opened. iOS has no such thing and keeps at most 64 notifications, so 30 are planned ahead (an hour) for each of the next two mornings, and 16 places are kept for to-dos. Every morning gets the first one, however long the app stays closed.
-- Opening the app at or after the start time answers them for that day.
+- Opening the app at or after the start time answers them for that day. A start time moved to later the same day counts again.
+- They are time sensitive, like Calendar's, so that a Focus or a summary does not hold them back in the morning. That needs the Time Sensitive permission when the app is signed; without it iOS treats them as normal ones.
 - Optionally, opening the app starts the routine: once a day, from an hour before the start time until four hours after. Not when it was opened for a to-do.
 - A "Start routine" action for Shortcuts, so an automation can open the app at a set time. The app shows how to set it up.
 - No alarm. iOS may refuse to open an app while the phone is locked; the notification covers that.
@@ -85,6 +104,7 @@ Bottles can also be added outside the routine, from the start screen.
 - From Google: scalloped badges, a rippling progress line, tinted buttons that change shape when pressed, lists as connected tiles.
 - The sun moves along the horizon as the timer, and the sky brightens through the morning.
 - Follows light and dark mode, text size and Reduce Motion.
+- Motion: the routine is one page all along. Its words and buttons change in place, and the sun glides to where it belongs next. The two pages lie side by side. What changes behind a sheet waits until the sheet is out of the way. With Reduce Motion everything only fades.
 
 ## Approaches considered
 

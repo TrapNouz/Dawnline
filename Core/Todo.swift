@@ -29,6 +29,8 @@ public struct TodoItem: Identifiable, Codable, Equatable, Sendable {
     public var folderID: UUID?
     /// Set when this to-do is one of Apple's reminders.
     public var reminderID: String?
+    /// The one of Apple's reminders this was copied from. The two have nothing to do with each other any more.
+    public private(set) var copiedFrom: String?
     /// Its line in the Obsidian vault.
     public var vaultID: String?
     /// The list it is in there.
@@ -72,6 +74,15 @@ public struct TodoItem: Identifiable, Codable, Equatable, Sendable {
         completedAt = reminder.completedAt
         listName = reminder.listName
         schedule(due: reminder.due, hasTime: reminder.hasTime, repeats: reminder.repeats)
+    }
+
+    /// Cuts the tie to its reminder.
+    mutating func becomeOwn() {
+        copiedFrom = reminderID
+        reminderID = nil
+        listName = nil
+        // Reminders has the next one already, which is copied by itself.
+        if isDone { repeats = .never }
     }
 
     /// The next date of a repeating to-do, after both its current date and the day it was done.
@@ -145,6 +156,8 @@ public struct TodoList: Identifiable, Codable, Equatable, Sendable {
     public var entries: [ListEntry]
     public var folderID: UUID?
     public var vaultID: String?
+    /// Ticked items leave the list, as on a shopping list.
+    public var removesDone = false
     public init(id: UUID = UUID(), name: String, symbol: String = "checklist", tint: Tint = .blue, entries: [ListEntry] = []) {
         self.id = id
         self.name = name
@@ -152,7 +165,34 @@ public struct TodoList: Identifiable, Codable, Equatable, Sendable {
         self.tint = tint
         self.entries = entries
     }
+
+    /// Written out so that files saved before a value existed still open.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        symbol = try values.decode(String.self, forKey: .symbol)
+        tint = try values.decode(Tint.self, forKey: .tint)
+        entries = try values.decode([ListEntry].self, forKey: .entries)
+        folderID = try values.decodeIfPresent(UUID.self, forKey: .folderID)
+        vaultID = try values.decodeIfPresent(String.self, forKey: .vaultID)
+        removesDone = try values.decodeIfPresent(Bool.self, forKey: .removesDone) ?? false
+    }
+
     public var doneCount: Int { entries.filter(\.isDone).count }
+}
+
+extension AppData {
+    /// `recent` were ticked a moment ago and can still be unticked.
+    public func hasDoneEntriesToRemove(except recent: Set<UUID>) -> Bool {
+        lists.contains { list in list.removesDone && list.entries.contains { $0.isDone && !recent.contains($0.id) } }
+    }
+
+    public mutating func removeDoneEntries(except recent: Set<UUID>) {
+        for index in lists.indices where lists[index].removesDone {
+            lists[index].entries.removeAll { $0.isDone && !recent.contains($0.id) }
+        }
+    }
 }
 
 /// The to-do screen's groups.
@@ -164,7 +204,8 @@ public struct TodoSections: Equatable, Sendable {
     public var lists: [TodoList] = []
     public var folders: [FolderSection] = []
 
-    /// To-dos in a folder show there, whatever their date, except those finished on an earlier day.
+    /// To-dos for later days wait in Upcoming and show in their folder on the day, unless the folder keeps them.
+    /// Those finished on an earlier day are done, wherever they were.
     public init(_ data: AppData, now: Date, calendar: Calendar) {
         let start = calendar.startOfDay(for: now)
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
@@ -176,16 +217,34 @@ public struct TodoSections: Equatable, Sendable {
         for item in data.todos {
             if let completed = item.completedAt, completed < start { done.append(item) }
             else if let place = item.folderID.flatMap({ places[$0] }) {
-                folders[place].items.append(item)
-                if !item.isDone, let due = item.due, due < tomorrow { folders[place].dueCount += 1 }
+                if let due = item.due, due >= tomorrow {
+                    folders[place].upcoming.append(item)
+                    if !folders[place].folder.keepsUpcoming { upcoming.append(item) }
+                } else {
+                    folders[place].items.append(item)
+                    if !item.isDone, item.due != nil { folders[place].dueCount += 1 }
+                }
             }
             else if let due = item.due, due >= tomorrow { upcoming.append(item) }
             else { today.append(item) }
         }
-        for index in folders.indices { folders[index].items.sort(by: Self.order) }
+        for index in folders.indices {
+            folders[index].items.sort(by: Self.order)
+            folders[index].upcoming.sort(by: Self.order)
+        }
         today.sort(by: Self.order)
         upcoming.sort(by: Self.order)
         done.sort { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
+    }
+
+    public func has(_ part: TodoPart) -> Bool {
+        switch part {
+        case .today: !today.isEmpty
+        case .folders: !folders.isEmpty
+        case .lists: !lists.isEmpty
+        case .upcoming: !upcoming.isEmpty
+        case .done: !done.isEmpty
+        }
     }
 
     /// Earliest first, then the most important. To-dos without a date come last. Ticking one does not move it.

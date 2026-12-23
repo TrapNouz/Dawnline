@@ -53,7 +53,8 @@ struct SettingsView: View {
                         if model.data.usesProfiles { LabeledContent("Profiles", value: model.todaysProfile.name) } else { Text("Profiles") }
                     }
                     NavigationLink("Ready-made routines", destination: PresetList())
-                    Toggle("Suggest routines", isOn: Binding(get: { model.data.suggestsPresets }, set: { on in model.change { $0.suggestsPresets = on } }))
+                    NavigationLink("Packs", destination: PackList())
+                    Toggle("Suggest routines", isOn: Binding(get: { model.data.suggestsPresets }, set: { on in withAnimation(.smooth) { model.change { $0.suggestsPresets = on } } }))
                         .accessibilityIdentifier("suggestsPresets")
                 } header: {
                     Text("Routine")
@@ -77,6 +78,8 @@ struct SettingsView: View {
                     Text("No account, no tracking. What you write stays on this iPhone, and in Calendar, Reminders or your Obsidian vault if you connect them.").foregroundStyle(Palette.soft)
                 }
             }
+            .animation(.smooth, value: model.notificationsBlocked)
+            .animation(.smooth, value: model.data.morning)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } }

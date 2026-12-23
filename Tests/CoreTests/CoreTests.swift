@@ -41,6 +41,63 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
         #expect(run.remaining(at: after(5)) == 600)
     }
 
+    @Test func aPauseStopsTheClock() {
+        var run = newRun()
+        run.pause(at: after(2))
+        #expect(run.isPaused)
+        #expect(run.remaining(at: after(90)) == 180)
+        #expect(run.progress(at: after(90)) == 0.4)
+        #expect(run.pauseLength(at: after(9)) == 7 * 60)
+        let moved = run.catchUp(to: after(90))
+        #expect(!moved && run.current == stretch, "the next task waits too")
+        run.markDone(stretch.id, at: after(90))
+        run.addMinute(to: stretch.id, at: after(90))
+        run.startNext(after: stretch.id, at: after(90))
+        #expect(run.finished.isEmpty && run.current == stretch)
+
+        run.resume(at: after(90))
+        #expect(!run.isPaused && run.pauseLength(at: after(91)) == 0)
+        #expect(run.remaining(at: after(90)) == 180)
+        #expect(run.progress(at: after(90)) == 0.4)
+        run.catchUp(to: after(93))
+        #expect(run.current == shower)
+        #expect(run.remaining(at: after(93)) == 600)
+    }
+
+    @Test func pausingTwiceOrTooLateChangesNothing() {
+        var run = newRun()
+        run.pause(at: after(1))
+        run.pause(at: after(3))
+        #expect(run.pauseLength(at: after(4)) == 180, "it counts from the first tap")
+        run.resume(at: after(4))
+        run.resume(at: after(10))
+        #expect(run.remaining(at: after(4)) == 240)
+        var over = newRun()
+        over.pause(at: after(60))
+        #expect(over.isOver && !over.isPaused)
+    }
+
+    @Test func freeTimeCanBePausedToo() {
+        var run = newRun()
+        run.markDone(stretch.id, at: after(2))
+        run.pause(at: after(3))
+        run.resume(at: after(13))
+        #expect(run.isResting && run.remaining(at: after(13)) == 120)
+    }
+
+    @Test func aPausedRunIsSavedAndSendsNothing() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        var data = AppData(tasks: [stretch, shower, eat], run: newRun())
+        data.run?.pause(at: after(1))
+        #expect(NotificationPlan.make(for: data, now: after(1), calendar: calendar).isEmpty)
+        #expect(try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(data)) == data)
+        data.refresh(now: after(60), calendar: calendar)
+        #expect(data.run?.isPaused == true, "an hour is fine")
+        data.refresh(now: after(26 * 60), calendar: calendar)
+        #expect(data.run == nil, "the next day starts fresh")
+    }
+
     @Test func finishingEarlyGivesFreeTimeThenMovesOn() {
         var run = newRun()
         run.markDone(stretch.id, at: after(2))
@@ -247,7 +304,7 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
     @Test func announcesEachTaskAndTheEnd() {
         let data = AppData(tasks: [stretch, shower, eat], run: newRun())
         let plan = NotificationPlan.make(for: data, now: after(1), calendar: calendar)
-        #expect(plan.map(\.title) == ["Shower", "Breakfast", "Morning done"])
+        #expect(plan.map(\.title) == ["Shower", "Breakfast", "Routine finished"])
         #expect(plan.map(\.trigger) == [.at(after(5)), .at(after(15)), .at(after(27))])
     }
 
@@ -341,6 +398,41 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
         #expect(!data.morningIsAnswered(at: at(7, day: 24), calendar: calendar))
         let tomorrow = data.answerMorning(at: at(7, day: 24), calendar: calendar)
         #expect(tomorrow)
+    }
+
+    /// Switched on at 10:00 it stands at 7:00, which is over. Then the time is set to 10:05.
+    @Test func aTimeChosenForLaterTodayStillComesToday() {
+        var data = data()
+        data.morning.reminds = false
+        func choose(at now: Date, _ edit: (inout AppData) -> Void) {
+            let old = data
+            edit(&data)
+            data.renewMorning(since: old, at: now, calendar: calendar)
+            data.answerMorning(at: now, calendar: calendar)
+        }
+        choose(at: at(10)) { $0.morning.reminds = true }
+        #expect(data.morningIsAnswered(at: at(10), calendar: calendar))
+        choose(at: at(10, 1)) { $0.morning.minutes = 10 * 60 + 5 }
+        #expect(!data.morningIsAnswered(at: at(10, 1), calendar: calendar))
+        let plan = NotificationPlan.make(for: data, now: at(10, 1), calendar: calendar)
+        #expect(plan.contains { $0.trigger == .weekly(weekday: 4, hour: 10, minute: 5) })
+        #expect(times(plan).min() == at(10, 7))
+        #expect(data.startsOnOpening(at: at(10, 5), calendar: calendar))
+
+        // Also after today's routine was done.
+        data.morning.lastStart = at(10, 6)
+        choose(at: at(12)) { $0.morning.minutes = 13 * 60 }
+        #expect(NotificationPlan.make(for: data, now: at(12), calendar: calendar).contains { $0.trigger == .weekly(weekday: 4, hour: 13, minute: 0) })
+
+        // Other changes, a time that is over, and a routine that is still going leave today as it is.
+        data.morning.lastStart = at(12, 30)
+        choose(at: at(12, 31)) { $0.tasks.removeLast() }
+        #expect(data.morningIsAnswered(at: at(12, 31), calendar: calendar))
+        choose(at: at(12, 32)) { $0.morning.minutes = 8 * 60 }
+        #expect(data.morningIsAnswered(at: at(12, 32), calendar: calendar))
+        data.run = RoutineRun(tasks: [stretch, shower], now: at(12, 30))
+        choose(at: at(12, 33)) { $0.morning.minutes = 14 * 60 }
+        #expect(data.morningIsAnswered(at: at(12, 33), calendar: calendar))
     }
 
     @Test func startedEarlyMeansNoNotificationThatDay() {

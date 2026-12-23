@@ -56,6 +56,18 @@ final class DawnlineUITests: XCTestCase {
         return inner.exists ? inner : row
     }
 
+    /// Taps the switch and makes sure it took it: a busy simulator now and then loses a tap.
+    private func turnOn(_ identifier: String) { turn(identifier, to: "1") }
+    private func turnOff(_ identifier: String) { turn(identifier, to: "0") }
+
+    private func turn(_ identifier: String, to value: String) {
+        toggle(identifier).tap()
+        let isDone = NSPredicate(format: "value == %@", value)
+        if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: isDone, object: toggle(identifier))], timeout: 3) == .completed { return }
+        XCTContext.runActivity(named: "The first tap on \(identifier) was lost") { _ in toggle(identifier).tap() }
+        XCTAssertEqual(toggle(identifier).value as? String, value, "\(identifier) does not switch")
+    }
+
     func testMorningFromStartToFinish() {
         launch()
         shot("01 start")
@@ -77,12 +89,47 @@ final class DawnlineUITests: XCTestCase {
             shows(next)
         }
         app.buttons["done"].tap()
-        shows("Morning done")
+        shows("Done for today")
         shows("4 of 5")
         shot("04 finished")
         app.buttons["Close"].tap()
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        shows("Done for today")
+        shows("4 of 5 tasks finished")
+        shot("82 done in part")
     }
+
+    func testAFinishedRoutineIsDoneForToday() {
+        launch("-done")
+        shows("Routine complete")
+        XCTAssertEqual(app.buttons["start"].label, "Start again")
+        XCTAssertFalse(greeting.exists, "it greets only before the routine")
+        shot("83 routine complete")
+        launch("-done", "-dark")
+        shows("Routine complete")
+        shot("84 dark routine complete")
+        launch()
+        XCTAssertTrue(greeting.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["start"].label, "Start")
+    }
+
+    /// Nothing to check but the look of it: the sky from before sunrise to after sunset.
+    func testTheSkyThroughTheDay() {
+        for (index, hour) in ["6", "9", "13", "18", "23"].enumerated() {
+            launch("-hour", hour)
+            XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+            shot("\(85 + index) sky at \(hour)")
+        }
+        launch("-hour", "23", "-dark")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        shot("90 dark sky at night")
+        launch("-hour", "23", "-running")
+        shows("Stretch")
+        shot("91 running at night")
+    }
+
+    /// The simulator has the Mac's clock, so any of the three can be right.
+    private var greeting: XCUIElement { app.staticTexts.matching(NSPredicate(format: "label IN %@", ["Good morning", "Good afternoon", "Good evening"])).firstMatch }
 
     func testAddingAMinuteAndEndingEarly() {
         launch("-running")
@@ -96,6 +143,29 @@ final class DawnlineUITests: XCTestCase {
         shot("06 end routine")
         app.buttons.matching(identifier: "End routine").allElementsBoundByIndex.last?.tap()
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+    }
+
+    func testPausingAndResuming() {
+        launch("-running")
+        shows("Stretch")
+        let timer = app.descendants(matching: .any)["timer"].firstMatch
+        app.buttons["Pause"].tap()
+        shows("Paused")
+        XCTAssertTrue(timer.label.hasSuffix("paused"), timer.label)
+        let left = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'left for Stretch'")).firstMatch
+        XCTAssertTrue(left.waitForExistence(timeout: 5))
+        let before = left.label, start = timer.label
+        XCTAssertFalse(app.buttons["done"].exists)
+        Thread.sleep(forTimeInterval: 4)
+        XCTAssertEqual(left.label, before, "the task's time has to stand still")
+        XCTAssertNotEqual(timer.label, start, "the pause has to be counted")
+        shot("92 paused")
+        app.buttons["resume"].tap()
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
+        shows("Stretch")
+        XCTAssertTrue(timer.label.hasSuffix("starts"), timer.label)
+        XCTAssertTrue(app.buttons["Pause"].exists)
+        shot("93 resumed")
     }
 
     func testAddingAWaterTask() {
@@ -157,6 +227,36 @@ final class DawnlineUITests: XCTestCase {
         shows("0 of 1")
     }
 
+    func testAListThatRemovesWhatIsDone() {
+        launch("-todo")
+        app.buttons["addButton"].tap()
+        app.buttons["List"].tap()
+        typeName("Shopping")
+        app.swipeUp()
+        for item in ["Chicken", "Rice"] {
+            app.buttons["addItem"].tap()
+            app.typeText(item)
+        }
+        let choice = app.switches["removesDone"].firstMatch
+        for _ in 0..<4 where !(choice.exists && choice.isHittable) { app.swipeUp() }
+        XCTAssertEqual(toggle("removesDone").value as? String, "0")
+        turnOn("removesDone")
+        shot("80 list option")
+        app.buttons["save"].tap()
+        let chicken = app.buttons["Chicken"]
+        XCTAssertTrue(chicken.waitForExistence(timeout: 5))
+        reach(chicken)
+        shows("2 left")
+        chicken.tap()
+        XCTAssertTrue(chicken.waitForNonExistence(timeout: 10), "a ticked item must leave this list")
+        shot("81 item gone")
+        XCTAssertTrue(app.buttons["Rice"].waitForExistence(timeout: 5), "only the ticked item may leave")
+        shows("1 left")
+        XCTAssertFalse(chicken.exists)
+        // The other list keeps its ticked items.
+        XCTAssertTrue(app.buttons["Oat milk"].exists)
+    }
+
     func testSettingsAndRoutineEditor() {
         launch()
         app.buttons["Settings"].tap()
@@ -191,11 +291,32 @@ final class DawnlineUITests: XCTestCase {
         shot("23 started by itself")
     }
 
+    /// The real thing: the app is closed, iOS shows the notification, and a tap on it starts the routine.
+    func testTheStartTimeSendsANotification() {
+        launch("-notify")
+        shows("5 tasks, 34 min")
+        app.buttons["Settings"].tap()
+        turnOn("startTime")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: 10) { allow.tap() }
+        shot("A8 start time on")
+        XCUIDevice.shared.press(.home)
+        let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Your routine is starting'")).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 200), "no notification came")
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = "A9 notification"
+        picture.lifetime = .keepAlways
+        add(picture)
+        banner.tap()
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 15), "a tap must start the routine")
+    }
+
     func testDateAndReminder() {
         launch("-todo")
         app.buttons["addButton"].tap()
         app.swipeUp()
-        toggle("dateToggle").tap()
+        turnOn("dateToggle")
         app.swipeUp()
         shot("24 to-do with a date")
     }
@@ -260,13 +381,128 @@ final class DawnlineUITests: XCTestCase {
         shows("clean my clothes and walk the dog")
     }
 
+    func testTheTodoPageStaysWhereItWas() {
+        launch("-todo", "-upcoming")
+        let list = app.staticTexts["Groceries"].firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 10))
+        let top = list.frame.minY
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1.5)
+        let left = list.frame.minY
+        XCTAssertLessThan(left, top - 20, "the page must be long enough to scroll")
+        app.buttons["Routine"].tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        app.buttons["To-do"].tap()
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(list.frame.minY, left, accuracy: 3)
+    }
+
+    // MARK: Films, to watch how things move
+
+    func testMotionOfTheRoutine() {
+        launch("-motion")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["start"].tap()
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 4)
+        app.buttons["Pause"].tap()
+        Thread.sleep(forTimeInterval: 2)
+        app.buttons["resume"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["done"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["startNext"].tap()
+        Thread.sleep(forTimeInterval: 2)
+        app.buttons["To-do"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["Routine"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        for _ in 0..<12 where app.buttons["Skip"].exists {
+            app.buttons["Skip"].tap()
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        XCTAssertTrue(app.buttons["Start again"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["Close"].tap()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertTrue(app.buttons["Settings"].exists)
+    }
+
+    func testMotionOfTheIntroduction() {
+        launch("-motion", "-intro")
+        XCTAssertTrue(app.buttons["continue"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons["continue"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["continue"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["Not now"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["addButton"].tap()
+        typeName("Drink water")
+        // Looking for a button holds the app up, so the icons get to settle first.
+        Thread.sleep(forTimeInterval: 1)
+        app.segmentedControls.firstMatch.buttons["Water"].tap()
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    func testMotionOfTodos() {
+        launch("-motion", "-todo", "-folders")
+        app.buttons["addButton"].tap()
+        typeName("Bake cookies")
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons["List"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1)
+        // The page behind has a button with the same name.
+        app.segmentedControls.firstMatch.buttons["To-do"].tap()
+        Thread.sleep(forTimeInterval: 1)
+        app.swipeUp()
+        toggle("dateToggle").tap()
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.buttons["Mark Bake cookies done"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["Mark Bake cookies done"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        folder("Home").tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        folder("Work").tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        folder("Home").tap()
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    /// Every icon in pictures, to see that they look right next to each other.
+    func testLookingThroughAllIcons() {
+        launch("-empty")
+        app.buttons["Add a task"].firstMatch.tap()
+        typeName("Shower")
+        app.swipeUp()
+        app.buttons["allIcons"].tap()
+        XCTAssertTrue(app.buttons["Icon: shower"].waitForExistence(timeout: 5))
+        let last = app.buttons["Icon: tenth"]
+        for page in 0..<30 {
+            shot(String(format: "L%02d icons", page))
+            if last.exists, last.isHittable { break }
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(last.isHittable, "the end of the library must be in reach")
+        last.tap()
+        XCTAssertTrue(app.buttons["Icon: tenth"].firstMatch.isSelected)
+    }
+
     func testPresetsOnlyWhenAsked() {
         launch("-empty")
         shows("Nothing planned for today")
         XCTAssertFalse(app.staticTexts["Ready-made routines"].exists)
         app.buttons["Settings"].tap()
         XCTAssertEqual(toggle("suggestsPresets").value as? String, "0")
-        toggle("suggestsPresets").tap()
+        turnOn("suggestsPresets")
         shot("28 settings")
         app.buttons["Done"].tap()
         shows("Ready-made routines")
@@ -385,6 +621,43 @@ final class DawnlineUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
         XCTAssertTrue(app.buttons["Mark Buy milk not done"].exists, "the next sync undid the tick")
         shot("42 reminders as folders")
+    }
+
+    func testCopyingMyReminders() {
+        launch("-empty", "-todo")
+        app.buttons["Routine"].tap()
+        openSettings("Reminders")
+        app.buttons["copyReminders"].tap()
+        XCTAssertTrue(app.buttons["Copy 4 reminders"].waitForExistence(timeout: 5))
+        shot("A6 copy my reminders")
+        toggle("copy-Groceries").tap()
+        XCTAssertTrue(app.buttons["Copy 2 reminders"].waitForExistence(timeout: 3))
+        app.buttons["copyNow"].tap()
+        shows("2 reminders copied")
+        shows("Water grandpa's plants")
+        shot("A7 reminders copied")
+        app.buttons["copyDone"].tap()
+
+        // Once more: only what was left out before.
+        XCTAssertTrue(app.buttons["copyReminders"].waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle("syncReminders").value as? String, "0")
+        app.buttons["copyReminders"].tap()
+        XCTAssertTrue(app.buttons["Copy 2 reminders"].waitForExistence(timeout: 5))
+        app.buttons["copyNow"].tap()
+        shows("2 reminders copied")
+        app.buttons["copyDone"].tap()
+        app.buttons["copyReminders"].tap()
+        shows("Nothing to copy")
+        app.buttons["Close"].firstMatch.tap()
+
+        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Done"].tap()
+        app.buttons["To-do"].tap()
+        XCTAssertTrue(folder("Family").waitForExistence(timeout: 5))
+        XCTAssertTrue(folder("Groceries").exists)
+        folder("Groceries").tap()
+        XCTAssertTrue(app.buttons["Mark Buy milk done"].waitForExistence(timeout: 5))
+        shot("A8 copied reminders in To-do")
     }
 
     // MARK: Calendar
@@ -555,6 +828,93 @@ final class DawnlineUITests: XCTestCase {
         shows("Drink water")
     }
 
+    // MARK: Packs
+
+    func testMakingAPack() {
+        launch("-profiles")
+        openSettings("Packs")
+        XCTAssertTrue(app.buttons["makePack"].waitForExistence(timeout: 5))
+        shot("94 no packs yet")
+        app.buttons["makePack"].tap()
+        typeName("Strong start")
+        shot("95 new pack")
+        let work = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Work'")).firstMatch
+        for _ in 0..<5 where !work.isHittable { app.swipeUp() }
+        work.tap()
+        XCTAssertTrue(work.isSelected)
+        shot("96 pack routines")
+        app.buttons["save"].tap()
+        // The page as others will see it.
+        XCTAssertTrue(app.buttons["sharePack"].waitForExistence(timeout: 5))
+        let personal = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Personal'")).firstMatch
+        personal.tap()
+        shows("Breakfast")
+        shot("97 own pack")
+        app.buttons["sharePack"].tap()
+        // iOS shows what is sent, with its name.
+        let sent = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Strong start'"))
+        let sheet = app.otherElements["ActivityListView"].firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 20))
+        XCTAssertGreaterThan(sent.count, 0)
+        shot("98 sharing a pack")
+    }
+
+    func testOpeningAPack() {
+        launch("-pack")
+        shows("Train and rest")
+        shows("Made by Sam")
+        shot("99 opened pack")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Gym day'")).firstMatch.tap()
+        shows("Workout")
+        shot("A0 pack routine open")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Gym day'")).firstMatch.tap()
+        toggle("usesTimes").tap()
+        shot("A1 pack options")
+        app.buttons["addPack"].tap()
+        // Both are there, and what was there before stayed.
+        shows("Gym day")
+        shows("Rest day")
+        shows("Personal")
+        shot("A2 profiles from a pack")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["profileMenu"].waitForExistence(timeout: 5))
+    }
+
+    func testOnePackRoutineReplacesMine() {
+        launch("-pack", "-dark")
+        shows("Train and rest")
+        app.buttons["Add Gym day"].tap()
+        XCTAssertFalse(app.buttons["Add Gym day"].isSelected)
+        shot("A3 one routine chosen")
+        let target = app.buttons["packTarget"].firstMatch
+        for _ in 0..<3 where !target.isHittable { app.swipeUp() }
+        target.tap()
+        app.buttons["My routine"].firstMatch.tap()
+        toggle("replaces").tap()
+        shot("A4 replace")
+        app.buttons["addPack"].tap()
+        app.buttons["Replace"].firstMatch.tap()
+        shows("5 tasks, 46 min")
+        XCTAssertFalse(app.buttons["profileMenu"].exists)
+    }
+
+    func testAPackFillsAnEmptyRoutine() {
+        launch("-empty", "-pack")
+        shows("Train and rest")
+        app.buttons["Add Rest day"].tap()
+        XCTAssertEqual(app.buttons["addPack"].label, "Add to my routine")
+        app.buttons["addPack"].tap()
+        shows("7 tasks, 84 min")
+    }
+
+    func testAFileThatIsNoPack() {
+        launch("-badPack")
+        shows("This pack can't be opened")
+        shot("A5 not a pack")
+        app.buttons["Close"].tap()
+        shows("5 tasks, 34 min")
+    }
+
     func testChoosingAnIcon() {
         launch()
         openSettings("App icon")
@@ -578,5 +938,79 @@ final class DawnlineUITests: XCTestCase {
             app.activate()
             XCTAssertTrue(app.buttons["icon \(name)"].waitForExistence(timeout: 5))
         }
+    }
+
+    // MARK: Upcoming
+
+    private var upcoming: XCUIElement { app.buttons["Upcoming"].firstMatch }
+
+    /// Scrolls until it can be tapped. A row behind the floating bar counts as hittable, but the bar takes the tap.
+    private func reach(_ element: XCUIElement) {
+        let bar = app.buttons["addButton"].frame.minY
+        for _ in 0..<5 where !(element.exists && element.isHittable && element.frame.maxY < bar) { app.swipeUp() }
+    }
+
+    func testLaterTasksWaitInUpcoming() {
+        launch("-todo", "-upcoming")
+        shows("Return the parcel")
+        XCTAssertFalse(app.staticTexts["Pay rent"].exists, "a later task must not show for today")
+        XCTAssertFalse(app.staticTexts["Book the train"].exists, "a later task must not show for today")
+        XCTAssertEqual(folder("Personal").value as? String, "Nothing today, 2 upcoming, open")
+        XCTAssertTrue(app.staticTexts["Pack the bags"].exists, "this folder keeps its later tasks")
+        shot("74 today only")
+
+        let link = app.buttons["2 upcoming in Personal"]
+        reach(link)
+        link.tap()
+        XCTAssertTrue(app.staticTexts["Pay rent"].waitForExistence(timeout: 5))
+        XCTAssertEqual(upcoming.value as? String, "3, open")
+        XCTAssertTrue(app.staticTexts["Tomorrow"].exists)
+        XCTAssertEqual(app.staticTexts.matching(identifier: "Pack the bags").count, 1, "never twice")
+        Thread.sleep(forTimeInterval: 1)
+        shot("75 upcoming")
+
+        // Without its date it belongs to now, so it goes back to its folder.
+        let rent = app.staticTexts["Pay rent"]
+        reach(rent)
+        rent.tap()
+        let date = app.switches["dateToggle"].firstMatch
+        for _ in 0..<4 where !(date.exists && date.isHittable) { app.swipeUp() }
+        turnOff("dateToggle")
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.buttons["save"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(folder("Personal").value as? String, "1 left, open")
+        XCTAssertEqual(upcoming.value as? String, "2, open")
+    }
+
+    func testChoosingWhatShows() {
+        launch("-todo", "-upcoming")
+        shows("Return the parcel")
+        app.buttons["sectionMenu"].tap()
+        XCTAssertTrue(app.buttons["Folders"].waitForExistence(timeout: 5))
+        shot("76 section menu")
+        app.buttons["Folders"].tap()
+        XCTAssertTrue(app.buttons["Lists"].waitForExistence(timeout: 5), "the menu stays open for the next choice")
+        app.buttons["Lists"].tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.95)).tap()
+        XCTAssertTrue(folder("Personal").waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Groceries"].exists)
+        shows("Return the parcel")
+        XCTAssertEqual(app.buttons["sectionMenu"].value as? String, "2 hidden")
+        shot("77 folders hidden")
+    }
+
+    func testAFolderKeepsItsLaterTasksWhenAsked() {
+        launch("-todo", "-upcoming", "-dark")
+        app.buttons["Options for Personal"].tap()
+        app.buttons["Edit folder"].tap()
+        let choice = app.switches["keepsUpcoming"].firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        for _ in 0..<3 where !choice.isHittable { app.swipeUp() }
+        XCTAssertEqual(toggle("keepsUpcoming").value as? String, "0")
+        turnOn("keepsUpcoming")
+        shot("78 folder choice")
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.staticTexts["Pay rent"].waitForExistence(timeout: 5))
+        shot("79 later tasks in the folder")
     }
 }

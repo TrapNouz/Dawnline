@@ -30,6 +30,8 @@ enum CalendarError: LocalizedError {
 /// Apple's Calendar. Google and Outlook calendars are in there too when they are on the iPhone.
 actor AppleCalendar: EventSource {
     private var store = EKEventStore()
+    /// Events whose alert was taken away since the app opened. Once is enough: were it to come back, this would never end.
+    private var silenced: Set<String> = []
 
     func hasAccess() -> Bool { EKEventStore.authorizationStatus(for: .event) == .fullAccess }
 
@@ -161,11 +163,16 @@ actor AppleCalendar: EventSource {
         event.isAllDay = new.isAllDay
         event.startDate = new.start
         event.endDate = new.end
+        // Dawnline sends the notification. Otherwise Calendar adds its default alert, and it looks like the reminder came from there.
+        if event.hasAlarms {
+            event.alarms = nil
+            silenced.insert(new.link)
+        }
     }
 
     private func matches(_ event: EKEvent, _ new: OwnEvent) -> Bool {
         guard event.title == new.title, event.notes ?? "" == new.notes, event.isAllDay == new.isAllDay,
-              abs(event.startDate.timeIntervalSince(new.start)) < 1 else { return false }
+              abs(event.startDate.timeIntervalSince(new.start)) < 1, !event.hasAlarms || silenced.contains(new.link) else { return false }
         // iOS chooses the end of an all-day event itself.
         return new.isAllDay || abs(event.endDate.timeIntervalSince(new.end)) < 1
     }
@@ -253,7 +260,7 @@ struct CalendarPage: View {
                 Toggle("Add my tasks to Calendar", isOn: Binding(get: { model.data.events.addsTasks }, set: { on in Task { await model.setAddsTasks(on) } }))
                     .accessibilityIdentifier("addTasks")
             } footer: {
-                Text("To-dos with a date go into a separate calendar named Dawnline, and so does your routine once it has a start time. Your other calendars are never changed. Make changes in Dawnline: ones made in Calendar are replaced.")
+                Text("To-dos with a date go into a separate calendar named Dawnline, and so does your routine once it has a start time. Your other calendars are never changed. Make changes in Dawnline: ones made in Calendar are replaced. Notifications come from Dawnline, not from Calendar.")
             }
             if model.eventsBlocked {
                 Section {
@@ -273,6 +280,8 @@ struct CalendarPage: View {
             }
         }
         .animation(.smooth, value: model.data.events.isOn)
+        .animation(.smooth, value: model.eventsBlocked)
+        .animation(.smooth, value: calendars.map(\.id))
         .navigationTitle("Calendar")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: model.data.events.isOn) { calendars = await model.calendarList() }
