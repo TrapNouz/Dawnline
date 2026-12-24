@@ -251,7 +251,7 @@ struct RoutineEditor: View {
                         Image(systemName: "cup.and.saucer.fill").foregroundStyle(Tint.orange.ink).frame(width: 24).accessibilityHidden(true)
                         Text("All cooldowns").foregroundStyle(Palette.ink)
                         Spacer(minLength: 8)
-                        CooldownPicker(profile: profile).labelsHidden()
+                        CooldownPicker(profile: profile).labelsHidden().fixedSize()
                     }
                     .padding(.leading, 18)
                     .padding(.trailing, 8)

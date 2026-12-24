@@ -174,6 +174,8 @@ struct CooldownPicker: View {
             ForEach(RunSettings.choices(with: common ?? 0), id: \.self) { Text(RunSettings.text($0)).tag($0) }
         }
         .accessibilityIdentifier("cooldown")
+        // Its width must not grow slowly: until it has grown, iOS writes "…" instead of the new value.
+        .transaction { $0.animation = nil }
     }
 
     private func set(_ seconds: Int) {
