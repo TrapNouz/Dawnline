@@ -232,7 +232,15 @@ extension AppModel {
     /// `scheme` is that of the phone.
     func land(_ scheme: ColorScheme) -> DawnGround { scheme == .light ? .day : dayPart == .evening ? .lamp : .soft }
 
-    var isRunning: Bool { run.map { !$0.isOver } ?? false }
+    var isRunning: Bool {
+        guard let run else { return false }
+        return !run.isOver
+    }
+    /// The routine is over, and its last task was done.
+    var isLastDone: Bool {
+        guard let run, run.isOver else { return false }
+        return run.finished.contains(run.current.id)
+    }
     /// It was started in the evening, so its light goes out.
     var isEveningRun: Bool { data.isEveningRun(endedAt: run?.endedAt ?? TestSupport.skyTime(calendar) ?? .now, calendar: calendar) }
 

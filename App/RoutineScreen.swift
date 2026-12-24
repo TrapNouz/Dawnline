@@ -7,24 +7,26 @@ struct RoutineScreen: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    private var going: RoutineRun? { model.isRunning ? model.run : nil }
+    /// A day that is done, on a dark iPhone: a little softer.
+    private var isVeiled: Bool { scheme == .dark && model.routineScheme == .light }
+
     /// One page all along. Only what is on it changes, so the sky stays and the sun can glide.
     /// With the dawn look, the running routine lies over it: night falls on this page, and lets it go again.
     var body: some View {
-        let run = model.run, going = run.flatMap { $0.isOver ? nil : $0 }, isDawn = model.usesDawn(typeSize), isCovered = isDawn && going != nil
+        let isDawn = model.usesDawn(typeSize), isCovered = isDawn && model.isRunning
         ZStack {
-            page(run, going: isDawn ? nil : going, isCovered: isCovered)
+            page(model.run, going: isDawn ? nil : going, isCovered: isCovered)
                 .environment(\.colorScheme, isDawn ? model.routineScheme ?? scheme : scheme)
                 .accessibilityHidden(isCovered)
                 .allowsHitTesting(!isCovered)
-            if isDawn, scheme == .dark, model.routineScheme == .light { DawnColors.veil.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
-            if isDawn { DawnRunPage(run: going, isDone: run.map { $0.isOver && $0.finished.contains($0.current.id) } ?? false, isEvening: model.isEveningRun) }
+            if isDawn {
+                if isVeiled { DawnColors.veil.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
+                DawnRunPage(run: going, isDone: model.isLastDone, isEvening: model.isEveningRun)
+            }
         }
-        .sensoryFeedback(.impact(weight: .medium), trigger: run?.index) { _, new in new != nil }
-        .sensoryFeedback(.impact(weight: .light), trigger: run?.isPaused ?? false)
-        // A tap on Done has its own.
-        .sensoryFeedback(.impact(weight: .medium), trigger: run?.isResting ?? false) { _, new in new && !(run.map { $0.finished.contains($0.current.id) } ?? false) }
-        // With the dawn look it comes when the sun lands.
-        .sensoryFeedback(.success, trigger: run?.finished.count ?? 0) { old, new in new > old && (!isDawn || reduceMotion) }
+        // With the dawn look it is felt when the sun lands.
+        .modifier(RunFeedback(run: model.run, feelsDone: !isDawn || reduceMotion))
     }
 
     /// `going` is a routine that is shown on the sky of the hour.
@@ -54,6 +56,30 @@ struct RoutineScreen: View {
     @ViewBuilder private func crystal(isUp: Bool) -> some View {
         let journey = model.data.journey
         if journey.stage == .dawnCrystal, !journey.hidesCrystal { SkyCrystal(crystal: journey.newest, isUp: isUp, isRight: model.sky.place < 0.5).transition(.opacity) }
+    }
+}
+
+/// What can be felt while a routine runs.
+private struct RunFeedback: ViewModifier {
+    let run: RoutineRun?
+    let feelsDone: Bool
+
+    private var index: Int? { run?.index }
+    private var isPaused: Bool { run?.isPaused ?? false }
+    private var isResting: Bool { run?.isResting ?? false }
+    private var count: Int { run?.finished.count ?? 0 }
+    private var isDone: Bool {
+        guard let run else { return false }
+        return run.finished.contains(run.current.id)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .sensoryFeedback(.impact(weight: .medium), trigger: index) { _, new in new != nil }
+            .sensoryFeedback(.impact(weight: .light), trigger: isPaused)
+            // A tap on Done has its own.
+            .sensoryFeedback(.impact(weight: .medium), trigger: isResting) { _, new in new && !isDone }
+            .sensoryFeedback(.success, trigger: count) { old, new in new > old && feelsDone }
     }
 }
 
