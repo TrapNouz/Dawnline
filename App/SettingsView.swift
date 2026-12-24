@@ -11,16 +11,16 @@ struct SettingsView: View {
             Form {
                 NotificationsOff()
                 Section {
-                    row("Start time", "When your routine should begin", "bell.fill", .orange, value: Text(model.data.morning.reminds ? model.timeText(startMinutes) : "Off")) { StartTimePage() }
+                    row("Start time", "When you begin", "bell.fill", .orange, value: Text(model.data.morning.reminds ? model.timeText(startMinutes) : "Off")) { StartTimePage() }
                     row("Routine", "Cooldown, profiles and packs", "sunrise.fill", .orange) { RoutineSettings() }
-                    row("Bin", "Deleted to-dos and lists", "trash.fill", .green, value: Text("\(model.data.bin.count)")) { BinPage().closesSettings() }
+                    row("Bin", "Deleted to-dos and lists", "trash.fill", .green, value: model.data.bin.isEmpty ? Text("Empty") : Text("\(model.data.bin.count)")) { BinPage().closesSettings() }
                 }
                 Section("Customize") {
-                    row("Corners", "The shape of cards and buttons", "rectangle.grid.1x2.fill", .pink, value: Text(model.data.corners.title)) { CornerPage().closesSettings() }
+                    row("Corners", "Cards and buttons", "rectangle.grid.1x2.fill", .pink, value: Text(model.data.corners.title)) { CornerPage().closesSettings() }
                     row("App icon", "On your Home Screen", "app.fill", .blue, value: Text((AppIcon.current ?? .dark).title)) { AppIconPage().closesSettings() }
                 }
                 Section {
-                    row("Connections", "Calendar, Reminders and Obsidian", "link", .violet, value: Text(connections)) { ConnectionsPage() }
+                    row("Connections", "Your other apps", "link", .violet, value: Text(connections)) { ConnectionsPage() }
                     row("About", "Version and privacy", "info", .gray) { AboutPage() }
                 }
             }

@@ -150,6 +150,26 @@ private func after(_ seconds: Double) -> Date { start.addingTimeInterval(seconds
         #expect(try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(data)).tasks.map(\.cooldown) == [10, nil, 0, 300])
     }
 
+    @Test func aCopiedRoutineKeepsItsCooldowns() {
+        var data = AppData(tasks: tasks)
+        let work = RoutineProfile(name: "Work", symbol: "briefcase.fill")
+        data.save(work)
+        data.copyTasks(from: RoutineProfile.mainID, to: work.id)
+        #expect(data.tasks(in: work.id).map(\.cooldown) == [10, nil, 0, 300])
+    }
+
+    @Test func whatComesFromElsewhereGoesAlong() {
+        var data = AppData(tasks: tasks)
+        data.setCooldowns(300, in: RoutineProfile.mainID)
+        data.add(RoutinePreset.all[0], replacing: false)
+        #expect(data.commonCooldown(in: RoutineProfile.mainID) == 300)
+        _ = VaultSync.merge(.init(tasks: nil, routine: "- Read (5 min)\n"), into: &data, now: .now, calendar: .current)
+        #expect(data.tasks.contains { $0.name == "Read" && $0.cooldown == 300 })
+        // In place of the others, it brings the usual ones.
+        data.add(RoutinePreset.all[0], replacing: true)
+        #expect(data.tasks.allSatisfy { $0.cooldown == nil })
+    }
+
     @Test(arguments: [(10, "10 sec"), (45, "45 sec"), (60, "1 min"), (90, "1 min 30 sec"), (600, "10 min"), (3600, "60 min")])
     func saysHowLong(seconds: Int, text: String) { #expect(RunSettings.text(seconds) == text) }
 

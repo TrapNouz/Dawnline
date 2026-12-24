@@ -387,6 +387,8 @@ final class AppModel {
                     let line = data.tasks[index].vaultID
                     data.tasks[index] = task
                     data.tasks[index].vaultID = line
+                    // The way it goes on also counts for a routine that is running, like a cooldown chosen in the list.
+                    if let cooldown = task.cooldown { data.setCooldown(cooldown, after: task.id) }
                 } else {
                     data.tasks.append(task)
                     if data.tasks(on: .now, calendar: calendar).contains(where: { $0.id == task.id }) { data.run?.append(task) }

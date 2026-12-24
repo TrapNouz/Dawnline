@@ -99,8 +99,7 @@ struct TaskEditor: View {
                 StepRow(title: "Time to finish", value: "\(minutes) min", amount: $minutes, range: 1...180).tile(isWater ? 2 : 0, of: isWater ? 4 : 2)
                 cooldownRow.tile(isWater ? 3 : 1, of: isWater ? 4 : 2)
             }
-            Text(isWater ? "That is \(WaterText.litres(bottleML * goal)) L a day. You can add bottles any time."
-                         : "When this time is up or you tap Done, your cooldown starts. Then comes the next task.")
+            Text(hint)
                 .font(.subheadline)
                 .foregroundStyle(Palette.soft)
                 .contentTransition(.opacity)
@@ -108,8 +107,15 @@ struct TaskEditor: View {
         }
     }
 
+    private var cooldownLength: Int { cooldown ?? original.map { model.data.cooldown(after: $0) } ?? model.data.cooldownForNewTask(in: profile) ?? model.data.running.cooldown }
+
+    private var hint: String {
+        if isWater { return "That is \(WaterText.litres(bottleML * goal)) L a day. You can add bottles any time." }
+        return "When this time is up or you tap Done, " + (cooldownLength > 0 ? "your cooldown starts. Then comes the next task." : "the next task starts.")
+    }
+
     private var cooldownRow: some View {
-        let seconds = cooldown ?? original.map { model.data.cooldown(after: $0) } ?? model.data.cooldownForNewTask(in: profile) ?? model.data.running.cooldown
+        let seconds = cooldownLength
         return HStack {
             Text("Cooldown after it").foregroundStyle(Palette.ink)
             Spacer()

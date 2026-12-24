@@ -332,7 +332,11 @@ public enum VaultSync {
             place = place ?? data.tasks.firstIndex { task in
                 (task.vaultID.map { !onDisk.contains($0) && before[$0] == nil } ?? true) && task.name.oneLine == disk.name && task.profileID == disk.profile
             }
-            if place == nil { data.tasks.append(RoutineTask(name: disk.name, symbol: IconCatalog.match(disk.name) ?? "sun.max.fill", minutes: disk.minutes)) }
+            if place == nil {
+                var new = RoutineTask(name: disk.name, symbol: IconCatalog.match(disk.name) ?? "sun.max.fill", minutes: disk.minutes)
+                new.cooldown = data.cooldownForNewTask(in: disk.profile ?? RoutineProfile.mainID)
+                data.tasks.append(new)
+            }
             let i = place ?? data.tasks.count - 1
             let id = block.id ?? data.tasks[i].vaultID ?? newID(avoiding: &used)
             data.tasks[i].vaultID = id

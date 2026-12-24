@@ -413,6 +413,7 @@ private struct StartBottom: View {
     @Environment(\.openURL) private var openURL
 
     private var isDone: Bool { model.routineResult != nil }
+    private var asksForTime: Bool { !model.data.morning.reminds || model.openPage == "startTime" }
     private func water(in tasks: [RoutineTask]) -> (bottleML: Int, goal: Int)? {
         for task in tasks { if case .water(let bottleML, let goal) = task.kind { return (bottleML, goal) } }
         return nil
@@ -431,21 +432,17 @@ private struct StartBottom: View {
                         .transition(.swap(reduceMotion))
                 }
             }
-            if !model.data.morning.reminds || model.openPage == "startTime" {
-                card("Set a start time", "Be told when your routine starts") { model.sheet = .startTime }.opensPage("startTime").transition(.settle(reduceMotion))
-            } else if model.notificationsBlocked {
-                card("Turn on notifications", "They are off, so your start time can't reach you") {
-                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
-                }
-                .transition(.settle(reduceMotion))
-            }
-            if let water = water(in: tasks) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Water").sectionTitle()
-                    WaterDrops(bottleML: water.bottleML, goal: water.goal)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .onCard()
+            if asksForTime || model.notificationsBlocked || water(in: tasks) != nil {
+                VStack(spacing: 12) {
+                    if asksForTime {
+                        card("Set a start time", "Be told when your routine starts") { model.sheet = .startTime }.opensPage("startTime").transition(.settle(reduceMotion))
+                    } else if model.notificationsBlocked {
+                        card("Turn on notifications", "They are off, so your start time can't reach you") {
+                            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                        }
+                        .transition(.settle(reduceMotion))
+                    }
+                    if let water = water(in: tasks) { WaterCard(bottleML: water.bottleML, goal: water.goal).transition(.settle(reduceMotion)) }
                 }
                 .transition(.settle(reduceMotion))
             }

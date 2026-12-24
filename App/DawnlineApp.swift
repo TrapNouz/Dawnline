@@ -122,7 +122,17 @@ struct RootView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .safeAreaInset(edge: .bottom, spacing: 0) { BottomBar() }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            BottomBar().background {
+                // The page fades out behind the bar, so that no half letters stick out beside it.
+                let ground = model.page == .todo ? Palette.page : Palette.ground
+                LinearGradient(stops: [.init(color: ground.opacity(0), location: 0), .init(color: ground.opacity(0.9), location: 0.5), .init(color: ground, location: 1)], startPoint: .top, endPoint: .bottom)
+                    .padding(.top, -26)
+                    .ignoresSafeArea(edges: .bottom)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 }
 

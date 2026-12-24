@@ -73,8 +73,9 @@ private struct PageOrigin: ViewModifier {
         content.background {
             if let space {
                 // Not quite clear: iOS doesn't find an empty view, and lets the page grow out of the middle of the screen.
+                // In the colour of the page, so that nothing of it shows.
                 let radius = radius ?? CGFloat(corners.card().average)
-                Color.black.opacity(0.01).matchedTransitionSource(id: id, in: space) { $0.background(fill).clipShape(.rect(cornerRadius: radius)) }
+                Palette.page.opacity(0.01).matchedTransitionSource(id: id, in: space) { $0.background(fill).clipShape(.rect(cornerRadius: radius)) }
             }
         }
     }
@@ -172,11 +173,60 @@ enum WaterText {
     }
 }
 
+/// The water of the day in one row, or with the drops below it where they don't fit beside the text.
+struct WaterCard: View {
+    let bottleML: Int
+    let goal: Int
+
+    var body: some View {
+        let drops = WaterDrops(bottleML: bottleML, goal: goal, isRow: true)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                title
+                Spacer(minLength: 0)
+                drops
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                title
+                drops.padding(.leading, -8)
+            }
+        }
+        .padding(.leading, 18)
+        .padding(.trailing, 10)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onCard()
+    }
+
+    private var title: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Water").font(.body.weight(.medium)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
+            WaterAmount(bottleML: bottleML, goal: goal).font(.subheadline)
+        }
+        .fixedSize()
+    }
+}
+
+private struct WaterAmount: View {
+    @Environment(AppModel.self) private var model
+    let bottleML: Int
+    let goal: Int
+
+    var body: some View {
+        Text("\(WaterText.litres(model.waterToday)) of \(WaterText.litres(goal * bottleML)) L today")
+            .foregroundStyle(Palette.soft)
+            .contentTransition(.numericText())
+            .animation(.smooth(duration: 0.35), value: model.waterToday)
+    }
+}
+
 /// One drop per bottle. Tapping a drop sets the count; tapping the last full one takes it back.
 struct WaterDrops: View {
     @Environment(AppModel.self) private var model
     let bottleML: Int
     let goal: Int
+    /// Smaller, and without the amount, which then stands beside it.
+    var isRow = false
 
     var body: some View {
         let ml = model.waterToday
@@ -184,15 +234,12 @@ struct WaterDrops: View {
         VStack(spacing: 4) {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(stride(from: 0, to: max(1, goal), by: 6)), id: \.self) { start in
-                    HStack(spacing: 4) {
+                    HStack(spacing: isRow ? 0 : 4) {
                         ForEach(start..<min(start + 6, max(1, goal)), id: \.self) { index in drop(index, had: had) }
                     }
                 }
             }
-            Text("\(WaterText.litres(ml)) of \(WaterText.litres(goal * bottleML)) L today")
-                .font(.callout)
-                .foregroundStyle(Palette.soft)
-                .contentTransition(.numericText())
+            if !isRow { WaterAmount(bottleML: bottleML, goal: goal).font(.callout) }
         }
         .animation(.spring(duration: 0.35, bounce: 0.45), value: ml)
         .sensoryFeedback(.increase, trigger: ml)
@@ -202,10 +249,10 @@ struct WaterDrops: View {
         let full = index < had
         return Button { model.setWater(ml: (had == index + 1 ? index : index + 1) * bottleML) } label: {
             Image(systemName: "drop.fill")
-                .font(.system(size: 30))
+                .font(.system(size: isRow ? 25 : 30))
                 .foregroundStyle(full ? Palette.water : Palette.waterEmpty)
                 .scaleEffect(full ? 1 : 0.88)
-                .frame(width: 46, height: 48)
+                .frame(width: isRow ? 44 : 46, height: isRow ? 44 : 48)
                 .contentShape(.rect)
         }
         .buttonStyle(.press(0.8))
