@@ -4,18 +4,20 @@ on:
     inputs:
       version:
         description: Version (MAJOR.MINOR.PATCH)
-        default: 1.5.0
+        default: 1.6.0
         type: string
       icons_only:
         description: Only draw the app icons, to look at them
         default: false
         type: boolean
       only:
-        description: Run only these app tests (names with spaces between), and build no app
+        description: Run only these screen tests (names with spaces between; DawnlineTests is all app tests), and build no app
         default: ''
         type: string
 permissions:
   contents: read
+env:
+  APP_VERSION: ${{ inputs.version }}
 concurrency:
   group: dawnline-${{ github.ref }}
   cancel-in-progress: false
@@ -38,37 +40,62 @@ jobs:
             done
           done
           ls -l Icons
-          # The same compiler the app uses, to be sure all four are accepted.
+          # The same compiler the app uses, to be sure all of them are accepted.
           mkdir Compiled
-          xcrun actool App/*.icon --compile Compiled --platform iphoneos --minimum-deployment-target 26.0 --target-device iphone \
+          xcrun actool App/*.icon App/Assets.xcassets --compile Compiled --platform iphoneos --minimum-deployment-target 26.0 --target-device iphone \
             --app-icon AppIcon --include-all-app-icons --output-partial-info-plist Compiled/icons.plist --errors --warnings
           plutil -p Compiled/icons.plist
           ls -l Compiled
+          xcrun assetutil --info Compiled/Assets.car | python3 -c '
+          import collections, json, sys
+          sizes = collections.Counter()
+          for i in json.load(sys.stdin): sizes[i.get("Name")] += i.get("SizeOnDisk", 0)
+          for name, size in sizes.most_common(20): print(size, name)' || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: icons
           path: Icons
-  build:
+  # The screen tests take most of an hour on one Mac, so three share them. If one Mac fails, only its part has to run again.
+  tests:
     if: ${{ !inputs.icons_only }}
+    name: tests ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.only && '[1]' || '[1, 2, 3]') }}
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: '27.2'
       - name: Check the version
-        env:
-          VERSION: ${{ inputs.version }}
         run: |
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Version must be MAJOR.MINOR.PATCH"; exit 1; }
-          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+          [[ "$APP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Version must be MAJOR.MINOR.PATCH"; exit 1; }
           xcodebuild -version
+      - name: Choose the tests
+        env:
+          ONLY: ${{ inputs.only }}
+          PART: ${{ matrix.part }}
+        run: |
+          if [ -z "$ONLY" ]; then
+            # Every third screen test, by name. The first Mac runs the app tests too.
+            ALL=$(sed -nE 's/^    func (test[A-Za-z0-9]+)\(\).*/\1/p' Tests/UITests/DawnlineUITests.swift | LC_ALL=C sort)
+            [ "$(echo "$ALL" | wc -l)" -eq "$(cat Tests/UITests/*.swift | grep -c 'func test')" ] || { echo "Not every screen test was found"; exit 1; }
+            ONLY=$(echo "$ALL" | awk -v part="$PART" 'NR % 3 == part % 3')
+            [ "$PART" != 1 ] || ONLY="DawnlineTests $ONLY"
+          fi
+          for name in $ONLY; do
+            [[ "$name" =~ ^[A-Za-z0-9]+$ ]] || { echo "Not a test name: $name" >&2; exit 1; }
+            if [ "$name" = DawnlineTests ]; then echo "-only-testing:DawnlineTests"; else echo "-only-testing:DawnlineUITests/DawnlineUITests/$name"; fi
+          done > "$RUNNER_TEMP/chosen.txt"
+          cat "$RUNNER_TEMP/chosen.txt"
       - name: Generate the Xcode project
         run: brew install xcodegen && xcodegen generate
       - name: Test the core rules
-        if: ${{ !inputs.only }}
+        if: ${{ !inputs.only && matrix.part == 1 }}
         run: swift test --parallel
       - name: Pick a simulator
         run: |
@@ -90,73 +117,64 @@ jobs:
           PY
       - name: Compile the app and its tests
         run: |
-          # The simulator starts up in the background meanwhile.
+          # Optimised like the app people get, so the films show how smooth it really is. The simulator starts up in the background meanwhile.
           xcrun simctl boot "$SIMULATOR"
           xcodebuild build-for-testing -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
-            -derivedDataPath TestBuild CODE_SIGNING_ALLOWED=NO
+            -derivedDataPath TestBuild CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O
       - name: Run the app tests
-        env:
-          ONLY: ${{ inputs.only }}
         run: |
-          CHOSEN=()
-          for name in $ONLY; do
-            [[ "$name" =~ ^[A-Za-z0-9]+$ ]] || { echo "Not a test name: $name"; exit 1; }
-            CHOSEN+=("-only-testing:DawnlineUITests/DawnlineUITests/$name")
-          done
-          xcrun simctl bootstatus "$SIMULATOR" -b
-          xcrun simctl status_bar "$SIMULATOR" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
-          # Some tests use Apple's Reminders and Calendar for real, so the app is allowed in beforehand.
           APP=TestBuild/Build/Products/Debug-iphonesimulator/Dawnline.app
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons' "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :NSRemindersFullAccessUsageDescription' "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :NSCalendarsFullAccessUsageDescription' "$APP/Info.plist"
-          xcrun simctl install "$SIMULATOR" "$APP"
-          xcrun simctl privacy "$SIMULATOR" grant reminders app.dawnline.ios
-          xcrun simctl privacy "$SIMULATOR" grant calendar app.dawnline.ios
-          xcodebuild test-without-building -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
-            -derivedDataPath TestBuild -parallel-testing-enabled NO -resultBundlePath TestResults.xcresult CODE_SIGNING_ALLOWED=NO ${CHOSEN[@]+"${CHOSEN[@]}"}
+          run_tests() {
+            xcrun simctl bootstatus "$SIMULATOR" -b
+            xcrun simctl status_bar "$SIMULATOR" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
+            # Some tests use Apple's Reminders and Calendar for real, so the app is allowed in beforehand.
+            xcrun simctl install "$SIMULATOR" "$APP"
+            xcrun simctl privacy "$SIMULATOR" grant reminders app.dawnline.ios
+            xcrun simctl privacy "$SIMULATOR" grant calendar app.dawnline.ios
+            xcodebuild test-without-building -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
+              -derivedDataPath TestBuild -parallel-testing-enabled NO -resultBundlePath "$1" CODE_SIGNING_ALLOWED=NO $(cat "$2")
+          }
+          run_tests TestResults.xcresult "$RUNNER_TEMP/chosen.txt" && exit 0
+          # A Mac that is short of memory can trip a test. Up to three failed ones get a second try, with the simulator started anew and the app as new.
+          python3 Tools/test_results.py again TestResults.xcresult "$RUNNER_TEMP/chosen.txt" > "$RUNNER_TEMP/again.txt"
+          COUNT=$(grep -c only-testing "$RUNNER_TEMP/again.txt" || true)
+          if [ "$COUNT" -lt 1 ] || [ "$COUNT" -gt 3 ]; then echo "No second try for $COUNT failed tests"; exit 1; fi
+          echo "::warning::Needed a second try: $(sed 's|.*[/:]||' "$RUNNER_TEMP/again.txt" | tr '\n' ' ')"
+          xcrun simctl uninstall "$SIMULATOR" app.dawnline.ios
+          xcrun simctl shutdown "$SIMULATOR"
+          run_tests SecondTry.xcresult "$RUNNER_TEMP/again.txt"
       - name: Export the screenshots
         if: always()
-        run: |
-          mkdir -p Screenshots
-          if [ -d TestResults.xcresult ]; then xcrun xcresulttool export attachments --path TestResults.xcresult --output-path Screenshots; fi
-          # Recordings are large: only the animations and failed tests are worth keeping.
-          python3 - <<'PY'
-          import json, os, subprocess
-          failed = set()
-          def look(node):
-              if node.get('nodeType') == 'Test Case' and node.get('result') == 'Failed': failed.add(node['name'].split('(')[0])
-              for child in node.get('children', []): look(child)
-          try:
-              found = subprocess.run(['xcrun', 'xcresulttool', 'get', 'test-results', 'tests', '--path', 'TestResults.xcresult'], capture_output=True, text=True, check=True).stdout
-              for node in json.loads(found)['testNodes']: look(node)
-          except Exception as problem:
-              print('Could not read which tests failed:', problem)
-          print('Failed:', sorted(failed))
-          if os.path.exists('Screenshots/manifest.json'):
-              for test in json.load(open('Screenshots/manifest.json')):
-                  wanted = any(name in test['testIdentifier'] for name in ('testMotion', 'testFolders', 'testThrowingAway', 'testFinishedOnes', 'testAListThatRemoves', *failed))
-                  wanted = wanted or any(item.get('isAssociatedWithFailure') or item['suggestedHumanReadableName'].startswith('App UI hierarchy') for item in test['attachments'])
-                  for item in test['attachments']:
-                      path = 'Screenshots/' + item['exportedFileName']
-                      if path.endswith('.mp4') and not wanted and os.path.exists(path):
-                          os.remove(path)
-          PY
+        run: python3 Tools/test_results.py save Screenshots TestResults.xcresult SecondTry.xcresult
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.part }}
           path: Screenshots
           if-no-files-found: ignore
+  # Only once every test has passed.
+  app:
+    if: ${{ !inputs.icons_only && !inputs.only }}
+    needs: tests
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '27.2'
+      - name: Generate the Xcode project
+        run: brew install xcodegen && xcodegen generate
       - name: Build the unsigned app
-        if: ${{ !inputs.only }}
         run: |
           xcodebuild build -project Dawnline.xcodeproj -scheme Dawnline -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' \
             MARKETING_VERSION="$APP_VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER"
       - name: Package the IPA
-        if: ${{ !inputs.only }}
         run: |
           mkdir -p staging/Payload
           ditto build/Build/Products/Release-iphoneos/Dawnline.app staging/Payload/Dawnline.app
@@ -170,7 +188,6 @@ jobs:
               print(*(i.get(k) for k in ("SizeOnDisk", "Name", "AssetType", "Idiom", "Scale", "PixelWidth", "Appearance", "Compression")))' || true
           cd staging && /usr/bin/zip -qry "../Dawnline-$APP_VERSION.ipa" Payload
       - uses: actions/upload-artifact@v4
-        if: ${{ !inputs.only }}
         with:
           name: Dawnline-${{ env.APP_VERSION }}-unsigned-IPA
           path: '*.ipa'

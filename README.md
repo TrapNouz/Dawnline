@@ -11,6 +11,7 @@ An iPhone app that walks you through your morning one task at a time, with a to-
 - **Apple's Reminders:** connect it, and each of its lists becomes a folder. Changes go both ways. Or copy your reminders once and use only Dawnline.
 - **Apple's Calendar:** today's events under your routine, with a word when the two would overlap, and your to-dos and mornings in a Dawnline calendar. Google and Outlook calendars on the iPhone work too.
 - **Obsidian:** connect your vault, and your to-dos and routine live in two notes there. Tick or edit them in either app.
+- **Journey:** your own comet, which gets brighter with every level and becomes a crystal. XP pays for time that really went by, up to 100 a day, so it can't be rushed. The comet also carries you from tab to tab.
 - **Bin:** deleted to-dos drop into a bin, can be put back, and are deleted forever after a time you choose.
 - **Icons:** over 900, picked from the words you type: "clean my clothes" gets a washing machine.
 - **Start time:** a notification when your routine starts, repeated every 2 minutes until you open the app if you want that. The routine begins when you open it.

@@ -17,7 +17,7 @@ struct SettingsView: View {
                 }
                 Section {
                     row("Connections", "Calendar, Reminders and Obsidian", "link", .violet, value: Text(connections)) { ConnectionsPage() }
-                    row("App icon", "Light, dark or glass", "app.fill", .blue, value: Text(AppIcon.current.title)) { AppIconPage().closesSettings() }
+                    row("App icon", "Choose how Dawnline looks", "app.fill", .blue, value: Text((AppIcon.current ?? .dark).title)) { AppIconPage().closesSettings() }
                     row("About", "Version and privacy", "info", .gray) { AboutPage() }
                 }
             }

@@ -31,6 +31,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var pageSpace
+    @State private var width: CGFloat = 400
 
     var body: some View {
         @Bindable var model = model
@@ -40,6 +41,8 @@ struct RootView: View {
         .transition(.opacity)
         .tint(Palette.tick)
         .overlay { FlightLayer(trash: model.trash) }
+        .overlay { if model.showsDawn { DawnView().transition(.opacity) } }
+        .animation(.easeInOut(duration: 0.5), value: model.showsDawn)
         .environment(\.pageSpace, pageSpace)
         .sheet(item: sheet(growing: false)) { page($0) }
         .fullScreenCover(item: sheet(growing: true)) { page($0) }
@@ -96,6 +99,7 @@ struct RootView: View {
             case .pack(let opened): OpenedPackSheet(opened: opened)
             case .settings: SettingsView()
             case .startTime: NavigationStack { StartTimePage() }
+            case .xp: XPPage()
             }
         }
         .tint(Palette.tick)
@@ -104,15 +108,40 @@ struct RootView: View {
         .growsOutOf(sheet.id, in: reduceMotion || !sheet.hasOrigin ? nil : pageSpace)
     }
 
+    private func slide(_ page: AppModel.Page) -> AnyTransition { reduceMotion ? .opacity : AnyTransition(PageSlide(page: page, width: width)) }
+
     private var screens: some View {
         // Next to each other, like pages.
         ZStack {
             switch model.page {
-            case .routine: RoutineScreen().transition(reduceMotion ? .opacity : .move(edge: .leading))
-            case .todo: TodoScreen(start: model.todoScroll).transition(reduceMotion ? .opacity : .move(edge: .trailing))
+            case .routine: RoutineScreen().transition(slide(.routine))
+            case .todo: TodoScreen(start: model.todoScroll).transition(slide(.todo))
+            case .journey: JourneyScreen().transition(slide(.journey))
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .safeAreaInset(edge: .bottom, spacing: 0) { BottomBar() }
+    }
+}
+
+/// Pages lie side by side, so a page comes and goes on the side where it lies, whichever one is next to it.
+private struct PageSlide: Transition {
+    let page: AppModel.Page
+    let width: CGFloat
+
+    func body(content: Content, phase: TransitionPhase) -> some View { content.modifier(PagePlace(page: page, width: width, phase: phase)) }
+
+    private struct PagePlace: ViewModifier {
+        @Environment(AppModel.self) private var model
+        let page: AppModel.Page
+        let width: CGFloat
+        let phase: TransitionPhase
+
+        func body(content: Content) -> some View {
+            // Coming in, the other one is where we were. Going out, it is where we are now.
+            let other = phase == .willAppear ? model.lastPage : model.page
+            content.offset(x: phase.isIdentity ? 0 : page.rawValue < other.rawValue ? -width : width)
+        }
     }
 }
 
@@ -151,7 +180,12 @@ enum TestSupport {
         let hour = arguments.firstIndex(of: "-hour").flatMap { arguments.dropFirst($0 + 1).first }.flatMap(Int.init) ?? 9
         return calendar.date(bySettingHour: hour, minute: 0, second: 0, of: .now)
     }
-    static var page: AppModel.Page { has("-todo") ? .todo : .routine }
+    static var page: AppModel.Page { has("-todo") ? .todo : has("-journey") ? .journey : .routine }
+    /// "-level 12" starts there, in the middle of the level.
+    static var level: Int? {
+        let arguments = ProcessInfo.processInfo.arguments
+        return isOn ? arguments.firstIndex(of: "-level").flatMap { arguments.dropFirst($0 + 1).first }.flatMap(Int.init) : nil
+    }
     /// The pack arrives while a page is open.
     static var opensPackLater: Bool { isOn && has("-later") }
 }

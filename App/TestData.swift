@@ -73,6 +73,17 @@ extension TestSupport {
             data.morning.lastAnswer = now
         }
 
+        if let level {
+            let day = data.finishedForToday(at: now, calendar: calendar).day
+            data.journey = Journey(xp: (Journey.xp(toReach: level) + Journey.xp(toReach: level + 1)) / 2, streak: 6, day: day, paid: [.tasks: 24, .todos: 6, .streak: 10])
+            // Two XP before the next level.
+            if arguments.contains("-almost") { data.journey = Journey(xp: Journey.xp(toReach: level + 1) - 2, streak: 6, day: day, paid: [.tasks: 24]) }
+            data.journey.sawDawn = !arguments.contains("-dawn")
+            // Two finished crystals and five small ones.
+            if arguments.contains("-suns") { data.journey = Journey(xp: Journey.xp(toReach: 50) + Journey.xpForRay * 29 + 700, streak: 6, day: day, paid: [.tasks: 60, .todos: 15]) }
+            if arguments.contains("-suns") { data.journey.sawDawn = true }
+        }
+
         if arguments.contains("-done") {
             data.routineResults = [data.finishedForToday(at: now, calendar: calendar)]
         }
@@ -85,6 +96,12 @@ extension TestSupport {
             data.run?.catchUp(to: now)
         }
         if arguments.contains("-water") { data.run = RoutineRun(tasks: data.tasks, cooldown: 60, now: now.addingTimeInterval(-36)) }
+        // Five seconds into the cooldown after a task that ran out of time. With "-last" it was the last one.
+        if arguments.contains("-timeUp") {
+            let tasks = arguments.contains("-last") ? Array(data.tasks.prefix(1)) : data.tasks
+            data.run = RoutineRun(tasks: tasks, cooldown: 180, now: now.addingTimeInterval(-5 - (tasks.first?.duration ?? 0)))
+            data.run?.catchUp(to: now)
+        }
         // Six seconds left of the first task, and then a short cooldown.
         if arguments.contains("-ending") { data.run = RoutineRun(tasks: data.tasks, cooldown: 4, now: now.addingTimeInterval(-114)) }
         return data

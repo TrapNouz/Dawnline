@@ -46,6 +46,14 @@ final class DawnlineUITests: XCTestCase {
         name.typeText(text)
     }
 
+    /// Taps a button in a message from iOS. A tap while the message is still coming in is lost, so this goes on until it has gone.
+    private func answer(_ button: XCUIElement) {
+        for _ in 0..<4 where button.exists {
+            button.tap()
+            if button.waitForNonExistence(timeout: 5) { return }
+        }
+    }
+
     /// Opens Settings and the page behind one of its rows, scrolling down to it when needed.
     private func openSettings(_ rows: String...) {
         app.buttons["Settings"].tap()
@@ -202,6 +210,29 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["Start Shower now"].tap()
         shows("Shower")
         XCTAssertTrue(timer.waitForExistence(timeout: 5) && timer.label.hasSuffix("until your cooldown, then Get dressed"), timer.label)
+    }
+
+    /// Someone who used all of the time did the task too.
+    func testATaskWhoseTimeRanOutCanBeConfirmed() {
+        launch("-timeUp")
+        shows("Cooldown")
+        let timer = app.descendants(matching: .any)["timer"].firstMatch
+        XCTAssertTrue(timer.label.hasSuffix("Time's up for Drink water. Next: Stretch"), timer.label)
+        shot("C1 time is up")
+        app.buttons["confirm"].tap()
+        XCTAssertTrue(app.buttons["Add 1 minute"].waitForExistence(timeout: 5))
+        XCTAssertTrue(timer.label.hasSuffix("until Stretch starts"), timer.label)
+        XCTAssertFalse(app.buttons["confirm"].exists)
+        shot("C2 confirmed")
+        app.terminate()
+
+        launch("-timeUp", "-last")
+        shows("0 of 1")
+        shot("C3 last one ran out")
+        app.buttons["confirm"].tap()
+        shows("1 of 1")
+        shows("Routine complete")
+        XCTAssertTrue(app.buttons["Start again"].waitForExistence(timeout: 5))
     }
 
     func testChoosingTheCooldown() {
@@ -370,7 +401,7 @@ final class DawnlineUITests: XCTestCase {
         turnOn("startTime")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = springboard.buttons["Allow"]
-        if allow.waitForExistence(timeout: 10) { allow.tap() }
+        if allow.waitForExistence(timeout: 10) { answer(allow) }
         shot("A8 start time on")
         XCUIDevice.shared.press(.home)
         let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Your routine is starting'")).firstMatch
@@ -409,7 +440,7 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["save"].tap()
         app.buttons["start"].tap()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.waitForExistence(timeout: 10) { allow.tap() }
+        if allow.waitForExistence(timeout: 10) { answer(allow) }
         app.buttons["Bottle 2 of 4"].tap()
         shows("1.0 of 2.0 L today")
         app.terminate()
@@ -615,6 +646,147 @@ final class DawnlineUITests: XCTestCase {
     private func pullDown(to end: CGFloat = 0.9) {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.11))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: end)))
+    }
+
+    // MARK: Journey
+
+    func testJourney() {
+        launch("-journey", "-level", "12")
+        shows("Comet")
+        XCTAssertEqual(app.staticTexts["level"].firstMatch.label, "Level 12")
+        XCTAssertTrue(app.descendants(matching: .any)["streak"].firstMatch.label.hasPrefix("6 days"))
+        XCTAssertTrue(app.descendants(matching: .any)["xpToday"].firstMatch.label.hasPrefix("+40 XP"))
+        shot("D1 journey")
+        // A look at a stage that is still far away, and back.
+        app.buttons["Crystal"].tap()
+        shows("From level 40")
+        XCTAssertTrue(app.buttons["Crystal"].isSelected)
+        shot("D2 a later stage")
+        app.buttons["Comet"].tap()
+        shows("Level 12")
+        app.buttons["How XP works"].tap()
+        XCTAssertTrue(app.navigationBars["How XP works"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Routine tasks' AND label CONTAINS '24 of 60'")).firstMatch.exists)
+        shot("D3 how xp works")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["addButton"].waitForExistence(timeout: 5))
+        app.buttons["addButton"].tap()
+        XCTAssertTrue(app.navigationBars["New task"].waitForExistence(timeout: 5), "the plus adds a routine task here")
+    }
+
+    /// Ticking a to-do pays, and Journey shows it.
+    func testXPComesIn() {
+        launch("-todo")
+        app.buttons["Journey"].tap()
+        shows("Stardust")
+        XCTAssertEqual(app.staticTexts["level"].firstMatch.label, "Level 1")
+        app.buttons["To-do"].tap()
+        app.buttons["Mark Return the parcel done"].tap()
+        app.buttons["Journey"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["xpToday"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["xpToday"].firstMatch.label.hasPrefix("+3 XP"))
+        shot("D4 first xp")
+    }
+
+    func testEveryStageOfJourney() {
+        for (index, level) in [1, 5, 10, 20, 30, 40, 50].enumerated() {
+            launch("-journey", "-level", "\(level)", index % 2 == 0 ? "-light" : "-dark")
+            XCTAssertTrue(app.staticTexts["level"].firstMatch.waitForExistence(timeout: 10))
+            shot("D5 stage \(index + 1)")
+            app.terminate()
+        }
+    }
+
+    func testLevelFifty() {
+        launch("-level", "50", "-dawn")
+        shows("Dawn Crystal")
+        shows("Level 50. You reached the dawn.")
+        shot("D6 level 50")
+        app.buttons["goodMorning"].tap()
+        XCTAssertTrue(app.staticTexts["level"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["level"].firstMatch.label, "Level 50")
+        shot("D7 after level 50")
+        app.buttons["Routine"].tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        shot("D8 crystal in the sky")
+        XCTAssertFalse(app.buttons["goodMorning"].exists, "only once")
+        app.terminate()
+
+        launch("-journey", "-level", "50", "-suns", "-dark")
+        XCTAssertTrue(app.buttons["Crystal 2"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Crystal 3"].isSelected)
+        shot("D9 suns")
+        app.buttons["Crystal 2"].tap()
+        XCTAssertTrue(app.buttons["Crystal 2"].isSelected)
+        reach(toggle("showsCrystal"))
+        shot("E1 chosen crystal")
+    }
+
+    /// The icon of level 50 is there to see, but can't be picked before.
+    func testTheIconOfLevelFifty() {
+        for (level, isOpen) in [("12", false), ("50", true)] {
+            launch("-level", level)
+            openSettings("App icon")
+            let icon = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dawn Crystal'")).firstMatch
+            // The list is open already when the icon in use is in it. Another test may have picked one of those.
+            if !icon.waitForExistence(timeout: 2) { app.buttons["moreIcons"].tap() }
+            XCTAssertTrue(icon.waitForExistence(timeout: 5))
+            for _ in 0..<4 where !icon.isHittable { app.swipeUp() }
+            XCTAssertEqual(icon.isEnabled, isOpen)
+            shot("E2 icon at level \(level)")
+            app.terminate()
+        }
+    }
+
+    func testMotionOfLevelFifty() {
+        launch("-motion", "-level", "50", "-dawn")
+        XCTAssertTrue(app.buttons["goodMorning"].waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 8)
+        app.buttons["goodMorning"].tap()
+        XCTAssertTrue(app.buttons["Routine"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 3)
+        app.buttons["Routine"].tap()
+        Thread.sleep(forTimeInterval: 3)
+        app.buttons["start"].tap()
+        Thread.sleep(forTimeInterval: 2)
+    }
+
+    func testMotionOfJourney() {
+        launch("-motion", "-journey", "-level", "12")
+        XCTAssertTrue(app.staticTexts["Comet"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 3)
+        for stage in ["Stardust", "Meteor", "Bright Comet", "Star Shard", "Crystal", "Dawn Crystal"] {
+            app.buttons[stage].tap()
+            Thread.sleep(forTimeInterval: 3.5)
+        }
+    }
+
+    /// XP that comes in, and the step to a new stage.
+    func testMotionOfNewXP() {
+        launch("-motion", "-todo", "-level", "9")
+        app.buttons["Mark Return the parcel done"].tap()
+        Thread.sleep(forTimeInterval: 2.5)
+        app.terminate()
+        launch("-motion", "-todo", "-level", "9", "-almost")
+        app.buttons["Mark Return the parcel done"].tap()
+        Thread.sleep(forTimeInterval: 3.5)
+        app.buttons["Journey"].tap()
+        XCTAssertTrue(app.staticTexts["Comet"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 2.5)
+    }
+
+    /// The same way at four stages, to see that the comet gets stronger.
+    func testMotionOfTheTabs() {
+        for level in ["1", "12", "42", "50"] {
+            launch("-motion", "-level", level)
+            XCTAssertTrue(app.buttons["To-do"].waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 1.5)
+            for tab in ["To-do", "Journey", "Routine"] {
+                app.buttons[tab].tap()
+                Thread.sleep(forTimeInterval: 1.8)
+            }
+            app.terminate()
+        }
     }
 
     func testAPackThatArrivesWhileSettingsIsOpen() {
@@ -1095,14 +1267,22 @@ final class DawnlineUITests: XCTestCase {
         launch()
         openSettings("App icon")
         XCTAssertTrue(app.buttons["icon glass"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["icon dark"].isSelected, "the dark one is the app's own")
+        XCTAssertFalse(app.buttons["icon comet"].exists, "the others stay out of the way")
         shot("69 app icons")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        for (number, name) in [("70", "dark"), ("71", "glass"), ("72", "light"), ("73", "automatic")] {
+        for (number, name) in [("70", "light"), ("71", "glass"), ("72", "automatic"), ("73", "dark"), ("C2", "comet")] {
+            if name == "comet" {
+                app.buttons["moreIcons"].tap()
+                XCTAssertTrue(app.buttons["icon sunrise"].waitForExistence(timeout: 5))
+                Thread.sleep(forTimeInterval: 1)
+                shot("C1 more app icons")
+            }
             app.buttons["icon \(name)"].tap()
-            let message = springboard.alerts.firstMatch
+            let ok = springboard.alerts.firstMatch.buttons.firstMatch
             // The first change can take iOS a while.
-            XCTAssertTrue(message.waitForExistence(timeout: 40), "iOS did not say that it changed the icon")
-            message.buttons.firstMatch.tap()
+            XCTAssertTrue(ok.waitForExistence(timeout: 40), "iOS did not say that it changed the icon")
+            answer(ok)
             for _ in 0..<10 where !app.buttons["icon \(name)"].isSelected { Thread.sleep(forTimeInterval: 0.5) }
             XCTAssertTrue(app.buttons["icon \(name)"].isSelected, "\(name) was not taken")
             XCUIDevice.shared.press(.home)
@@ -1114,6 +1294,12 @@ final class DawnlineUITests: XCTestCase {
             app.activate()
             XCTAssertTrue(app.buttons["icon \(name)"].waitForExistence(timeout: 5))
         }
+        // One of the others is in use now, so the page opens with them.
+        app.navigationBars.buttons.firstMatch.tap()
+        app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'App icon'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["icon comet"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["icon comet"].isSelected)
+        shot("C3 comet chosen")
     }
 
     // MARK: Upcoming

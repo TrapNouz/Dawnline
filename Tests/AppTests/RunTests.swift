@@ -22,6 +22,14 @@ import Testing
         #expect(model.data.run?.index == 1)
     }
 
+    @Test func aTaskWhoseTimeRanOutCanBeConfirmed() {
+        let model = AppModel(data: AppData(tasks: tasks, run: RoutineRun(tasks: tasks, cooldown: 60, now: .now.addingTimeInterval(-610))), reminders: SampleReminders(), events: SampleEvents())
+        model.finish(tasks[0].id)
+        #expect(model.data.run?.finished == [tasks[0].id])
+        #expect(model.data.run?.isResting == true)
+        #expect(model.data.run?.index == 0)
+    }
+
     @Test func aDoubleTapOnResumeDoesNotFinishTheTask() async throws {
         let model = model()
         model.pauseRun()

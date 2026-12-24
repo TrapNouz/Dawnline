@@ -225,64 +225,6 @@ struct WaterDrops: View {
     }
 }
 
-// MARK: Bottom bar
-
-struct BottomBar: View {
-    @Environment(AppModel.self) private var model
-    @Namespace private var space
-
-    var body: some View {
-        HStack {
-            HStack(spacing: 0) {
-                item(.routine, "Routine", "sun.horizon.fill")
-                item(.todo, "To-do", "checklist")
-            }
-            .padding(4)
-            .glassEffect(.regular.interactive(), in: .capsule)
-            Spacer(minLength: 8)
-            BinButton()
-            Spacer(minLength: 8)
-            Button { model.sheet = model.page == .routine ? .newTask : .newTodo(folder: nil) } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(Palette.addInk)
-                    .frame(width: 62, height: 62)
-                    .background(Palette.add, in: .rect(cornerRadius: 22))
-                    .shadow(color: Palette.line.opacity(0.28), radius: 12, y: 6)
-                    // A tap on a corner would otherwise reach what scrolls behind it.
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.press(0.9))
-            .opensPage(model.page == .routine ? "newTask" : "newTodo", radius: 22, fill: Palette.add)
-            .accessibilityLabel(model.page == .routine ? "Add a task" : "Add a to-do")
-            .accessibilityIdentifier("addButton")
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 6)
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-    }
-
-    private func item(_ page: AppModel.Page, _ title: LocalizedStringKey, _ symbol: String) -> some View {
-        let on = model.page == page
-        return Button {
-            // Without a bounce: the page behind it slides along, and must not show an edge.
-            withAnimation(.smooth(duration: 0.4)) { model.page = page }
-        } label: {
-            VStack(spacing: 1) {
-                Image(systemName: symbol).font(.system(size: 20, weight: .medium)).frame(height: 24)
-                Text(title).font(.caption2.weight(.semibold))
-            }
-            .foregroundStyle(on ? Palette.toneInk : Palette.ink)
-            .frame(width: 94, height: 52)
-            .background { if on { Capsule().fill(Palette.tone).matchedGeometryEffect(id: "tab", in: space) } }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.press(0.94))
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .sensoryFeedback(.selection, trigger: on)
-    }
-}
-
 /// A switch that has to wait for iOS, such as for a permission. It stays where it was put until the answer is there.
 struct WaitingToggle: View {
     let title: LocalizedStringKey
