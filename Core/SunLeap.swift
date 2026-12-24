@@ -54,8 +54,8 @@ public struct SunLeap: Equatable, Sendable {
                 let part = Double(step) / Double(Self.tail + 1), way = way(at: time - part * 0.22)
                 guard way > 0, way < 1 else { continue }
                 let spot = spot(way), size = radius(way) * (1 - part)
-                marks.append(.light(Self.warm, at: spot, radius: size * 1.8, opacity: 0.135 * (1 - part), adds: false))
-                marks.append(.disc(Self.pale, at: spot, radius: size * 0.62, opacity: 0.088 * (1 - part)))
+                marks.append(.light(Self.warm, at: spot, radius: size * 1.8, opacity: 0.12 * (1 - part), adds: false))
+                marks.append(.disc(Self.pale, at: spot, radius: size * 0.62, opacity: 0.077 * (1 - part)))
             }
         }
         if let ball = ball(at: time) { marks.append(.light(Self.warm, at: ball.spot, radius: ball.radius * 3.4, opacity: 0.8, adds: false)) }
@@ -75,7 +75,7 @@ public struct SunLeap: Equatable, Sendable {
         return after <= 0 || time > Self.length + 0.6 ? 1 : 1 + 0.42 * exp(-6.2 * after) * cos(17 * after)
     }
 
-    static let tail = 56
+    static let tail = 64
     static let orange = RGB(0xFF9A45), warm = RGB(0xFFB45E), pale = RGB(0xFFF1CF), beam = RGB(0xFFD08A)
 
     /// Nine of them, like the points of a badge.

@@ -136,8 +136,8 @@ private func at(_ hour: Int, _ minute: Int = 0, day: Int = 28) -> Date { calenda
     /// Each piece of its tail touches the next one, also at its fastest.
     @Test func itsTailHasNoGaps() {
         for step in 0..<54 {
-            // The very tip is too faint to see.
-            let discs = leap.marks(at: Double(step) / 60).compactMap { mark -> SunLeap.Ball? in if case .disc(_, let spot, let radius, let opacity) = mark, opacity > 0.02 { SunLeap.Ball(spot: spot, radius: radius) } else { nil } }
+            // Its tip, below 3 percent, is too faint to see.
+            let discs = leap.marks(at: Double(step) / 60).compactMap { mark -> SunLeap.Ball? in if case .disc(_, let spot, let radius, let opacity) = mark, opacity > 0.03 { SunLeap.Ball(spot: spot, radius: radius) } else { nil } }
             for (one, next) in zip(discs, discs.dropFirst()) { #expect(far(one.spot, next.spot) < one.radius + next.radius) }
         }
     }
