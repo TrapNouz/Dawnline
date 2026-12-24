@@ -719,8 +719,9 @@ final class DawnlineUITests: XCTestCase {
         for (level, isOpen) in [("12", false), ("50", true)] {
             launch("-level", level)
             openSettings("App icon")
-            app.buttons["moreIcons"].tap()
             let icon = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dawn Crystal'")).firstMatch
+            // The list is open already when the icon in use is in it. Another test may have picked one of those.
+            if !icon.waitForExistence(timeout: 2) { app.buttons["moreIcons"].tap() }
             XCTAssertTrue(icon.waitForExistence(timeout: 5))
             for _ in 0..<4 where !icon.isHittable { app.swipeUp() }
             XCTAssertEqual(icon.isEnabled, isOpen)
