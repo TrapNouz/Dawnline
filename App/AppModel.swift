@@ -98,6 +98,8 @@ final class AppModel {
     @ObservationIgnored private var lastStep = Date.distantPast
     /// How the to-do page was left, for when it is shown again.
     @ObservationIgnored var todoScroll = 0.0
+    /// Where something on the to-do page just opened, until the page has moved there.
+    var opened: CGRect?
     var showsDone = false
     /// Items ticked a moment ago in a list that removes them, and until when they stay.
     @ObservationIgnored private var leaving: [UUID: Date] = [:]

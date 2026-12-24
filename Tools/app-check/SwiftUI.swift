@@ -204,7 +204,7 @@ extension ForEach where D.Element: Identifiable, ID == D.Element.ID { public ini
 public struct Menu<L: View, C: View>: View { public init(@ViewBuilder content: () -> C, @ViewBuilder label: () -> L) {}; public var body: Never { fatalError() } }
 public struct ContentUnavailableView<L: View, D: View, A: View>: View { public init(@ViewBuilder label: () -> L, @ViewBuilder description: () -> D, @ViewBuilder actions: () -> A) {}; public var body: Never { fatalError() } }
 public struct Group<C: View>: View { public init(@ViewBuilder content: () -> C) {}; public var body: Never { fatalError() } }
-public struct ScrollPosition { public init(y: CGFloat) {}; public init(edge: Edge.Side) {} }
+public struct ScrollPosition { public init(y: CGFloat) {}; public init(edge: Edge.Side) {}; public mutating func scrollTo(y: CGFloat) {} }
 extension Edge { public enum Side { case top, bottom } }
 public struct ScrollGeometry { public var contentOffset: CGPoint { .zero }; public var contentInsets: EdgeInsets { fatalError() } }
 public struct MenuActionDismissBehavior { public static let disabled = Self() }
@@ -295,7 +295,8 @@ public struct ButtonStyleConfiguration { public struct Label: View { public var 
 public struct ViewDimensions {}
 public struct UTType: Sendable { public static let folder = Self(), json = Self(); public init(exportedAs: String) {}; init() {} }
 extension GeometryProxy { public func frame(in: CoordinateSpaceKind) -> CGRect { .zero } }
-public enum CoordinateSpaceKind { case global, local }
+public enum CoordinateSpaceKind { case global, local, named(String) }
+extension View { public func coordinateSpace(_ s: CoordinateSpaceKind) -> some View { AnyV() } }
 extension View {
     public func alert<A: View, M: View>(_ k: LocalizedStringKey, isPresented: Binding<Bool>, @ViewBuilder actions: () -> A, @ViewBuilder message: () -> M) -> some View { AnyV() }
     public func alert<T, A: View, M: View>(_ k: LocalizedStringKey, isPresented: Binding<Bool>, presenting: T?, @ViewBuilder actions: (T) -> A, @ViewBuilder message: (T) -> M) -> some View { AnyV() }

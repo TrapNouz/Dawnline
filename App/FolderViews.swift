@@ -33,6 +33,7 @@ struct FolderGroup: View {
                 }
             }
         }
+        .risesWhenOpened(folder.isOpen)
         .sensoryFeedback(.selection, trigger: folder.isOpen)
     }
 

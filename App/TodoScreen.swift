@@ -6,6 +6,7 @@ struct TodoScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var position: ScrollPosition
     @State private var showsAllDone = false
+    @State private var visible = 0.0
 
     /// `start` is how far down the page was when it was last left.
     init(start: Double) { _position = State(initialValue: start > 1 ? ScrollPosition(y: start) : ScrollPosition(edge: .top)) }
@@ -45,8 +46,11 @@ struct TodoScreen: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
+            .coordinateSpace(.named(RisesWhenOpened.page))
         }
         .scrollPosition($position)
+        .onGeometryChange(for: Double.self) { $0.size.height } action: { visible = $0 }
+        .onChange(of: model.opened) { show(model.opened) }
         .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in model.todoScroll = y }
         .scrollIndicators(.hidden)
         .coversStatusBar()
@@ -55,6 +59,14 @@ struct TodoScreen: View {
                 .overlay(alignment: .top) { LinearGradient(colors: [Palette.skyTop, Palette.page], startPoint: .top, endPoint: .bottom).frame(height: 320) }
                 .ignoresSafeArea()
         }
+    }
+
+    /// Moves the page up when what was opened goes on behind the tab bar.
+    private func show(_ opened: CGRect?) {
+        guard let opened else { return }
+        model.opened = nil
+        guard visible > 0, let y = Unfolding.scroll(top: opened.minY, bottom: opened.maxY, from: model.todoScroll, visible: visible) else { return }
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.5)) { position.scrollTo(y: y) }
     }
 
     private var isEmpty: Bool { model.data.todos.isEmpty && model.data.lists.isEmpty && model.data.folders.isEmpty }
@@ -109,6 +121,7 @@ struct TodoScreen: View {
                     .transition(.unfold(0, reduceMotion: reduceMotion))
                 }
             }
+            .risesWhenOpened(model.showsDone)
             .transition(.settle(reduceMotion))
         }
     }

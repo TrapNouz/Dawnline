@@ -9,6 +9,7 @@
 - The Edit page has the same cards as the rest of the app.
 - Water is one row on the Routine page, so your tasks come sooner.
 - The page fades out behind the tab bar. Before, half letters stuck out beside it.
+- Opening a folder, Upcoming or Done near the end of the page moves the page up, so you see what is in it.
 - Packs take the cooldowns along.
 - Fixed: a faint patch showed around Edit, the folder menu and the names of lists.
 - Fixed: some rows in Settings wrapped onto a second line.

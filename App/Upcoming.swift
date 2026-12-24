@@ -35,6 +35,7 @@ struct UpcomingFolder: View {
         }
         .tile(index, of: count, line: 72)
         .clipShape(CornerShape(corners.card(index, of: count)))
+        .risesWhenOpened(isOpen)
         .sensoryFeedback(.selection, trigger: isOpen)
     }
 
@@ -160,6 +161,31 @@ private struct DaySheet: View {
         .overlay { CornerShape(corners.square(44)).strokeBorder(Palette.ink.opacity(0.12), lineWidth: 1) }
         .accessibilityHidden(true)
     }
+}
+
+/// Tells the page where it is once it opened, so the page can move up and show what came out.
+struct RisesWhenOpened: ViewModifier {
+    /// The name of everything on the page, whose places stay the same while it scrolls.
+    nonisolated static let page = "page"
+    private final class Place { var frame = CGRect.zero }
+
+    @Environment(AppModel.self) private var model
+    let isOpen: Bool
+    @State private var place = Place()
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.page)) } action: { place.frame = $0 }
+            .onChange(of: isOpen) {
+                guard isOpen else { return }
+                // The new height is known once the page has been laid out again.
+                Task { try? await Task.sleep(for: .milliseconds(30)); model.opened = place.frame }
+            }
+    }
+}
+
+extension View {
+    func risesWhenOpened(_ isOpen: Bool) -> some View { modifier(RisesWhenOpened(isOpen: isOpen)) }
 }
 
 /// A section title that opens and closes what is under it.
