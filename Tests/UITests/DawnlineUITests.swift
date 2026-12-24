@@ -255,56 +255,40 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Cooldown"].exists, "without a cooldown the next task starts at once")
     }
 
-    /// Every gap in a routine has a cooldown of its own. The plus adds one where there is none.
-    func testCooldownsBetweenTasks() {
-        launch()
-        shows("5 tasks, 38 min with cooldowns")
-        app.swipeUp()
-        app.buttons["editRoutine"].tap()
-        let first = editorCooldown(after: "Drink water")
-        XCTAssertTrue(first.waitForExistence(timeout: 5))
-        XCTAssertEqual(first.value as? String, "1 min")
-        choose("10 sec", in: first)
-        choose("5 min", in: editorCooldown(after: "Stretch"))
-        choose("No cooldown", in: editorCooldown(after: "Shower"), expecting: "None")
-        XCTAssertFalse(editorCooldown(after: "Breakfast").exists, "nothing comes after the last task")
-        shot("G1 cooldowns in the editor")
-        editorCooldown(after: "Shower").tap()
-        XCTAssertTrue(app.buttons["45 sec"].waitForExistence(timeout: 5))
-        shot("G2 choosing a cooldown")
-        app.buttons["45 sec"].tap()
-        XCTAssertTrue(waits(for: editorCooldown(after: "Shower"), toSay: "45 sec"))
-        let all = app.buttons["cooldown"].firstMatch
-        reach(all)
-        all.tap()
-        XCTAssertTrue(app.buttons["2 min"].firstMatch.waitForExistence(timeout: 5))
-        app.buttons["2 min"].firstMatch.tap()
-        XCTAssertTrue(waits(for: editorCooldown(after: "Stretch"), toSay: "2 min"), "all of them at once")
-        choose("10 sec", in: editorCooldown(after: "Drink water"))
-        app.buttons["Done"].firstMatch.tap()
+    // MARK: Tasks as cards
 
-        // The start page shows them too, and can change them.
-        XCTAssertTrue(cooldown(after: "Drink water").waitForExistence(timeout: 5))
-        XCTAssertEqual(cooldown(after: "Drink water").value as? String, "10 sec")
-        shot("G3 cooldowns in the routine")
-        app.swipeDown()
-        app.buttons["start"].tap()
-        shows("Drink water")
-        app.buttons["done"].tap()
-        shows("Cooldown")
-        XCTAssertTrue(app.staticTexts["Stretch"].firstMatch.waitForExistence(timeout: 20), "ten seconds later the next task starts")
+    private func task(_ name: String) -> XCUIElement { app.buttons["task \(name)"].firstMatch }
+    private func cooldown(_ length: String) -> XCUIElement { app.buttons["cooldown \(length)"].firstMatch }
+
+    /// Opens a task of the routine on the start page as a card.
+    private func openCard(_ name: String) {
+        reach(task(name))
+        task(name).tap()
+        XCTAssertTrue(app.buttons["closeTasks"].waitForExistence(timeout: 5), "\(name) does not open")
+        XCTAssertTrue(card(says: name))
+        isInTheMiddle(name)
     }
 
-    private func cooldown(after task: String) -> XCUIElement { app.buttons["cooldown \(task)"].firstMatch }
-    private func editorCooldown(after task: String) -> XCUIElement { app.buttons["edit cooldown \(task)"].firstMatch }
+    /// The card with this name is really the one in front, not one beside the screen.
+    private func isInTheMiddle(_ name: String) {
+        let card = app.descendants(matching: .any)["cardName"].firstMatch
+        for _ in 0..<10 where abs(card.frame.midX - app.frame.midX) > 8 { Thread.sleep(forTimeInterval: 0.3) }
+        XCTAssertEqual(card.frame.midX, app.frame.midX, accuracy: 8, "\(name) is not in the middle")
+    }
 
-    private func choose(_ time: String, in menu: XCUIElement, expecting text: String? = nil) {
-        reach(menu)
-        menu.tap()
-        let choice = app.buttons[time].firstMatch
-        XCTAssertTrue(choice.waitForExistence(timeout: 5), "\(time) can't be chosen")
+    private func closeCards() {
+        app.buttons["closeTasks"].tap()
+        XCTAssertTrue(app.buttons["closeTasks"].waitForNonExistence(timeout: 5))
+    }
+
+    private func card(says name: String) -> Bool { waits(for: app.descendants(matching: .any)["cardName"].firstMatch, toSay: name) }
+
+    private func pick(_ length: String) {
+        let choice = cooldown(length)
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
         choice.tap()
-        XCTAssertTrue(waits(for: menu, toSay: text ?? time))
+        for _ in 0..<10 where !choice.isSelected { Thread.sleep(forTimeInterval: 0.3) }
+        XCTAssertTrue(choice.isSelected, "\(length) is not chosen")
     }
 
     private func waits(for element: XCUIElement, toSay value: String) -> Bool {
@@ -315,20 +299,179 @@ final class DawnlineUITests: XCTestCase {
         return false
     }
 
-    func testTheCooldownInATask() {
+    /// Each task is a card with its own cooldown. Sliding brings the next one.
+    func testTasksAsCards() {
+        launch()
+        shows("5 tasks, 38 min with cooldowns")
+        XCTAssertFalse(app.buttons["Edit"].exists, "a tap on the task is the one way to change it")
+        openCard("Drink water")
+        XCTAssertEqual(app.staticTexts["cardPlace"].firstMatch.label, "1 of 5")
+        XCTAssertTrue(cooldown("1 min").isSelected)
+        pick("10 sec")
+        shot("G1 card of a water task")
+        app.swipeLeft()
+        XCTAssertTrue(card(says: "Stretch"), "a slide brings the next task")
+        isInTheMiddle("Stretch")
+        XCTAssertTrue(cooldown("1 min").isSelected, "every task has its own cooldown")
+        pick("5 min")
+        shot("G2 card of a task")
+        app.buttons["strip Shower"].firstMatch.tap()
+        XCTAssertTrue(card(says: "Shower"))
+        pick("Off")
+        cooldown("more").tap()
+        XCTAssertTrue(app.buttons["45 sec"].firstMatch.waitForExistence(timeout: 5))
+        shot("G3 other cooldowns")
+        app.buttons["45 sec"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["45 sec cooldown"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["strip Breakfast"].firstMatch.tap()
+        XCTAssertTrue(card(says: "Breakfast"))
+        isInTheMiddle("Breakfast")
+        shot("G4 card of the last task")
+        app.swipeRight()
+        XCTAssertTrue(card(says: "Get dressed"))
+        closeCards()
+        shows("5 tasks, 41 min with cooldowns")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' cooldown'")).firstMatch.exists, "the list shows only tasks")
+        app.swipeUp()
+        shot("G5 routine without cooldowns")
+        app.swipeDown()
+        app.buttons["start"].tap()
+        shows("Drink water")
+        app.buttons["done"].tap()
+        shows("Cooldown")
+        XCTAssertTrue(app.staticTexts["Stretch"].firstMatch.waitForExistence(timeout: 20), "ten seconds later the next task starts")
+    }
+
+    /// The name, the icon, the days and what is in the menu. Everything is kept without saving.
+    func testChangingATaskOnItsCard() {
+        launch()
+        openCard("Stretch")
+        let name = app.descendants(matching: .any)["cardName"].firstMatch
+        for _ in 0..<3 {
+            // Beside the name, so that typing goes on at its end.
+            name.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+            if app.keyboards.firstMatch.waitForExistence(timeout: 5) { break }
+        }
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 7) + "Read a book")
+        shot("G6 card with the keyboard")
+        name.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        app.buttons["cardIcon"].tap()
+        XCTAssertTrue(app.navigationBars["Icons"].waitForExistence(timeout: 5))
+        app.navigationBars["Icons"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Icons"].waitForNonExistence(timeout: 5))
+        // No longer today: it leaves the list, but not the card.
+        let today = Calendar.current.weekdaySymbols[Calendar.current.component(.weekday, from: .now) - 1]
+        app.buttons[today].firstMatch.tap()
+        XCTAssertTrue(card(says: "Read a book"))
+        closeCards()
+        shows("4 tasks, 32 min with cooldowns")
+        XCTAssertFalse(task("Read a book").exists)
+        let others = app.buttons["Other days"].firstMatch
+        reach(others)
+        others.tap()
+        reach(task("Read a book"))
+        shot("G7 other days")
+        // Deleting one brings the next card.
+        openCard("Shower")
+        app.buttons["cardMenu"].tap()
+        XCTAssertTrue(app.buttons["Delete task"].waitForExistence(timeout: 5))
+        shot("G8 card menu")
+        app.buttons["Delete task"].tap()
+        XCTAssertTrue(app.buttons["Delete"].firstMatch.waitForExistence(timeout: 5))
+        answer(app.buttons["Delete"].firstMatch)
+        XCTAssertTrue(card(says: "Get dressed"))
+        app.buttons["cardMenu"].tap()
+        XCTAssertTrue(app.buttons["Water"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Water"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["Daily goal"].firstMatch.waitForExistence(timeout: 5))
+        closeCards()
+        XCTAssertFalse(task("Shower").exists)
+    }
+
+    private func order() -> [String] {
+        ["Drink water", "Stretch", "Shower", "Get dressed", "Breakfast"].filter { task($0).exists }.sorted { task($0).frame.minY < task($1).frame.minY }
+    }
+
+    private func grip(_ name: String) -> XCUIElement { app.descendants(matching: .any)["grip \(name)"].firstMatch }
+
+    /// The grip slides a task to another place, and the routine runs in that order.
+    func testSlidingTasksIntoOrder() {
         launch()
         app.swipeUp()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Stretch'")).firstMatch.tap()
-        let row = app.buttons["taskCooldown"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
-        reach(row)
-        row.tap()
-        XCTAssertTrue(app.buttons["30 sec"].firstMatch.waitForExistence(timeout: 5))
-        app.buttons["30 sec"].firstMatch.tap()
-        shot("G4 cooldown in a task")
+        XCTAssertTrue(grip("Breakfast").waitForExistence(timeout: 5))
+        XCTAssertEqual(order(), ["Drink water", "Stretch", "Shower", "Get dressed", "Breakfast"])
+        grip("Breakfast").press(forDuration: 0.2, thenDragTo: grip("Drink water"))
+        XCTAssertTrue(waits(for: grip("Breakfast"), toSay: "1 of 5"), "the last one is first now")
+        XCTAssertEqual(order(), ["Breakfast", "Drink water", "Stretch", "Shower", "Get dressed"])
+        grip("Drink water").press(forDuration: 0.2, thenDragTo: grip("Shower"))
+        XCTAssertTrue(waits(for: grip("Drink water"), toSay: "4 of 5"))
+        XCTAssertEqual(order(), ["Breakfast", "Stretch", "Shower", "Drink water", "Get dressed"])
+        shot("I1 another order")
+        app.swipeDown()
+        app.buttons["start"].tap()
+        shows("Breakfast")
+        app.buttons["Skip"].tap()
+        shows("Stretch")
+    }
+
+    /// For those who want one plain page instead of the cards.
+    func testTheSimpleWayToEdit() {
+        launch()
+        openSettings("Editing tasks")
+        XCTAssertTrue(app.buttons["editing cards"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["editing cards"].isSelected, "the cards come first")
+        shot("I2 ways to edit")
+        app.buttons["editing page"].tap()
+        for _ in 0..<10 where !app.buttons["editing page"].isSelected { Thread.sleep(forTimeInterval: 0.3) }
+        XCTAssertTrue(app.buttons["editing page"].isSelected)
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        reach(task("Stretch"))
+        task("Stretch").tap()
+        XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["closeTasks"].exists)
+        reach(cooldown("30 sec"))
+        pick("30 sec")
+        shot("I3 one plain page")
         app.buttons["save"].tap()
         XCTAssertTrue(app.buttons["save"].waitForNonExistence(timeout: 5))
-        XCTAssertTrue(waits(for: cooldown(after: "Stretch"), toSay: "30 sec"))
+        shows("5 tasks, 38 min with cooldowns")
+        task("Stretch").tap()
+        XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5))
+        reach(cooldown("30 sec"))
+        XCTAssertTrue(cooldown("30 sec").isSelected)
+    }
+
+    /// The same list and the same cards for a routine that isn't on today.
+    func testTheRoutineOfAnotherProfile() {
+        launch("-profiles")
+        openSettings("Routine", "Profiles")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Work'")).firstMatch.tap()
+        let tasks = app.buttons["profileTasks"].firstMatch
+        XCTAssertTrue(tasks.waitForExistence(timeout: 5))
+        reach(tasks)
+        tasks.tap()
+        XCTAssertTrue(grip("Wash face").waitForExistence(timeout: 5))
+        shot("I6 routine of a profile")
+        // The page behind stays there for the test, with a "Drink water" of its own. These two are only in this routine.
+        grip("Brush teeth").press(forDuration: 0.2, thenDragTo: grip("Wash face"))
+        XCTAssertTrue(waits(for: grip("Brush teeth"), toSay: "2 of 4"))
+        openCard("Wash face")
+        app.swipeLeft()
+        XCTAssertTrue(card(says: "Get dressed"))
+        shot("I7 card over a profile")
+        closeCards()
+        XCTAssertTrue(grip("Wash face").exists)
+    }
+
+    func testCardsInTheDark() {
+        launch("-dark", "-corners", "stacked")
+        openCard("Shower")
+        shot("I4 dark card")
+        launch("-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL")
+        openCard("Shower")
+        shot("I5 card with large text")
     }
 
     // MARK: Corners
@@ -379,26 +522,49 @@ final class DawnlineUITests: XCTestCase {
         }
     }
 
-    func testMotionOfTheCooldowns() {
+    func testMotionOfTheCards() {
         launch("-motion")
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
         app.swipeUp()
         Thread.sleep(forTimeInterval: 1)
-        app.buttons["editRoutine"].tap()
-        Thread.sleep(forTimeInterval: 2)
-        for (task, time) in [("Drink water", "No cooldown"), ("Drink water", "10 sec"), ("Stretch", "5 min")] {
-            editorCooldown(after: task).tap()
-            XCTAssertTrue(app.buttons[time].firstMatch.waitForExistence(timeout: 5))
-            Thread.sleep(forTimeInterval: 0.8)
-            app.buttons[time].firstMatch.tap()
-            Thread.sleep(forTimeInterval: 1.5)
+        task("Stretch").tap()
+        Thread.sleep(forTimeInterval: 1.8)
+        for length in ["10 sec", "5 min"] {
+            cooldown(length).tap()
+            Thread.sleep(forTimeInterval: 1)
         }
-        app.navigationBars["Routine"].buttons["Edit"].firstMatch.tap()
+        for _ in 0..<2 {
+            app.swipeLeft()
+            Thread.sleep(forTimeInterval: 1.4)
+        }
+        app.swipeRight()
+        Thread.sleep(forTimeInterval: 1.4)
+        app.buttons["strip Drink water"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.6)
+        app.buttons["closeTasks"].tap()
+        Thread.sleep(forTimeInterval: 1.2)
+        task("Breakfast").tap()
+        Thread.sleep(forTimeInterval: 1.6)
+        app.buttons["closeTasks"].tap()
         Thread.sleep(forTimeInterval: 1.5)
-        app.navigationBars["Routine"].buttons.firstMatch.tap()
-        Thread.sleep(forTimeInterval: 1.5)
-        app.navigationBars["Routine"].buttons["Done"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 1.5)
+    }
+
+    func testMotionOfTheOrder() {
+        launch("-motion")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        for (name, place) in [("Breakfast", "Drink water"), ("Stretch", "Get dressed")] {
+            grip(name).press(forDuration: 0.5, thenDragTo: grip(place), withVelocity: 160, thenHoldForDuration: 0.5)
+            Thread.sleep(forTimeInterval: 1.4)
+        }
+        launch("-motion")
+        openSettings("Editing tasks")
+        Thread.sleep(forTimeInterval: 2.5)
+        for style in ["page", "cards"] {
+            app.buttons["editing \(style)"].tap()
+            Thread.sleep(forTimeInterval: 2)
+        }
     }
 
     func testAddingAWaterTask() {
@@ -514,9 +680,7 @@ final class DawnlineUITests: XCTestCase {
         launch()
         app.swipeUp()
         shot("15 start scrolled")
-        app.buttons["editRoutine"].tap()
-        shows("Shower")
-        shot("16 routine editor")
+        XCTAssertTrue(app.staticTexts["Shower"].firstMatch.exists)
     }
 
     func testDarkMode() {
@@ -974,15 +1138,17 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(card.waitForNonExistence(timeout: 5), "the card goes once the page is back in it")
         Thread.sleep(forTimeInterval: 1.5)
         // The same for a task that is deleted on its own page.
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Wash face'")).firstMatch
-        reach(row)
-        row.tap()
+        launch("-motion", "-onePage")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        reach(task("Shower"))
+        task("Shower").tap()
         XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5))
         let delete = app.buttons["Delete task"]
         reach(delete)
         delete.tap()
-        app.buttons["Delete"].firstMatch.tap()
-        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Delete"].firstMatch.waitForExistence(timeout: 5))
+        answer(app.buttons["Delete"].firstMatch)
+        XCTAssertTrue(task("Shower").waitForNonExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
     }
 
@@ -1327,11 +1493,8 @@ final class DawnlineUITests: XCTestCase {
         shows("4 tasks, 13 min with cooldowns")
         shot("67 switched to work")
         app.swipeUp()
-        app.buttons["editRoutine"].tap()
-        shows("Wash face")
-        XCTAssertFalse(app.staticTexts["Stretch"].exists, "only this profile's tasks belong here")
-        shot("68 routine editor with profiles")
-        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(task("Wash face").waitForExistence(timeout: 5))
+        XCTAssertFalse(task("Stretch").exists, "only this profile's tasks belong here")
         app.swipeDown()
         app.buttons["start"].tap()
         shows("Drink water")

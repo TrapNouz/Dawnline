@@ -65,6 +65,7 @@ struct MorningPage<Top: View, Line: View, Bottom: View>: View {
                 }
                 .frame(minHeight: geo.size.height)
             }
+            .scrollsForRows()
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
             .coversStatusBar()
@@ -422,7 +423,7 @@ private struct StartBottom: View {
     }
 
     var body: some View {
-        let tasks = model.todaysTasks
+        let tasks = model.todaysTasks, today = Set(tasks.map(\.id)), others = model.data.tasks(in: model.todaysProfile.id).filter { !today.contains($0.id) }
         VStack(alignment: .leading, spacing: 28) {
             ZStack {
                 if tasks.isEmpty {
@@ -448,7 +449,8 @@ private struct StartBottom: View {
                 }
                 .transition(.settle(reduceMotion))
             }
-            if !model.data.tasks(in: model.todaysProfile.id).isEmpty || model.openPage == "routine" { list(of: tasks).transition(.settle(reduceMotion)) }
+            if !tasks.isEmpty { list(of: tasks).transition(.settle(reduceMotion)) }
+            if !others.isEmpty { OtherDays(tasks: others).transition(.settle(reduceMotion)) }
             if !model.events.isEmpty { EventList().transition(.settle(reduceMotion)) }
             if model.data.suggestsPresets { PresetSuggestions().transition(.settle(reduceMotion)) }
         }
@@ -475,12 +477,26 @@ private struct StartBottom: View {
 
     private func list(of tasks: [RoutineTask]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Tasks").sectionTitle()
-                Spacer()
-                Button("Edit") { model.sheet = .routine }.font(.body.weight(.semibold)).frame(minHeight: 44).opensPage("routine", radius: 14).accessibilityIdentifier("editRoutine")
+            Text("Tasks").sectionTitle()
+            RoutineFlow(tasks: tasks, profile: model.todaysProfile.id) { model.open($0, among: tasks, from: $1) }
+        }
+    }
+}
+
+/// What the same routine has on other weekdays. Closed until someone wants to change it.
+private struct OtherDays: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isOpen = false
+    let tasks: [RoutineTask]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            FoldingTitle(title: "Other days", count: tasks.count, isOpen: isOpen, inset: 0) { isOpen.toggle() }.zIndex(1)
+            if isOpen {
+                RoutineFlow(tasks: tasks, profile: model.todaysProfile.id, showsDays: true) { model.open($0, among: tasks, from: $1) }
+                    .transition(.unfold(0, reduceMotion: reduceMotion))
             }
-            RoutineFlow(tasks: tasks)
         }
     }
 }

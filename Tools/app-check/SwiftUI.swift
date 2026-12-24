@@ -24,7 +24,7 @@ public struct LocalizedStringKey: ExpressibleByStringInterpolation, Equatable { 
 public struct Angle { public static func degrees(_ d: Double) -> Angle { fatalError() }; public static func radians(_ d: Double) -> Angle { fatalError() } }
 public struct UnitPoint: Sendable { public init(x: CGFloat, y: CGFloat) {}; public static let top = Self(x: 0, y: 0), bottom = top, leading = top, trailing = top, center = top }
 public enum ColorScheme { case light, dark }
-public struct Alignment { public static let top = Self(), bottom = Self(), leading = Self(), trailing = Self(), center = Self(), topLeading = Self() }
+public struct Alignment { public static let top = Self(), bottom = Self(), leading = Self(), trailing = Self(), center = Self(), topLeading = Self(), bottomTrailing = Self() }
 public enum HorizontalAlignment { case leading, center, trailing }
 public enum VerticalAlignment { case top, center, bottom }
 public struct Edge { public struct Set: OptionSet { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let horizontal = Self(rawValue: 1), vertical = Self(rawValue: 2), top = Self(rawValue: 4), bottom = Self(rawValue: 8), leading = Self(rawValue: 16), trailing = Self(rawValue: 32), all = Self(rawValue: 63) } }
@@ -206,7 +206,7 @@ public struct ContentUnavailableView<L: View, D: View, A: View>: View { public i
 public struct Group<C: View>: View { public init(@ViewBuilder content: () -> C) {}; public var body: Never { fatalError() } }
 public struct ScrollPosition { public init(y: CGFloat) {}; public init(edge: Edge.Side) {}; public mutating func scrollTo(y: CGFloat) {} }
 extension Edge { public enum Side { case top, bottom } }
-public struct ScrollGeometry { public var contentOffset: CGPoint { .zero }; public var contentInsets: EdgeInsets { fatalError() } }
+public struct ScrollGeometry { public var contentOffset: CGPoint { .zero }; public var contentSize: CGSize { .zero }; public var containerSize: CGSize { .zero }; public var contentInsets: EdgeInsets { fatalError() } }
 public struct MenuActionDismissBehavior { public static let disabled = Self() }
 extension DynamicTypeSize { public static let xxLarge = DynamicTypeSize.xLarge }
 extension View {
@@ -267,7 +267,7 @@ extension Optional: ToolbarContent where Wrapped: ToolbarContent {}
 @propertyWrapper @dynamicMemberLookup @MainActor public struct Bindable<V: AnyObject & Observable> { public init(wrappedValue: V) { self.wrappedValue = wrappedValue }; public var wrappedValue: V; public var projectedValue: Bindable<V> { self }; public subscript<T>(dynamicMember k: ReferenceWritableKeyPath<V, T>) -> Binding<T> { fatalError() } }
 @propertyWrapper public struct Namespace { public struct ID: Hashable, Sendable {}; public init() {}; public var wrappedValue: ID { ID() } }
 @propertyWrapper public struct FocusState<V: Hashable> { public struct B {}; public init() where V == Bool {}; public init<T: Hashable>() where V == T? {}; public var wrappedValue: V { get { fatalError() } nonmutating set {} }; public var projectedValue: B { B() } }
-@propertyWrapper public struct GestureState<V> { public init(wrappedValue: V) {}; public var wrappedValue: V { fatalError() } }
+
 public struct RadialGradient: ShapeStyle, View { public init(colors: [Color], center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat) {}; public init(stops: [Gradient.Stop], center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat) {}; public var body: Never { fatalError() } }
 extension LinearGradient { public init(stops: [Gradient.Stop], startPoint: UnitPoint, endPoint: UnitPoint) {} }
 public struct Material: ShapeStyle { public static let u = Self() }; extension ShapeStyle where Self == Material { public static var ultraThinMaterial: Material { .init() }; public static var regularMaterial: Material { .init() } }
@@ -424,3 +424,43 @@ public struct MoveKeyframe<V> { public init(_ v: V) {} }
 public struct Spring: Sendable { public init(duration: Double = 0.5, bounce: Double = 0) {} }
 extension SpringKeyframe { public init(_ v: V, duration: Double? = nil, spring: Spring) {} }
 public struct ViewThatFits<C: View>: View { public init(in axes: Axis.Set = [.horizontal, .vertical], @ViewBuilder content: () -> C) {}; public var body: some View { AnyV() } }
+// Cards that slide, and rows that are slid.
+public protocol Gesture<Value> { associatedtype Value }
+public struct DragGesture: Gesture { public struct Value: Equatable, Sendable { public var translation: CGSize { .zero }; public var location: CGPoint { .zero } }; public init(minimumDistance: CGFloat = 10, coordinateSpace: CoordinateSpaceKind = .local) {} }
+public struct ChangedGesture<G: Gesture>: Gesture { public typealias Value = G.Value }
+extension Gesture {
+    @MainActor public func onChanged(_ a: @escaping (Value) -> Void) -> ChangedGesture<Self> { .init() }; @MainActor public func onEnded(_ a: @escaping (Value) -> Void) -> ChangedGesture<Self> { .init() }
+    @MainActor public func updating<S>(_ s: GestureState<S>, body: @escaping (Value, inout S, inout Transaction) -> Void) -> ChangedGesture<Self> { .init() }
+}
+@propertyWrapper public struct GestureState<Value> { public init(wrappedValue: Value) { self.wrappedValue = wrappedValue }; public let wrappedValue: Value; public var projectedValue: GestureState<Value> { self } }
+public protocol VisualEffect: Sendable {}
+public struct EmptyVisualEffect: VisualEffect {}
+extension VisualEffect {
+    public func scaleEffect(_ s: CGFloat, anchor: UnitPoint = .center) -> some VisualEffect { EmptyVisualEffect() }; public func opacity(_ o: Double) -> some VisualEffect { EmptyVisualEffect() }; public func offset(x: CGFloat = 0, y: CGFloat = 0) -> some VisualEffect { EmptyVisualEffect() }
+    public func rotation3DEffect(_ a: Angle, axis: (x: CGFloat, y: CGFloat, z: CGFloat), anchor: UnitPoint = .center, anchorZ: CGFloat = 0, perspective: CGFloat = 1) -> some VisualEffect { EmptyVisualEffect() }
+}
+extension View { public func visualEffect<V: VisualEffect>(_ e: @escaping @Sendable (EmptyVisualEffect, GeometryProxy) -> V) -> some View { AnyV() } }
+public struct ScrollTransitionPhase { public var value: Double { 0 }; public var isIdentity: Bool { true } }
+extension View {
+    public func highPriorityGesture<G: Gesture>(_ g: G) -> some View { AnyV() }
+    public func scrollTransition<V: VisualEffect>(axis: Axis? = nil, transition: @escaping @Sendable (EmptyVisualEffect, ScrollTransitionPhase) -> V) -> some View { AnyV() }
+}
+public protocol Layout {}
+public struct HStackLayout: Layout { public init(alignment: VerticalAlignment = .center, spacing: CGFloat? = nil) {} }
+public struct VStackLayout: Layout { public init(alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil) {} }
+public struct AnyLayout: Layout { public init<L: Layout>(_ l: L) {}; @MainActor public func callAsFunction<V: View>(@ViewBuilder _ content: () -> V) -> some View { AnyV() } }
+public struct AccessibilityActionKind { public static let escape = Self() }
+extension View {
+    public func onTapGesture(count: Int = 1, perform: @escaping () -> Void) -> some View { AnyV() }
+    public func accessibilityAction(_ k: AccessibilityActionKind, _ a: @escaping () -> Void) -> some View { AnyV() }
+}
+extension Picker where L == Label<Text, Image> { public init(_ k: LocalizedStringKey, systemImage: String, selection: Binding<S>, @ViewBuilder content: () -> C) {} }
+public struct ScrollTargets { public enum Limit { case always, automatic, never }; public static func viewAligned(limitBehavior: Limit) -> Self { .init() } }
+extension View {
+    public func scrollTargetBehavior(_ b: ScrollTargets) -> some View { AnyV() }; public func scrollTargetLayout(isEnabled: Bool = true) -> some View { AnyV() }
+    public func containerRelativeFrame(_ a: Axis.Set, alignment: Alignment = .center) -> some View { AnyV() }
+    public func scrollPosition<I: Hashable>(id: Binding<I?>, anchor: UnitPoint? = nil) -> some View { AnyV() }; public func scrollDisabled(_ b: Bool) -> some View { AnyV() }
+}
+public struct ScrollAnchorRole { public static let initialOffset = Self() }
+extension View { public func defaultScrollAnchor(_ a: UnitPoint?, for: ScrollAnchorRole) -> some View { AnyV() } }
+extension View { public func matchedGeometryEffect<I: Hashable>(id: I, in: Namespace.ID, isSource: Bool = true) -> some View { AnyV() } }

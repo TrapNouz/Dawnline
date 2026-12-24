@@ -95,6 +95,8 @@ public struct AppData: Codable, Equatable, Sendable {
     public var todoView = TodoView()
     /// How cards and buttons are shaped.
     public var corners = CornerStyle.smooth
+    /// How a routine task opens.
+    public var editStyle = EditStyle.cards
     /// Today's finished routines, one for each profile at most.
     public var routineResults: [RoutineResult] = []
     /// Packs made here, to share again.
@@ -150,6 +152,7 @@ public struct AppData: Codable, Equatable, Sendable {
         journey = try values.decodeIfPresent(Journey.self, forKey: .journey) ?? Journey()
         // A style that only a later version knows must not make the whole file unreadable.
         corners = try values.decodeIfPresent(String.self, forKey: .corners).flatMap(CornerStyle.init) ?? .smooth
+        editStyle = try values.decodeIfPresent(String.self, forKey: .editStyle).flatMap(EditStyle.init) ?? .cards
     }
 
     public func tasks(on date: Date, calendar: Calendar) -> [RoutineTask] {

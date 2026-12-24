@@ -85,6 +85,7 @@ extension TestSupport {
             data.morning.lastAnswer = now
         }
 
+        if arguments.contains("-onePage") { data.editStyle = .page }
         // "-corners leaf" starts in that style.
         if let place = arguments.firstIndex(of: "-corners"), let style = arguments.dropFirst(place + 1).first.flatMap(CornerStyle.init) { data.corners = style }
 

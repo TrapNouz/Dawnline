@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.0
+
+- A tap on a task opens it as a card over your routine. Slide to the next task, or tap it in the strip below. What you change is kept at once.
+- One way to change a task: the Edit button and its page are gone.
+- Each card has its own cooldown, with the usual lengths one tap away. The routine shows only its tasks again.
+- A grip beside each task slides it to another place, right on the Routine page.
+- Editing tasks, under Settings > Customize: Cards, or Simple for one plain page per task.
+- Tasks for other weekdays are in Other days, below today's.
+
 ## 1.7.0
 
 - A cooldown of its own between any two tasks. Tap Edit on the Routine page: a plus adds one, and a tap on a cooldown changes or removes it. From 10 seconds to 30 minutes.

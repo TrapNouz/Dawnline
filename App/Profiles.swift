@@ -151,7 +151,7 @@ struct ProfileEditor: View {
         }
         .onChange(of: name) { icon.update(name: name, fallback: Self.fallback) }
         .onAppear { if original?.minutes == nil { minutes = model.data.morning.minutes } }
-        .sheet(isPresented: $showsTasks) { RoutineEditor(profile: original?.id) }
+        .sheet(isPresented: $showsTasks) { RoutineEditor(profile: original?.id ?? RoutineProfile.mainID) }
     }
 
     private func taskRow(_ id: UUID) -> some View {

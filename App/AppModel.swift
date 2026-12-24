@@ -8,12 +8,11 @@ final class AppModel {
     enum Page: Int, CaseIterable { case routine, todo, journey }
 
     enum Sheet: Identifiable {
-        case newTask, editTask(RoutineTask), routine, profiles, newTodo(folder: UUID?), editTodo(TodoItem), editList(TodoList), editFolder(TodoFolder), bin, preset(RoutinePreset), pack(OpenedPack), settings, startTime, xp
+        case newTask, editTask(RoutineTask), profiles, newTodo(folder: UUID?), editTodo(TodoItem), editList(TodoList), editFolder(TodoFolder), bin, preset(RoutinePreset), pack(OpenedPack), settings, startTime, xp
         var id: String {
             switch self {
             case .newTask: "newTask"
             case .editTask(let task): task.id.uuidString
-            case .routine: "routine"
             case .profiles: "profiles"
             case .newTodo(let folder): folder.map { "newTodo \($0)" } ?? "newTodo"
             case .editTodo(let item): item.id.uuidString
@@ -43,6 +42,8 @@ final class AppModel {
     /// Where the current page was opened from.
     private(set) var lastPage: Page = .routine
     var sheet: Sheet? { didSet { followPage() } }
+    /// The routine task that is open as a card, over the Routine page.
+    var openTask: OpenTask?
     /// The page that is open, or still on its way back into its button. What it came from stays until then.
     private(set) var openPage: String?
     @ObservationIgnored private var pageTimer: Task<Void, Never>?
@@ -283,7 +284,7 @@ final class AppModel {
         isJustOpened = false
         // A tapped notification or link arrives right after opening, and may want something else.
         try? await Task.sleep(for: .milliseconds(300))
-        guard data.hasSeenIntro, sheet == nil, !wasSentElsewhere, data.startsOnOpening(at: .now, calendar: calendar) else { return }
+        guard data.hasSeenIntro, sheet == nil, openTask == nil, !wasSentElsewhere, data.startsOnOpening(at: .now, calendar: calendar) else { return }
         withAnimation(.smooth) { startRoutine() }
     }
 
@@ -305,6 +306,7 @@ final class AppModel {
     func open(_ place: Page) {
         wasSentElsewhere = place == .todo
         sheet = nil
+        openTask = nil
         withAnimation(.smooth(duration: 0.4)) { page = place }
     }
 
@@ -335,6 +337,7 @@ final class AppModel {
                 sheet = nil
                 try? await Task.sleep(for: .milliseconds(700))
             }
+            openTask = nil
             sheet = .pack(opened)
         }
     }
@@ -390,6 +393,14 @@ final class AppModel {
     func resumeRun() { step { $0.run?.resume(at: .now) } }
     func closeRun() { change { $0.closeRun(at: .now, calendar: calendar) } }
 
+    /// A tap on a task: its card, with the others beside it, or one plain page. The person chooses that in Settings.
+    func open(_ task: RoutineTask, among tasks: [RoutineTask], from y: CGFloat) {
+        switch data.editStyle {
+        case .cards: withAnimation(TaskDeckLayer.opening) { openTask = OpenTask(id: task.id, ids: tasks.map(\.id), y: y) }
+        case .page: sheet = .editTask(task)
+        }
+    }
+
     func saveTask(_ task: RoutineTask) {
         withAnimation(Motion.behindSheet) {
             change { data in
@@ -426,7 +437,7 @@ final class AppModel {
     // MARK: Journey
 
     /// Level 50 is there and was not celebrated yet. That waits until nothing else is going on.
-    var showsDawn: Bool { data.journey.level >= Journey.topLevel && !data.journey.sawDawn && data.hasSeenIntro && sheet == nil && openPage == nil && (run?.isOver ?? true) }
+    var showsDawn: Bool { data.journey.level >= Journey.topLevel && !data.journey.sawDawn && data.hasSeenIntro && sheet == nil && openTask == nil && openPage == nil && (run?.isOver ?? true) }
 
     // MARK: Water
 
