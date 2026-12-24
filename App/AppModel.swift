@@ -317,6 +317,14 @@ final class AppModel {
         }
     }
 
+    /// The open page, if it is of this kind: one that grows out of its button, or a sheet.
+    func sheet(growing: Bool, reduceMotion: Bool) -> Sheet? { sheet.flatMap { ($0.hasOrigin && !reduceMotion) == growing ? $0 : nil } }
+
+    /// iOS says so only when a page is all the way gone. By then a page of the other kind can be open, such as a pack that just arrived, and has to stay.
+    func sheetClosed(growing: Bool, reduceMotion: Bool) {
+        if sheet(growing: growing, reduceMotion: reduceMotion) != nil { sheet = nil }
+    }
+
     /// Someone opened a pack, here or in another app. Only shows it.
     func openPack(_ url: URL) {
         wasSentElsewhere = true

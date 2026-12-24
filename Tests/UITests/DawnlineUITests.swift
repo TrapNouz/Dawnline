@@ -951,8 +951,12 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 10))
         app.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
-        shows("Train and rest")
+        let pack = app.staticTexts["Train and rest"].firstMatch
+        XCTAssertTrue(pack.waitForExistence(timeout: 20))
         XCTAssertFalse(app.navigationBars["Settings"].exists)
+        // On a slow device Settings closed so late that it took the pack along.
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertTrue(pack.exists, "the pack stays open")
     }
 
     func testMotionOfTheStartPage() {

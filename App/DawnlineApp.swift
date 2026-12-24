@@ -19,7 +19,10 @@ struct DawnlineApp: App {
             RootView().environment(model).preferredColorScheme(TestSupport.colorScheme)
                 .task {
                     guard let pack = TestSupport.packFile() else { return }
-                    if TestSupport.opensPackLater { try? await Task.sleep(for: .seconds(6)) }
+                    if TestSupport.opensPackLater {
+                        while model.sheet == nil { try? await Task.sleep(for: .milliseconds(100)) }
+                        try? await Task.sleep(for: .seconds(6))
+                    }
                     model.openPack(pack)
                 }
         }
@@ -79,8 +82,8 @@ struct RootView: View {
     /// With Reduce Motion nothing grows, and everything is a sheet.
     private func sheet(growing: Bool) -> Binding<AppModel.Sheet?> {
         Binding {
-            model.sheet.flatMap { ($0.hasOrigin && !reduceMotion) == growing ? $0 : nil }
-        } set: { if $0 == nil { model.sheet = nil } }
+            model.sheet(growing: growing, reduceMotion: reduceMotion)
+        } set: { if $0 == nil { model.sheetClosed(growing: growing, reduceMotion: reduceMotion) } }
     }
 
     private func page(_ sheet: AppModel.Sheet) -> some View {
