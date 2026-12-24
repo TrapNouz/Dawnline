@@ -316,7 +316,7 @@ private struct SummaryTop: View {
             DoneBadge()
             Text(title).font(.title.weight(.semibold)).foregroundStyle(Palette.ink).padding(.top, 8).accessibilityAddTraits(.isHeader)
             BigNumber(text: "\(run.finished.count) of \(run.tasks.count)", size: 84).animation(.snappy(duration: 0.3), value: run.finished.count)
-            Text(run.timeUp == nil ? "tasks finished" : "Time's up for \(run.current.name)").foregroundStyle(Palette.ink.opacity(0.8))
+            Text(run.timeUp == nil ? (run.tasks.count == 1 ? "task finished" : "tasks finished") : "Time's up for \(run.current.name)").foregroundStyle(Palette.ink.opacity(0.8))
             Spacer(minLength: 96)
         }
     }
@@ -392,7 +392,7 @@ private struct StartTop: View {
 
     private var summary: String {
         if let result {
-            guard result.isComplete else { return "\(result.finished) of \(result.total) tasks finished" }
+            guard result.isComplete else { return "\(result.finished) of \(result.total) \(result.total == 1 ? "task" : "tasks") finished" }
             let rest = switch model.dayPart {
             case .morning: "Enjoy your morning."
             case .afternoon: "Enjoy your afternoon."

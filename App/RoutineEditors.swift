@@ -245,7 +245,7 @@ struct RoutineEditor: View {
                 .buttonStyle(.press(0.98))
                 .tile()
                 .cardRow(above: tasks.isEmpty ? 0 : 12)
-                note(tasks.count > 1 ? "Touch and hold a task to move it. Changes apply the next time you start." : "Changes apply the next time you start.")
+                note(tasks.count > 1 ? "Touch and hold a task to move it. Changed tasks count from the next start." : "Changed tasks count from the next start.")
                 if tasks.count > 1 {
                     HStack(spacing: 14) {
                         Image(systemName: "cup.and.saucer.fill").foregroundStyle(Tint.orange.ink).frame(width: 24).accessibilityHidden(true)
