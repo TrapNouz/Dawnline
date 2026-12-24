@@ -419,7 +419,7 @@ private struct SummaryTop: View {
     let run: RoutineRun
 
     /// It was done just now, so its sun is still in the air.
-    private var awaitsSun: Bool { model.usesDawn(typeSize) && run.finished.contains(run.current.id) && run.endedAt.map { Date.now.timeIntervalSince($0) < 0.5 } ?? false }
+    private var awaitsSun: Bool { model.usesDawn(typeSize) && run.finished.contains(run.current.id) && run.endedAt.map { Date.now.timeIntervalSince($0) < 1.2 } ?? false }
 
     private var title: LocalizedStringKey {
         run.finished.isEmpty ? "Routine ended" : run.finished.count == run.tasks.count ? "Routine complete" : "Done for today"
