@@ -601,7 +601,8 @@ private struct Phone {
         #expect(journey.fraction == 0.5)
     }
 
-    @Test(arguments: [(21_804, 0, 0), (21_805, 0, 0), (21_805 + 1900, 0, 1), (21_805 + 1900 * 11 + 1899, 0, 11), (21_805 + 1900 * 12, 1, 0), (21_805 + 1900 * 29, 2, 5)])
+    /// Level 50 is at 21,805 XP. After that every 1,900 make a small crystal, and twelve of them a sun.
+    @Test(arguments: [(21_804, 0, 0), (21_805, 0, 0), (23_705, 0, 1), (44_604, 0, 11), (44_605, 1, 0), (76_905, 2, 5)])
     func afterFiftyRaysBecomeSuns(xp: Int, suns: Int, rays: Int) {
         let journey = Journey(xp: xp)
         #expect(journey.suns == suns && journey.rays == rays)
