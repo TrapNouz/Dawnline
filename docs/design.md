@@ -109,13 +109,37 @@ Bottles can also be added outside the routine, from the start screen.
 **Cooldowns**
 - Each belongs to the task before it. A task without one of its own has the usual one, which Settings sets. A new task goes along with the others in its routine.
 - The one after the last task is remembered but never runs, so moving tasks loses nothing.
-- They show between the tasks as a thin line with a cup, on the start page and on the Edit page. Only the Edit page has a plus where there is none, so that the start page stays calm.
+- The routine shows only its tasks. The cooldown of each is on its card, with the usual lengths one tap away.
 - Choosing one also counts for a routine that is running, from its next cooldown on.
 
 **Corners**
 - Six styles, named after how they look and not after a company. The rules are in `Core/Corners.swift`; `CornerShape` draws them.
 - In Smooth, Crisp and Cut, rows that belong together lie on one card with thin lines between them. In Stacked, Round and Leaf each has a card of its own.
 - Lists in Settings are iOS's own and keep its look.
+
+## Night turns into day
+
+The look that is Dawnline's own: what lies ahead is night, what is done is daylight. A glowing line, bent like the edge of the earth, lies between them.
+
+**Routine**
+- At the start night falls over the page. From then on the line climbs with the time, from above the buttons to below the top. Long tasks take more of the way than short ones, and each gets at least the room for its own mark (`Core/DawnLine.swift`).
+- Words are there twice, once in the colours of each side, and the line cuts between them. So everything can be read wherever the light is. In front of the sun they are dark.
+- The sun crosses the line from left to right while a task goes on. Done sends it into the tick of its task, and the next sun comes up only then. A task that is skipped or runs out of time lets it set. During a cooldown the line rests, and the sky gets brighter where the next sun will be.
+- After the last task the line sweeps over the whole page. The page stays day until the evening.
+- A routine started in the evening does the opposite: a bright sky ahead, night below, and dark at the end.
+- Everything that moves is worked out in `Core/DawnMotion.swift` from the clock, as plain values. A test plays a whole routine picture by picture and fails when anything jumps.
+- For minutes at a time only the stars move. The rest is drawn again when it has moved by a pixel, so an hour of routine does not cost much battery.
+
+**To-do**
+- What is open lies in the night, what was ticked today in the light below the line, the last one first. What was done before is folded up below that.
+- A ticked row turns to day from its tick outwards, waits long enough to take it back (0.4 seconds), and drops into the light. Unticked, it goes back.
+- A list goes there when all of it is ticked. A list or an item in a folder says where it belongs.
+- When something was done today and nothing is left, the whole page is day. That also counts when finished to-dos go to the bin.
+
+**Limits**
+- Very large text keeps the classic look, because those pages have to scroll. With Reduce Motion the line stands where it belongs and nothing flies.
+- On a dark iPhone the day is softer, so that it does not glare.
+- Settings can switch to the classic look.
 
 ## Look
 

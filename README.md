@@ -2,6 +2,7 @@
 
 An iPhone app that walks you through your morning one task at a time, with a to-do list beside it.
 
+- **Night turns into day:** what lies ahead is night, what is done is daylight, and a glowing line climbs between them. Finish a task, and its sun jumps into the tick. In the evening the light goes out instead.
 - **Routine:** each task has a set time. When you finish it, or the time is up, a cooldown runs and then the next task starts. Slide the tasks into the order you want. A tap opens one as a card, and you slide on to the next; each has its own cooldown. Pause any time; a reminder comes every 5 minutes until you go on.
 - **Profiles:** separate routines for work, home or anything else. Switch by hand, by weekday, or for one date.
 - **Water:** a routine task that counts bottles towards a daily goal.

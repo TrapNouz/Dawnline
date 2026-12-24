@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.0
+
+- Night turns into day, a look of Dawnline's own. What lies ahead is night, what is done is daylight, and a glowing line lies between them.
+- Start your routine, and night falls over the page. The line climbs with the time, right through the big numbers. After the last task the whole screen is day.
+- Finish a task, and its sun jumps into the tick. A new sun comes up for the next one.
+- Every task has its mark at the right edge, at the height the light has when it is over, so you see the whole routine at a glance.
+- In the evening it is the other way round: the light goes out, until it is time to sleep.
+- To-do: what you tick drops below the line into the light. When everything is done, the whole page is day.
+- Light, under Settings > Customize: Dawn line, or Classic for the look of before.
+- Smoother on iPhones with a 120 Hz screen.
+
 ## 1.8.0
 
 - A tap on a task opens it as a card over your routine. Slide to the next task, or tap it in the strip below. What you change is kept at once.
