@@ -102,6 +102,7 @@ private struct BigNumber: View {
 private struct RunTop: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var confirmsEnd = false
     let run: RoutineRun
 
@@ -140,7 +141,8 @@ private struct RunTop: View {
                 }
             }
             Spacer(minLength: 8)
-            Badge(symbol: symbol, size: 64, scalloped: true, fill: Palette.ground.opacity(0.6), ink: Palette.ink)
+            // Very large text needs the room, so that Done stays above the tab bar.
+            if !typeSize.isAccessibilitySize { Badge(symbol: symbol, size: 64, scalloped: true, fill: Palette.ground.opacity(0.6), ink: Palette.ink) }
             ZStack {
                 Text(title)
                     .font(.title.weight(.semibold))

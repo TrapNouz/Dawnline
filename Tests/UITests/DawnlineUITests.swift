@@ -261,26 +261,26 @@ final class DawnlineUITests: XCTestCase {
         shows("5 tasks, 38 min with cooldowns")
         app.swipeUp()
         app.buttons["editRoutine"].tap()
-        let first = cooldown(after: "Drink water")
+        let first = editorCooldown(after: "Drink water")
         XCTAssertTrue(first.waitForExistence(timeout: 5))
         XCTAssertEqual(first.value as? String, "1 min")
         choose("10 sec", in: first)
-        choose("5 min", in: cooldown(after: "Stretch"))
-        choose("No cooldown", in: cooldown(after: "Shower"), expecting: "None")
-        XCTAssertFalse(cooldown(after: "Breakfast").exists, "nothing comes after the last task")
+        choose("5 min", in: editorCooldown(after: "Stretch"))
+        choose("No cooldown", in: editorCooldown(after: "Shower"), expecting: "None")
+        XCTAssertFalse(editorCooldown(after: "Breakfast").exists, "nothing comes after the last task")
         shot("G1 cooldowns in the editor")
-        cooldown(after: "Shower").tap()
+        editorCooldown(after: "Shower").tap()
         XCTAssertTrue(app.buttons["45 sec"].waitForExistence(timeout: 5))
         shot("G2 choosing a cooldown")
         app.buttons["45 sec"].tap()
-        XCTAssertTrue(waits(for: cooldown(after: "Shower"), toSay: "45 sec"))
+        XCTAssertTrue(waits(for: editorCooldown(after: "Shower"), toSay: "45 sec"))
         let all = app.buttons["cooldown"].firstMatch
         reach(all)
         all.tap()
         XCTAssertTrue(app.buttons["2 min"].firstMatch.waitForExistence(timeout: 5))
         app.buttons["2 min"].firstMatch.tap()
-        XCTAssertTrue(waits(for: cooldown(after: "Stretch"), toSay: "2 min"), "all of them at once")
-        choose("10 sec", in: cooldown(after: "Drink water"))
+        XCTAssertTrue(waits(for: editorCooldown(after: "Stretch"), toSay: "2 min"), "all of them at once")
+        choose("10 sec", in: editorCooldown(after: "Drink water"))
         app.buttons["Done"].firstMatch.tap()
 
         // The start page shows them too, and can change them.
@@ -296,6 +296,7 @@ final class DawnlineUITests: XCTestCase {
     }
 
     private func cooldown(after task: String) -> XCUIElement { app.buttons["cooldown \(task)"].firstMatch }
+    private func editorCooldown(after task: String) -> XCUIElement { app.buttons["edit cooldown \(task)"].firstMatch }
 
     private func choose(_ time: String, in menu: XCUIElement, expecting text: String? = nil) {
         reach(menu)
@@ -386,13 +387,13 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["editRoutine"].tap()
         Thread.sleep(forTimeInterval: 2)
         for (task, time) in [("Drink water", "No cooldown"), ("Drink water", "10 sec"), ("Stretch", "5 min")] {
-            cooldown(after: task).tap()
+            editorCooldown(after: task).tap()
             XCTAssertTrue(app.buttons[time].firstMatch.waitForExistence(timeout: 5))
             Thread.sleep(forTimeInterval: 0.8)
             app.buttons[time].firstMatch.tap()
             Thread.sleep(forTimeInterval: 1.5)
         }
-        app.buttons["Edit"].firstMatch.tap()
+        app.navigationBars["Routine"].buttons["Edit"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 1.5)
         app.navigationBars["Routine"].buttons.firstMatch.tap()
         Thread.sleep(forTimeInterval: 1.5)

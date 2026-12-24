@@ -123,7 +123,8 @@ struct CooldownMenu: View {
         .accessibilityLabel("Cooldown after \(task.name)")
         .accessibilityValue(seconds > 0 ? RunSettings.text(seconds) : "None")
         .accessibilityHint(seconds > 0 ? "Changes how long it is" : "Adds one")
-        .accessibilityIdentifier("cooldown \(task.name)")
+        // The start page lies behind the editor, so the two need names of their own.
+        .accessibilityIdentifier("\(look == .button ? "edit " : "")cooldown \(task.name)")
     }
 
     private func set(_ seconds: Int) { withAnimation(.smooth(duration: 0.35)) { model.change { $0.setCooldown(seconds, after: task.id) } } }
