@@ -180,6 +180,21 @@ private func tasks(_ minutes: [Int]) -> [RoutineTask] { minutes.enumerated().map
         }
     }
 
+    /// Most of the time nothing happens for minutes. Then the page has to be drawn again only now and then, or it would eat the battery.
+    @Test func mostPicturesAreTheSame() throws {
+        let motion = DawnMotion(run: try #require(RoutineRun(tasks: tasks([10, 20]), now: start)))
+        var last = motion.pose(at: start + 100, in: frame), lines = 0, suns = 0
+        for step in 1...(60 * 15) {
+            let pose = motion.pose(at: start + 100 + Double(step) / 15, in: frame)
+            if pose.top != last.top { lines += 1 }
+            if pose.sun != last.sun { suns += 1 }
+            #expect(pose.glow == last.glow && pose.flash == 0 && pose.rays.isEmpty && pose.flights.isEmpty)
+            last = pose
+        }
+        #expect(lines > 20 && lines < 70, "in a minute: \(lines)")
+        #expect(suns > 60 && suns < 260, "in a minute: \(suns)")
+    }
+
     @Test func theLightGlides() {
         var last = 0.0
         for step in 0...240 {

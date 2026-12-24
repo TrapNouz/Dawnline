@@ -69,33 +69,37 @@ struct DawnRunPage: View {
         return ZStack(alignment: .topLeading) {
             // Nothing on the page below can be tapped through it.
             Color.black.opacity(0.001).ignoresSafeArea()
-            TimelineView(.animation(minimumInterval: isCalm ? 1 : isMoving ? nil : 0.05, paused: isStill)) { time in
+            // While nothing much happens, only the stars need a new picture now and then.
+            let pace = isCalm ? 1 : isMoving ? nil : ProcessInfo.processInfo.isLowPowerModeEnabled ? 0.25 : 1.0 / 15
+            TimelineView(.animation(minimumInterval: pace, paused: isStill)) { time in
                 // While nothing moves, the timeline stands still and its date is an old one.
                 let now = isStill ? .now : time.date, pose = motion.pose(at: now, in: frame, badge: model.badgeSpot, isStill: isCalm)
                 let cut = pose.top - frame.above, sun = pose.sun.map { Spot($0.spot.x, $0.spot.y - frame.above) }
-                let aheadMarks = RunMarks(run: run, line: line, frame: frame, flights: pose.flights.map(RunMarks.Tick.init))
+                // On whichever side is night.
+                let stars = DawnStars(top: pose.top, isBelow: isEvening, seconds: seconds(now)).fills(frame)
+                let marks = RunMarks(run: run, line: line, frame: frame, flights: pose.flights.map(RunMarks.Tick.init))
                 ZStack(alignment: .topLeading) {
-                    DawnSky(pose: pose, isEvening: isEvening, seconds: seconds(now))
-                        .environment(\.colorScheme, ahead)
-                        .fills(frame)
+                    DawnSky(top: pose.top, sun: pose.sun?.spot, up: pose.sun?.up ?? 0, glow: pose.glow, promise: pose.promise, isEvening: isEvening).environment(\.colorScheme, ahead).fills(frame)
+                    if !isEvening { stars }
                     ZStack(alignment: .topLeading) {
                         aheadWords
-                        aheadMarks
+                        marks
                     }
                     .environment(\.colorScheme, ahead)
                     .mask { DawnCut(top: cut, isBelow: false).still() }
                     ZStack(alignment: .topLeading) {
-                        DawnLand(top: pose.top, isEvening: isEvening, isSoft: scheme == .dark, seconds: seconds(now)).fills(frame)
+                        DawnLand(top: pose.top, isEvening: isEvening, isSoft: scheme == .dark).fills(frame)
+                        if isEvening { stars }
                         ZStack(alignment: .topLeading) {
                             doneWords
-                            aheadMarks
+                            marks
                         }
                         .environment(\.colorScheme, done)
                         .mask { DawnCut(top: cut, isBelow: true, sun: isEvening ? nil : sun).still() }
                     }
                     .shows(pose.here)
                     .accessibilityHidden(true)
-                    DawnRim(pose: pose).fills(frame).allowsHitTesting(false).accessibilityHidden(true)
+                    DawnRim(top: pose.top, sun: pose.sun.flatMap { $0.up > 0.5 ? $0.spot.x : nil }, flash: pose.flash, rays: pose.rays, flights: pose.flights).fills(frame).allowsHitTesting(false).accessibilityHidden(true)
                     water.environment(\.colorScheme, pose.top < waterY ? done : ahead).shows(pose.here)
                     VStack {
                         Spacer()
@@ -224,13 +228,16 @@ private struct RunMarks: View {
 
 /// The side that lies ahead: a night sky, or an evening one, with the light coming up behind the line.
 private struct DawnSky: View {
-    let pose: DawnMotion.Pose
+    let top: Double
+    let sun: Spot?
+    let up: Double
+    let glow: Double
+    let promise: Double
     let isEvening: Bool
-    let seconds: Double
 
     var body: some View {
         Canvas { context, size in
-            let top = pose.top, glow = pose.glow, width = Double(size.width), height = Double(size.height), arc = DawnArc(width: width), sky = arc.side(top: top, isBelow: false, height: height)
+            let width = Double(size.width), height = Double(size.height), arc = DawnArc(width: width), sky = arc.side(top: top, isBelow: false, height: height)
             let end = CGPoint(x: 0, y: size.height)
             context.clip(to: sky)
             if isEvening {
@@ -238,54 +245,74 @@ private struct DawnSky: View {
                 context.fill(sky, with: .linearGradient(Gradient(stops: [.init(color: colours[0], location: 0), .init(color: colours[1], location: 0.45), .init(color: colours[2], location: 0.84)]), startPoint: .zero, endPoint: end))
             } else {
                 context.fill(sky, with: .linearGradient(Gradient(stops: DawnColors.night), startPoint: .zero, endPoint: end))
-                context.paintStars(on: size, seconds: seconds) { x, y in min(1, max(0, (arc.y(at: x, top: top) - y - 24) / 170)) }
                 // In the dark, light adds to what is there.
                 context.blendMode = .plusLighter
             }
             let middle = CGPoint(x: width / 2, y: top + arc.radius)
             context.fill(sky, with: .radialGradient(Gradient(stops: DawnColors.air(isEvening ? glow * 0.8 : glow)), center: middle, startRadius: arc.radius - 2, endRadius: arc.radius + 230))
-            if pose.promise > 0 { context.paintGlow(0xFFC27A, at: Spot(34, arc.y(at: 34, top: top)), radius: 60 + 130 * pose.promise, opacity: 0.6 * pose.promise) }
-            if let sun = pose.sun {
-                context.paintGlow(0xFFD9A0, at: sun.spot, radius: 170 + 60 * glow, opacity: 0.8 * min(1, max(0, sun.up)))
+            if promise > 0 { context.paintGlow(0xFFC27A, at: Spot(34, arc.y(at: 34, top: top)), radius: 60 + 130 * promise, opacity: 0.6 * promise) }
+            if let sun {
+                context.paintGlow(0xFFD9A0, at: sun, radius: 170 + 60 * glow, opacity: 0.8 * min(1, max(0, up)))
                 context.blendMode = .normal
-                context.paintSun(at: sun.spot, radius: SunLeap.size)
+                context.paintSun(at: sun, radius: SunLeap.size)
             }
         }
         .accessibilityHidden(true)
     }
 }
 
-/// The side that is done: the land in the morning light, or under the stars.
-private struct DawnLand: View {
+/// The stars, in a picture of their own because they are the only thing that moves all the time.
+private struct DawnStars: View {
     let top: Double
-    let isEvening: Bool
-    let isSoft: Bool
+    /// In the evening the night lies below the line.
+    let isBelow: Bool
     let seconds: Double
 
     var body: some View {
         Canvas { context, size in
-            let arc = DawnArc(width: Double(size.width)), land = arc.side(top: top, isBelow: true, height: Double(size.height))
+            let arc = DawnArc(width: Double(size.width))
+            context.paintStars(on: size, seconds: seconds) { x, y in
+                let away = isBelow ? y - arc.y(at: x, top: top) - 30 : arc.y(at: x, top: top) - y - 24
+                return min(1, max(0, away / 160))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The side that is done: the land in the morning light, or in the dark.
+private struct DawnLand: View {
+    let top: Double
+    let isEvening: Bool
+    let isSoft: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            let land = DawnArc(width: Double(size.width)).side(top: top, isBelow: true, height: Double(size.height))
             let stops = isEvening ? DawnColors.dusk : isSoft ? DawnColors.softDay : DawnColors.day, start = top - 4
             context.fill(land, with: .linearGradient(Gradient(stops: stops), startPoint: CGPoint(x: 0, y: start), endPoint: CGPoint(x: 0, y: start + (isEvening ? 420 : 300))))
-            if isEvening { context.paintStars(on: size, seconds: seconds) { x, y in min(1, max(0, (y - arc.y(at: x, top: top) - 30) / 140)) } }
         }
     }
 }
 
 /// The line itself, and whatever the sun does on top of everything else.
 private struct DawnRim: View {
-    let pose: DawnMotion.Pose
+    let top: Double
+    let sun: Double?
+    let flash: Double
+    let rays: [Mark]
+    let flights: [DawnMotion.Flight]
 
     var body: some View {
         Canvas { context, size in
-            let top = pose.top, width = Double(size.width), height = Double(size.height), arc = DawnArc(width: width)
-            if top > -70, top < height + 40 { context.paintLine(arc.path(top: top), width: width, sun: pose.sun.flatMap { $0.up > 0.5 ? $0.spot.x : nil }, flash: pose.flash) }
-            if !pose.rays.isEmpty {
+            let width = Double(size.width), height = Double(size.height), arc = DawnArc(width: width)
+            if top > -70, top < height + 40 { context.paintLine(arc.path(top: top), width: width, sun: sun, flash: flash) }
+            if !rays.isEmpty {
                 var sky = context
                 sky.clip(to: arc.side(top: top, isBelow: false, height: height))
-                sky.paint(pose.rays)
+                sky.paint(rays)
             }
-            for flight in pose.flights {
+            for flight in flights {
                 context.paint(flight.marks)
                 if let ball = flight.ball { context.paintSun(at: ball.spot, radius: ball.radius) }
             }

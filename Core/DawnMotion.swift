@@ -195,7 +195,9 @@ public struct DawnMotion: Equatable, Sendable {
     /// `badge` is where the last sun lands, once the page it lands on is there. `isStill` leaves out what moves all the time.
     public func pose(at now: Date, in frame: DawnFrame, badge: Spot? = nil, isStill: Bool = false) -> Pose {
         let height = light(at: now, in: frame)
-        var pose = Pose(top: frame.y(height.light), here: height.here, glow: glow(at: now), flash: 0, promise: 0, flights: [], rays: [])
+        // The light creeps for minutes. While nothing else moves, it goes from pixel to pixel, so that most of the page needs no new picture.
+        func pixel(_ value: Double) -> Double { movedAt == nil ? (value * 3).rounded() / 3 : value }
+        var pose = Pose(top: pixel(frame.y(height.light)), here: height.here, glow: glow(at: now), flash: 0, promise: 0, flights: [], rays: [])
         guard let run else { return pose }
         func sun(at x: Double, _ up: Double) -> Sun {
             // It lies on the line, a little less than half of it behind.
@@ -205,7 +207,7 @@ public struct DawnMotion: Equatable, Sendable {
             pose.sun = sun(at: dip.x, SunRise.setting(at: now.timeIntervalSince(dip.since)))
         } else if isUp(at: now) {
             let time = now.timeIntervalSince(risesAt), x = frame.sunX(run.progress(at: now))
-            let up = sun(at: drift.map { mix($0.x, x, Self.settle(now.timeIntervalSince($0.since), over: 0.8)) } ?? x, SunRise.height(at: time))
+            let up = sun(at: drift.map { mix($0.x, x, Self.settle(now.timeIntervalSince($0.since), over: 0.8)) } ?? pixel(x), SunRise.height(at: time))
             pose.sun = up
             pose.rays = SunRise.marks(at: time, around: up.spot)
         }

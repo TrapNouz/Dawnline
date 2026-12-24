@@ -468,3 +468,4 @@ extension View { public func defaultScrollAnchor(_ a: UnitPoint?, for: ScrollAnc
 extension View { public func matchedGeometryEffect<I: Hashable>(id: I, in: Namespace.ID, isSource: Bool = true) -> some View { AnyV() } }
 extension View { public func hidden() -> some View { AnyV() } }
 extension View { public func animation<V: View>(_ a: Animation?, @ViewBuilder body: (AnyV) -> V) -> some View { AnyV() } }
+extension ProcessInfo { public var isLowPowerModeEnabled: Bool { false } }
