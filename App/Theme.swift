@@ -38,7 +38,7 @@ enum Palette {
         return ground == .night ? nightCards[shade] : lampCards[shade]
     }
     private static let nightCards = [0x1A2040, 0x272E54, 0x2C345C].map { Color(uiColor: UIColor(hex: $0)) }
-    private static let lampCards = [0x3A2B2A, 0x4A3835, 0x54403B].map { Color(uiColor: UIColor(hex: $0)) }
+    private static let lampCards = [0x4B3733, 0x5B4540, 0x674F48].map { Color(uiColor: UIColor(hex: $0)) }
 }
 
 /// What cards lie on.
