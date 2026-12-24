@@ -123,7 +123,7 @@ struct BottomBar: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.press(0.9))
-        .opensPage(model.page == .todo ? "newTodo" : "newTask", radius: CGFloat(corners.square(62).average), fill: Palette.add)
+        .opensPage(model.page == .todo ? "newTodo" : "newTask", radius: CGFloat(corners.square(62).radiusBehind), fill: Palette.add)
         .accessibilityLabel(model.page == .todo ? "Add a to-do" : "Add a task")
         .accessibilityIdentifier("addButton")
     }

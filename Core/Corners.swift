@@ -124,6 +124,9 @@ public struct Corners: Equatable, Sendable {
         Corners(topLeading: topLeading * part, topTrailing: topTrailing * part, bottomTrailing: bottomTrailing * part, bottomLeading: bottomLeading * part, bend: bend)
     }
 
-    /// One number for what can only be rounded evenly.
-    public var average: Double { (topLeading + topTrailing + bottomTrailing + bottomLeading) / 4 }
+    /// How round a shape behind this one has to be, so that it shows at no corner. A cut takes more away than a bend that reaches as far.
+    public var radiusBehind: Double { max(topLeading, topTrailing, bottomTrailing, bottomLeading) * (bend == .cut ? 1.71 : 1) }
+
+    /// How round it is on the whole.
+    var average: Double { (topLeading + topTrailing + bottomTrailing + bottomLeading) / 4 }
 }

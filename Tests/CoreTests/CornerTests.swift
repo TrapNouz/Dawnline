@@ -50,6 +50,18 @@ import Testing
         #expect(CornerStyle.crisp.card(1, of: 3).fitted(width: 300, height: 50).average == 0)
     }
 
+    /// iOS only rounds the shape a page grows out of evenly. It lies behind the card, and must not look out at a corner.
+    @Test(arguments: CornerStyle.allCases) func theShapeBehindACardStaysHidden(style: CornerStyle) {
+        for corners in [style.card(), style.card(isInside: true), style.square(62)] {
+            let radius = corners.radiusBehind
+            for reach in [corners.topLeading, corners.topTrailing, corners.bottomTrailing, corners.bottomLeading] {
+                // How far both stay away from the tip of the corner, on the line to the middle.
+                let card = corners.bend == .cut ? reach / 2.0.squareRoot() : reach * (2.0.squareRoot() - 1)
+                #expect(radius * (2.0.squareRoot() - 1) >= card - 0.001)
+            }
+        }
+    }
+
     @Test func theChoiceIsSaved() throws {
         var data = AppData()
         #expect(data.corners == .smooth, "Apple's look comes first")
