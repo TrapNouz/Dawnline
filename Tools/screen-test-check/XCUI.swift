@@ -48,7 +48,7 @@ class XCUIScreenshot { var pngRepresentation: Data { Data() } }
     func wait<V: Equatable>(for: KeyPath<XCUIElement, V>, toEqual: V, timeout: TimeInterval) -> Bool { false }
     func tap() {}; func doubleTap() {}; func swipeUp() {}; func swipeDown() {}; func swipeLeft() {}; func swipeRight() {}
     func swipeUp(velocity: XCUIGestureVelocity) {}; func swipeDown(velocity: XCUIGestureVelocity) {}
-    func press(forDuration: TimeInterval) {}; func press(forDuration: TimeInterval, thenDragTo: XCUIElement) {}
+    func press(forDuration: TimeInterval) {}; func press(forDuration: TimeInterval, thenDragTo: XCUIElement) {}; func press(forDuration: TimeInterval, thenDragTo: XCUIElement, withVelocity: XCUIGestureVelocity, thenHoldForDuration: TimeInterval) {}
     func typeText(_ t: String) {}; func adjust(toPickerWheelValue: String) {}; func adjust(toNormalizedSliderPosition: CGFloat) {}
     func coordinate(withNormalizedOffset: CGVector) -> XCUICoordinate { fatalError() }
     func screenshot() -> XCUIScreenshot { fatalError() }
@@ -70,3 +70,4 @@ class XCTContext { @MainActor static func runActivity<R>(named: String, block: (
 extension XCTestCase { func add(_ a: XCTAttachment) {} }
 class NSPredicate { init(format: String, _ arguments: Any...) {} }
 class XCTNSPredicateExpectation: XCTestExpectation { init(predicate: NSPredicate, object: Any?) { super.init(description: "") } }
+struct XCUIKeyboardKey { var rawValue: String { "" }; static let delete = Self() }

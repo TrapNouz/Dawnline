@@ -39,10 +39,11 @@ struct RootView: View {
     var body: some View {
         @Bindable var model = model
         Group {
-            if model.isLocked { Palette.page.ignoresSafeArea() } else if model.data.hasSeenIntro { screens } else { IntroView() }
+            if model.isLocked { Palette.page.ignoresSafeArea() } else if model.data.hasSeenIntro { screens.accessibilityHidden(model.openTask != nil) } else { IntroView() }
         }
         .transition(.opacity)
         .tint(Palette.tick)
+        .overlay { TaskDeckLayer(open: $model.openTask) }
         .overlay { FlightLayer(trash: model.trash) }
         .overlay { if model.showsDawn { DawnView().transition(.opacity) } }
         .animation(.easeInOut(duration: 0.5), value: model.showsDawn)
@@ -91,7 +92,6 @@ struct RootView: View {
             switch sheet {
             case .newTask: TaskEditor(task: nil, profile: model.todaysProfile.id)
             case .editTask(let task): TaskEditor(task: task)
-            case .routine: RoutineEditor()
             case .profiles: NavigationStack { ProfileList().toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } } }
             case .newTodo(let folder): TodoEditor(folderID: folder)
             case .editTodo(let item): TodoEditor(item: item)
@@ -136,6 +136,8 @@ struct RootView: View {
                     .accessibilityHidden(true)
             }
         }
+        // A keyboard here belongs to a card on top. What is behind it stays as it is.
+        .ignoresSafeArea(.keyboard)
     }
 }
 

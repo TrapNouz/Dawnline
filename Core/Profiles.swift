@@ -107,11 +107,12 @@ extension AppData {
         if currentProfile == id { currentProfile = nil }
     }
 
-    /// Reorders the tasks of one profile and leaves the others where they are.
+    /// Reorders these tasks of one profile. All others stay where they are, such as those for another weekday.
     public mutating func setOrder(_ ids: [UUID], in profile: UUID) {
+        let named = Set(ids)
         let byID = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var next = ids.compactMap { byID[$0] }[...]
-        for i in tasks.indices where (tasks[i].profileID ?? RoutineProfile.mainID) == profile {
+        for i in tasks.indices where (tasks[i].profileID ?? RoutineProfile.mainID) == profile && named.contains(tasks[i].id) {
             if let task = next.popFirst() { tasks[i] = task }
         }
     }

@@ -193,6 +193,7 @@ struct FoldingTitle: View {
     let title: LocalizedStringKey
     let count: Int
     let isOpen: Bool
+    var inset: CGFloat = 16
     let toggle: () -> Void
 
     var body: some View {
@@ -203,7 +204,7 @@ struct FoldingTitle: View {
                 Spacer()
                 Image(systemName: "chevron.down").font(.footnote.weight(.bold)).foregroundStyle(Palette.quietInk).rotationEffect(.degrees(isOpen ? 180 : 0))
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, inset)
             .frame(minHeight: 44)
             .contentShape(.rect)
         }

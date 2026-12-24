@@ -1,159 +1,281 @@
 import SwiftUI
 import DawnlineCore
 
-/// A routine in the order it runs, with the cooldowns between its tasks. A tap on either changes it.
+/// A routine in the order it runs. A tap on a task opens it, and the grip beside it slides it to another place.
 struct RoutineFlow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.corners) private var corners
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.pageScroller) private var scroller
     let tasks: [RoutineTask]
+    let profile: UUID
+    var fill = Palette.card
+    var showsDays = false
+    /// Gets the task and how far down the screen it is.
+    let open: (RoutineTask, CGFloat) -> Void
+
+    /// The row under the finger moves with it at once. The others follow `shown`, which changes with an animation.
+    @State private var held: Held?
+    @State private var shown: Sliding?
+    /// The one that was moved last. It stays above the others until it has settled.
+    @State private var top: UUID?
+    @State private var places = Places()
+    @GestureState private var isTouched = false
+
+    private struct Held {
+        let id: UUID
+        let from: Int
+        let heights: [Double]
+        /// Where the page was scrolled to when it was picked up.
+        let scroll: Double
+        var finger = 0.0
+        var moved = 0.0
+        /// From -1 to 1: how fast the page scrolls, because the finger is close to its end.
+        var pull = 0.0
+    }
+
+    /// Where the rows are. Not watched, so scrolling costs nothing.
+    private final class Places { var frames: [UUID: CGRect] = [:] }
+
+    private static let shift = Animation.spring(duration: 0.34, bounce: 0.16)
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: corners.gap) {
             ForEach(Array(tasks.enumerated()), id: \.element.id) { index, task in
-                VStack(spacing: 0) {
-                    Button { model.sheet = .editTask(task) } label: {
-                        HStack(spacing: 14) {
-                            Badge(symbol: task.symbol, fill: task.tint.fill, ink: task.tint.ink)
-                            Text(task.name).font(.body.weight(.medium)).foregroundStyle(Palette.ink).multilineTextAlignment(.leading)
-                            Spacer(minLength: 8)
-                            Text("\(task.minutes) min").foregroundStyle(Palette.soft).monospacedDigit()
-                        }
-                        .padding(.leading, FlowGap.start)
-                        .padding(.trailing, 18)
-                        .padding(.vertical, 9)
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.press(0.98))
-                    .flowTile(FlowPlace(index, in: tasks, model.data), fill: Palette.card)
-                    .opensPage(task.id.uuidString, fill: Palette.card)
-                    if index < tasks.count - 1 { FlowGap(task: task, look: .quiet) }
-                }
-                .transition(.settle(reduceMotion))
+                let isHeld = held?.id == task.id
+                row(task, at: index, isHeld: isHeld)
+                    .offset(y: isHeld ? held?.moved ?? 0 : shown?.offset(of: index) ?? 0)
+                    .zIndex(task.id == top ? 1 : 0)
+                    .transition(.settle(reduceMotion))
             }
         }
-        .padding(.vertical, corners.joinsRows ? 5 : 0)
-        .background { if corners.joinsRows { CornerShape(corners.card()).fill(Palette.card) } }
+        .background { if corners.joinsRows { CornerShape(corners.card()).fill(fill) } }
+        .sensoryFeedback(.selection, trigger: shown?.target)
+        .sensoryFeedback(.impact(weight: .light), trigger: held?.id)
+        // iOS can take the finger away without saying that the gesture ended.
+        .onChange(of: isTouched) { if !isTouched { drop() } }
+        .onChange(of: tasks.map(\.id)) { if held != nil { (held, shown) = (nil, nil) } }
+    }
+
+    private func row(_ task: RoutineTask, at index: Int, isHeld: Bool) -> some View {
+        HStack(spacing: 0) {
+            Button { open(task, places.frames[task.id]?.midY ?? 0) } label: {
+                HStack(spacing: 14) {
+                    Badge(symbol: task.symbol, fill: task.tint.fill, ink: task.tint.ink)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(task.name).font(.body.weight(.medium)).foregroundStyle(Palette.ink)
+                        if showsDays, task.weekdays != RoutineTask.everyDay { Text(model.dayNames(task.weekdays)).font(.subheadline).foregroundStyle(Palette.soft) }
+                    }
+                    .multilineTextAlignment(.leading)
+                    Spacer(minLength: 8)
+                    Text("\(task.minutes) min").foregroundStyle(Palette.soft).monospacedDigit()
+                }
+                .padding(.leading, 14)
+                .padding(.trailing, tasks.count > 1 ? 4 : 18)
+                .padding(.vertical, 9)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.press(0.98))
+            .accessibilityHint("Opens it to make changes")
+            .accessibilityIdentifier("task \(task.name)")
+            if tasks.count > 1 { grip(task, at: index) }
+        }
+        .tile(isHeld ? 0 : shown?.place(of: index) ?? index, of: isHeld ? 1 : tasks.count, fill: fill, line: 72)
+        .opensPage(task.id.uuidString, fill: fill)
+        .shadow(color: .black.opacity(isHeld ? 0.16 : 0), radius: isHeld ? 14 : 0, y: isHeld ? 6 : 0)
+        .scaleEffect(isHeld && !reduceMotion ? 1.025 : 1)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { places.frames[task.id] = $0 }
+    }
+
+    private func grip(_ task: RoutineTask, at index: Int) -> some View {
+        Image(systemName: "line.3.horizontal")
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(Palette.quietInk.opacity(held?.id == task.id ? 1 : 0.6))
+            .frame(width: 48)
+            .frame(minHeight: 52, maxHeight: .infinity)
+            .contentShape(.rect)
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                    .updating($isTouched) { _, state, _ in state = true }
+                    .onChanged { slide(task, to: $0) }
+                    .onEnded { _ in drop() }
+            )
+            .accessibilityElement()
+            .accessibilityLabel("Move \(task.name)")
+            .accessibilityValue("\(index + 1) of \(tasks.count)")
+            .accessibilityHint("Swipe up or down to change its place")
+            .accessibilityAdjustableAction { direction in
+                let place = direction == .increment ? index + 1 : index - 1
+                guard tasks.indices.contains(place) else { return }
+                var order = tasks.map(\.id)
+                order.swapAt(index, place)
+                withAnimation(Self.shift) { model.change { $0.setOrder(order, in: profile) } }
+            }
+            .accessibilityIdentifier("grip \(task.name)")
+    }
+
+    // MARK: Sliding
+
+    private func slide(_ task: RoutineTask, to finger: DragGesture.Value) {
+        if held == nil {
+            guard let from = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+            let heights = tasks.map { Double(places.frames[$0.id]?.height ?? 62) }
+            top = task.id
+            withAnimation(Self.shift) { held = Held(id: task.id, from: from, heights: heights, scroll: scroller?.y ?? 0) }
+        }
+        guard held?.id == task.id else { return }
+        held?.finger = Double(finger.translation.height)
+        follow()
+        guard let scroller, scroller.frame.height > 0 else { return }
+        let zone = 84.0, y = Double(finger.location.y), top = Double(scroller.frame.minY) + zone, bottom = Double(scroller.frame.maxY) - zone
+        let wasStill = held?.pull == 0
+        held?.pull = y > bottom ? min(1, (y - bottom) / zone) : y < top ? max(-1, (y - top) / zone) : 0
+        if wasStill, held?.pull != 0 { scroll(with: scroller) }
+    }
+
+    /// The page goes on for as long as the finger stays close to its end.
+    private func scroll(with scroller: PageScroller) {
+        Task {
+            while let pull = held?.pull, pull != 0 {
+                scroller.move(by: pull * 9)
+                try? await Task.sleep(for: .milliseconds(16))
+                follow()
+            }
+        }
+    }
+
+    private func follow() {
+        guard let held else { return }
+        let now = Sliding(from: held.from, moved: held.finger + (scroller?.y ?? 0) - held.scroll, heights: held.heights, gap: corners.gap)
+        self.held?.moved = now.moved
+        if now.target != (shown?.target ?? held.from) || shown == nil { withAnimation(Self.shift) { shown = now } }
+    }
+
+    private func drop() {
+        guard let held else { return }
+        let now = Sliding(from: held.from, moved: held.moved, heights: held.heights, gap: corners.gap), order = now.order(of: tasks.map(\.id))
+        // One animation for all of it: the rows that made room are already where they belong, and must not move again.
+        withAnimation(Self.shift) {
+            if now.target != held.from, tasks.count == held.heights.count { model.change { $0.setOrder(order, in: profile) } }
+            (self.held, shown) = (nil, nil)
+        }
     }
 }
 
-/// Where a task stands between the cooldowns. A cooldown parts two tasks, so on both sides of it a group ends.
-struct FlowPlace {
-    let index: Int
-    let count: Int
+// MARK: Scrolling while a row is slid
 
-    init(_ index: Int, of count: Int) { (self.index, self.count) = (index, count) }
+/// Lets something on a page scroll that page.
+@MainActor final class PageScroller {
+    fileprivate(set) var y = 0.0
+    fileprivate(set) var frame = CGRect.zero
+    fileprivate var end = 0.0
+    fileprivate var go: (Double) -> Void = { _ in }
 
-    @MainActor init(_ index: Int, in tasks: [RoutineTask], _ data: AppData) {
-        let isFirst = index == 0 || data.cooldown(after: tasks[index - 1]) > 0
-        let isLast = index == tasks.count - 1 || data.cooldown(after: tasks[index]) > 0
-        self.index = isFirst ? 0 : 1
-        count = isLast ? (isFirst ? 1 : 2) : 3
+    func move(by step: Double) {
+        let new = min(max(0, y + step), max(0, end))
+        if abs(new - y) > 0.1 { go(new) }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var pageScroller: PageScroller?
+}
+
+private struct ScrollsForRows: ViewModifier {
+    @State private var position = ScrollPosition(edge: .top)
+    @State private var scroller = PageScroller()
+
+    private struct Place: Equatable {
+        let y: Double
+        let end: Double
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: Place.self) {
+                Place(y: $0.contentOffset.y + $0.contentInsets.top, end: $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom - $0.containerSize.height)
+            } action: { _, now in (scroller.y, scroller.end) = (now.y, now.end) }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { scroller.frame = $0 }
+            .environment(\.pageScroller, scroller)
+            .onAppear { scroller.go = { position.scrollTo(y: $0) } }
     }
 }
 
 extension View {
-    /// Each task lies on a card of its own, unless the whole routine lies on one.
-    func flowTile(_ place: FlowPlace, fill: Color) -> some View { modifier(FlowTile(place: place, fill: fill)) }
+    /// For a scroll view with a routine on it: a task slid to its end scrolls it on.
+    func scrollsForRows() -> some View { modifier(ScrollsForRows()) }
 }
 
-private struct FlowTile: ViewModifier {
+// MARK: Cooldowns
+
+/// The cooldown after a task. The usual lengths are one tap away, the others are behind the last button.
+struct CooldownChips: View {
     @Environment(\.corners) private var corners
-    let place: FlowPlace
-    let fill: Color
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Binding var seconds: Int
+    var note: LocalizedStringKey?
 
-    func body(content: Content) -> some View {
-        content.background { if !corners.joinsRows { CornerShape(corners.card(place.index, of: place.count)).fill(fill) } }
-    }
-}
-
-/// What lies between two tasks: a thin line from one badge to the next, and the cooldown beside it.
-struct FlowGap: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.corners) private var corners
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let task: RoutineTask
-    let look: CooldownMenu.Look
-
-    /// Where the badges of the tasks begin.
-    static let start: CGFloat = 14
+    private static let usual = [0, 10, 30, 60, 120, 300, 600]
+    private var isUsual: Bool { Self.usual.contains(seconds) }
 
     var body: some View {
-        let shows = look == .button || model.data.cooldown(after: task) > 0
-        HStack(spacing: 0) {
-            if shows { CooldownMenu(task: task, look: look).transition(.pop(reduceMotion)) }
-            Spacer(minLength: 0)
+        let columns = typeSize.isAccessibilitySize ? 2 : 4
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: "cup.and.saucer.fill").font(.subheadline).foregroundStyle(Tint.orange.ink).accessibilityHidden(true)
+                Text("Cooldown after it").foregroundStyle(Palette.ink)
+            }
+            .padding(.horizontal, 4)
+            VStack(spacing: 6) {
+                ForEach(Array(stride(from: 0, through: Self.usual.count, by: columns)), id: \.self) { start in
+                    HStack(spacing: 6) {
+                        ForEach(start..<min(start + columns, Self.usual.count + 1), id: \.self) { place in
+                            if place < Self.usual.count { chip(Self.usual[place]) } else { others }
+                        }
+                    }
+                }
+            }
+            if let note { Text(note).font(.footnote).foregroundStyle(Palette.soft).padding(.horizontal, 4) }
         }
-        .padding(.leading, Self.start + 58)
-        .frame(minHeight: shows ? (look == .button ? 42 : 32) : corners.joinsRows ? 14 : corners.gap)
-        .background(alignment: .leading) {
-            if shows || corners.joinsRows { Capsule().fill(Palette.ink.opacity(0.16)).frame(width: 2).padding(.vertical, 3).padding(.leading, Self.start + 21).transition(.opacity) }
-        }
+        .padding(14)
+        .tile()
+        .sensoryFeedback(.selection, trigger: seconds)
+        .animation(.smooth(duration: 0.25), value: seconds)
     }
-}
 
-/// Chooses the cooldown after a task. Where there is none, a plus adds one.
-struct CooldownMenu: View {
-    /// Quiet between the tasks on the start page, a button where the routine is edited.
-    enum Look { case quiet, button }
+    private func chip(_ length: Int) -> some View {
+        let on = length == seconds, text = length == 0 ? "Off" : RunSettings.text(length)
+        return Button { seconds = length } label: { face(text, on: on) }
+            .buttonStyle(.press(0.94))
+            .accessibilityLabel(length == 0 ? "No cooldown" : "\(text) cooldown")
+            .accessibilityAddTraits(on ? .isSelected : [])
+            .accessibilityIdentifier("cooldown \(text)")
+    }
 
-    @Environment(AppModel.self) private var model
-    @Environment(\.corners) private var corners
-    let task: RoutineTask
-    let look: Look
-
-    var body: some View {
-        let seconds = model.data.cooldown(after: task)
+    private var others: some View {
         Menu {
-            Picker("Cooldown after \(task.name)", selection: Binding(get: { seconds }, set: { set($0) })) {
-                ForEach(RunSettings.choices(with: seconds), id: \.self) { Text(RunSettings.text($0)).tag($0) }
+            Picker("Cooldown after it", selection: $seconds) {
+                ForEach(RunSettings.choices(with: seconds).filter { !Self.usual.contains($0) }, id: \.self) { Text(RunSettings.text($0)).tag($0) }
             }
             .pickerStyle(.inline)
-            if seconds > 0 {
-                Button("No cooldown", systemImage: "minus.circle", role: .destructive) { set(0) }
-            }
-        } label: {
-            switch look {
-            case .quiet: quiet(seconds)
-            case .button: button(seconds)
-            }
-        }
-        .buttonStyle(.plain)
-        .sensoryFeedback(.selection, trigger: seconds)
-        .accessibilityLabel("Cooldown after \(task.name)")
-        .accessibilityValue(seconds > 0 ? RunSettings.text(seconds) : "None")
-        .accessibilityHint(seconds > 0 ? "Changes how long it is" : "Adds one")
-        // The start page lies behind the editor, so the two need names of their own.
-        .accessibilityIdentifier("\(look == .button ? "edit " : "")cooldown \(task.name)")
+        } label: { face(isUsual ? "More" : RunSettings.text(seconds), on: !isUsual) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(isUsual ? "Other lengths" : "\(RunSettings.text(seconds)) cooldown")
+            .accessibilityAddTraits(isUsual ? [] : .isSelected)
+            .accessibilityIdentifier("cooldown more")
     }
 
-    private func set(_ seconds: Int) { withAnimation(.smooth(duration: 0.35)) { model.change { $0.setCooldown(seconds, after: task.id) } } }
-
-    private func quiet(_ seconds: Int) -> some View {
-        HStack(spacing: 7) {
-            Image(systemName: "cup.and.saucer.fill").font(.footnote)
-            Text("\(RunSettings.text(seconds)) cooldown").font(.subheadline).contentTransition(.numericText())
-        }
-        .foregroundStyle(Palette.soft)
-        .frame(minHeight: 32)
-        .contentShape(.rect)
-    }
-
-    private func button(_ seconds: Int) -> some View {
-        let shape = CornerShape(corners.button(height: 32))
-        return HStack(spacing: 6) {
-            Image(systemName: seconds > 0 ? "cup.and.saucer.fill" : "plus").font(.footnote.weight(.semibold)).contentTransition(.symbolEffect(.replace))
-            Text(seconds > 0 ? RunSettings.text(seconds) : "Cooldown").font(.subheadline.weight(.semibold)).contentTransition(.numericText())
-            if seconds > 0 { Image(systemName: "chevron.down").font(.caption2.weight(.bold)) }
-        }
-        .lineLimit(1)
-        .foregroundStyle(seconds > 0 ? Tint.orange.ink : Palette.tick)
-        .padding(.horizontal, 12)
-        .frame(minHeight: 32)
-        .background { shape.fill(seconds > 0 ? Tint.orange.fill : .clear) }
-        .overlay { shape.strokeBorder(Palette.ink.opacity(seconds > 0 ? 0 : 0.16), lineWidth: 1.5) }
-        .frame(minHeight: 42)
-        .contentShape(.rect)
+    private func face(_ text: String, on: Bool) -> some View {
+        Text(text)
+            .font(.subheadline.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .foregroundStyle(on ? Palette.onInk : Palette.ink)
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(on ? Palette.ink : Palette.quiet, in: CornerShape(corners.button(height: 44)))
+            .contentShape(.rect)
     }
 }
 

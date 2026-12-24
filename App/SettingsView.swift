@@ -17,6 +17,7 @@ struct SettingsView: View {
                 }
                 Section("Customize") {
                     row("Corners", "Cards and buttons", "rectangle.grid.1x2.fill", .pink, value: Text(model.data.corners.title)) { CornerPage().closesSettings() }
+                    row("Editing tasks", "Cards or one page", "rectangle.stack.fill", .orange, value: Text(model.data.editStyle.title)) { EditStylePage().closesSettings() }
                     row("App icon", "On your Home Screen", "app.fill", .blue, value: Text((AppIcon.current ?? .dark).title)) { AppIconPage().closesSettings() }
                 }
                 Section {
@@ -152,7 +153,7 @@ private struct RoutineSettings: View {
                 CooldownPicker()
                 Toggle("Remind me when paused", isOn: model.setting(\.running.remindsWhenPaused)).accessibilityIdentifier("remindsWhenPaused")
             } footer: {
-                Text("A cooldown is the break between two tasks. To change a single one, tap Edit on the Routine page. While your routine is paused, a notification comes every 5 minutes, for up to 2 hours, until you go on.")
+                Text("A cooldown is the break between two tasks. To change a single one, tap its task on the Routine page. While your routine is paused, a notification comes every 5 minutes, for up to 2 hours, until you go on.")
             }
             Section {
                 NavigationLink { ProfileList().closesSettings() } label: {
