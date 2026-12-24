@@ -18,7 +18,7 @@ struct FolderGroup: View {
                 header.zIndex(1)
                 if folder.isOpen {
                     ForEach(Array(section.items.enumerated()), id: \.element.id) { index, item in
-                        TodoRow(item: item, index: index + 1, count: rowCount).transition(unfold(index))
+                        TodoRow(item: item, index: index + 1, count: rowCount).transition(model.flying.contains(item.id) ? .flight(reduceMotion) : unfold(index))
                     }
                     if hasUpcoming {
                         UpcomingFolder(items: section.upcoming, folder: folder, index: section.items.count + 1, count: rowCount).transition(unfold(section.items.count))

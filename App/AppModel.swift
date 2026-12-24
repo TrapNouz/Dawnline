@@ -103,6 +103,8 @@ final class AppModel {
     @ObservationIgnored var badgeSpot: Spot?
     /// Ticked or unticked a moment ago, and still in their old place. With the dawn look they then go to the light, or back into the night.
     private(set) var settling: [UUID: Date] = [:]
+    /// On their way from one side of the line to the other, each as a card of its own.
+    private(set) var flying: Set<UUID> = []
     @ObservationIgnored private var settleTimers: [UUID: Task<Void, Never>] = [:]
     /// Any to-do, list or folder at all. Without one the to-do page looks like the others.
     var hasTodos: Bool { !data.todos.isEmpty || !data.lists.isEmpty || !data.folders.isEmpty }
@@ -499,7 +501,12 @@ final class AppModel {
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
             settleTimers[id] = nil
-            withAnimation(Motion.drop) { settling[id] = nil }
+            withAnimation(Motion.drop) {
+                settling[id] = nil
+                flying.insert(id)
+            }
+            try? await Task.sleep(for: .seconds(0.45))
+            withAnimation(.smooth(duration: 0.25)) { _ = flying.remove(id) }
         }
     }
 

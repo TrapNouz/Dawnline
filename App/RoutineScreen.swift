@@ -7,6 +7,9 @@ struct RoutineScreen: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// The finished routine this page showed last. It stays there while the next one covers it.
+    @State private var below: RoutineRun?
+
     private var going: RoutineRun? { model.isRunning ? model.run : nil }
     /// A day that is done, on a dark iPhone: a little softer.
     private var isVeiled: Bool { scheme == .dark && model.routineScheme == .light }
@@ -25,31 +28,32 @@ struct RoutineScreen: View {
                 DawnRunPage(run: going, isDone: model.isLastDone, isEvening: model.isEveningRun)
             }
         }
+        .onChange(of: model.run, initial: true) { _, run in if !model.isRunning { below = run } }
         // With the dawn look it is felt when the sun lands.
         .modifier(RunFeedback(run: model.run, feelsDone: !isDawn || reduceMotion))
     }
 
     /// `going` is a routine that is shown on the sky of the hour.
     private func page(_ run: RoutineRun?, going: RoutineRun?, isCovered: Bool) -> some View {
-        let over = run.flatMap { $0.isOver ? $0 : nil }
+        // While it is covered nobody sees it change.
+        let over = isCovered ? below : model.isRunning ? nil : run, change: AnyTransition = isCovered ? .identity : .swap(reduceMotion)
         return MorningPage(phase: model.sky.phase) {
             ZStack {
-                if let going { RunTop(run: going).transition(.swap(reduceMotion)) }
-                else if let over { SummaryTop(run: over).transition(.swap(reduceMotion)) }
-                else { StartTop().transition(.swap(reduceMotion)) }
+                if let going { RunTop(run: going).transition(change) }
+                else if let over { SummaryTop(run: over).id(over.endedAt).transition(change) }
+                else { StartTop().transition(change) }
             }
-            // Its words make room for those that come with the night.
-            .opacity(isCovered ? 0 : 1)
+            .covered(isCovered)
         } line: {
             RoutineHorizon(run: going, sky: model.sky, isFull: over != nil || run == nil && model.routineResult != nil, isCalm: reduceMotion || TestSupport.isCalm)
                 .background { if !isCovered { crystal(isUp: going == nil) } }
         } bottom: {
             ZStack(alignment: .top) {
-                if let going { RunBottom(run: going).transition(.swap(reduceMotion)) }
-                else if let over { SummaryBottom(run: over).transition(.swap(reduceMotion)) }
-                else { StartBottom().transition(.swap(reduceMotion)) }
+                if let going { RunBottom(run: going).transition(change) }
+                else if let over { SummaryBottom(run: over).transition(change) }
+                else { StartBottom().transition(change) }
             }
-            .opacity(isCovered ? 0 : 1)
+            .covered(isCovered)
         }
     }
 
@@ -57,6 +61,11 @@ struct RoutineScreen: View {
         let journey = model.data.journey
         if journey.stage == .dawnCrystal, !journey.hidesCrystal { SkyCrystal(crystal: journey.newest, isUp: isUp, isRight: model.sky.place < 0.5).transition(.opacity) }
     }
+}
+
+private extension View {
+    /// Its words make room for those that come with the night. Hidden from outside, a page that scrolls would still be read out.
+    func covered(_ isCovered: Bool) -> some View { opacity(isCovered ? 0 : 1).accessibilityHidden(isCovered) }
 }
 
 /// What can be felt while a routine runs.
@@ -395,12 +404,11 @@ private struct DoneBadge: View {
     var body: some View {
         let isSet = isHere || reduceMotion
         Badge(symbol: "checkmark", size: 64, scalloped: isSet, fill: Palette.ground.opacity(0.6), ink: Palette.ink)
-            .rotationEffect(.degrees(isSet ? 0 : -80))
+            .rotationEffect(.degrees(isSet || awaitsSun ? 0 : -80))
             .scaleEffect(isSet ? 1 : 0.5)
             .opacity(isSet || !awaitsSun ? 1 : 0)
             .onAppear { withAnimation(awaitsSun ? .spring(duration: 0.6, bounce: 0.45).delay(SunLeap.landing - 0.06) : .spring(duration: 0.8, bounce: 0.4).delay(0.15)) { isHere = true } }
             .onGeometryChange(for: CGPoint.self) { CGPoint(x: $0.frame(in: .global).midX, y: $0.frame(in: .global).midY) } action: { model.badgeSpot = Spot(Double($0.x), Double($0.y)) }
-            .onDisappear { model.badgeSpot = nil }
     }
 }
 

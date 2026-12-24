@@ -154,7 +154,7 @@ public struct DawnMotion: Equatable, Sendable {
             move = Move(kind: .leaves, light: start.light, here: start.here, words: start.words, since: now)
             if let sun {
                 // The last one was done: its sun jumps up into the badge of the page that comes.
-                if isDone { leaps.append(Leap(task: nil, from: sun.spot, to: Spot(frame.width / 2, frame.height * 0.28), since: now)) } else { dip = Place(x: sun.spot.x, since: now) }
+                if isDone { leaps.append(Leap(task: nil, from: sun.spot, to: Spot(frame.width / 2, frame.height * 0.23), since: now)) } else { dip = Place(x: sun.spot.x, since: now) }
             }
             isLeaving = true
             (flashedAt, movedAt) = (now, now)

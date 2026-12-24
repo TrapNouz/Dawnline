@@ -96,10 +96,10 @@ public enum SunRise {
     public static func height(at time: Double) -> Double { time <= 0 ? 0 : time > 2 ? 1 : 1 - exp(-6.4 * time) * cos(9.4 * time) }
 
     /// It stretches its rays once.
-    public static func marks(at time: Double, around spot: Spot) -> [Mark] {
+    public static func marks(at time: Double, around spot: Spot, scale: Double = 1) -> [Mark] {
         let part = (time - 0.12) / 0.8
         guard part > 0, part < 1 else { return [] }
-        return SunLeap.rays(around: spot, from: 29 + 5 * part, to: 31 + 17 * sin(.pi * pow(part, 0.8)), turned: 0.35 * part, width: 3, opacity: sin(.pi * pow(part, 0.7)), SunLeap.beam)
+        return SunLeap.rays(around: spot, from: (29 + 5 * part) * scale, to: (31 + 17 * sin(.pi * pow(part, 0.8))) * scale, turned: 0.35 * part, width: 3 * scale, opacity: sin(.pi * pow(part, 0.7)), SunLeap.beam)
     }
 
     /// The other way: a soft dip behind the line.

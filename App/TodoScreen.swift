@@ -130,14 +130,14 @@ struct TodoScreen: View {
         let showsOld = model.data.todoView.shows(.done) && !sections.done.isEmpty
         return VStack(alignment: .leading, spacing: 14) {
             if !sections.finished.isEmpty {
-                Rows {
+                Rows(awaitsFirst: !reduceMotion && !model.flying.isEmpty) {
                     ForEach(Array(sections.finished.enumerated()), id: \.element.id) { index, item in
                         TodoRow(item: item, index: index, count: sections.finished.count, folder: home(of: item)).transition(.flight(reduceMotion))
                     }
                 }
                 .transition(.flight(reduceMotion))
             }
-            ForEach(sections.finishedLists) { ListGroup(list: $0).transition(.settle(reduceMotion)) }
+            ForEach(sections.finishedLists) { ListGroup(list: $0, flies: true).transition(.settle(reduceMotion)) }
             if showsOld { finishedBefore(sections) }
         }
         .padding(.top, sections.finishedCount == 0 && !showsOld ? 0 : 6)
@@ -162,7 +162,7 @@ struct TodoScreen: View {
         // With the dawn look, what was done before lies at the end of the page.
         let shown = TodoPart.allCases.filter { view.shows($0) && sections.has($0) && !(isDawn && $0 == .done) }
         if isDawn, sections.isDay {
-            Text(allDone).foregroundStyle(Palette.soft).padding(.horizontal, 16).transition(.settle(reduceMotion))
+            RisenSun(isEvening: model.dayPart == .evening).frame(maxHeight: shown.isEmpty ? .infinity : nil).transition(.opacity)
         } else if shown.isEmpty, !isDawn || view.hidden.contains(where: sections.has) || sections.finishedCount == 0 {
             ContentUnavailableView {
                 Label("Nothing to show", systemImage: "eye.slash")
@@ -190,16 +190,9 @@ struct TodoScreen: View {
             VStack(spacing: 10) { ForEach(sections.folders) { FolderGroup(section: $0).transition(.settle(reduceMotion)) } }
                 .transition(.settle(reduceMotion))
         }
-        if shown.contains(.lists) { ForEach(sections.lists) { list in ListGroup(list: list).transition(.settle(reduceMotion)) } }
+        if shown.contains(.lists) { ForEach(sections.lists) { list in ListGroup(list: list, flies: isDawn).transition(.settle(reduceMotion)) } }
         if shown.contains(.upcoming) { UpcomingFolder(items: sections.upcoming).transition(.settle(reduceMotion)) }
         if shown.contains(.done) { finishedBefore(sections).transition(.settle(reduceMotion)) }
-    }
-
-    private var allDone: LocalizedStringKey {
-        switch model.dayPart {
-        case .morning, .afternoon: "All done. Enjoy your day."
-        case .evening: "All done. Enjoy your evening."
-        }
     }
 
     private func finishedBefore(_ sections: TodoSections) -> some View {
@@ -226,8 +219,41 @@ struct TodoScreen: View {
     private func rows(_ items: [TodoItem]) -> some View {
         Rows {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                TodoRow(item: item, index: index, count: items.count).transition(.settle(reduceMotion))
+                TodoRow(item: item, index: index, count: items.count).transition(model.flying.contains(item.id) ? .flight(reduceMotion) : .settle(reduceMotion))
             }
+        }
+    }
+}
+
+/// Everything is done. The line has gone past the top, and left its sun in the sky.
+private struct RisenSun: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let isEvening: Bool
+    @State private var since = Date.now
+    @State private var isMoving = true
+
+    var body: some View {
+        VStack(spacing: 4) {
+            TimelineView(.animation(paused: !isMoving)) { time in
+                let passed = isMoving ? time.date.timeIntervalSince(since) - 0.3 : 9
+                Canvas { context, size in
+                    let middle = Spot(Double(size.width) / 2, Double(size.height) / 2), up = SunRise.height(at: passed)
+                    guard up > 0 else { return }
+                    context.paintGlow(0xFFC98A, at: middle, radius: 96, opacity: 0.75 * min(1, up))
+                    context.paintSun(at: middle, radius: 36 * up)
+                    context.paint(SunRise.marks(at: passed, around: middle, scale: 1.55))
+                }
+            }
+            .frame(width: 192, height: 192)
+            .accessibilityHidden(true)
+            Text("All done").font(.title.weight(.bold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
+            Text(isEvening ? "Enjoy your evening." : "Enjoy your day.").foregroundStyle(Palette.soft)
+        }
+        .frame(maxWidth: .infinity)
+        .task {
+            guard !reduceMotion, !TestSupport.isCalm else { return isMoving = false }
+            try? await Task.sleep(for: .seconds(2))
+            isMoving = false
         }
     }
 }
@@ -250,12 +276,15 @@ struct TodoRow: View {
     var isPicture = false
 
     var body: some View {
-        if isPicture { row } else {
-            row
+        let isFlying = model.flying.contains(item.id)
+        if isPicture { row(isAlone: true) } else {
+            row(isAlone: isFlying)
+                .shadow(color: .black.opacity(isFlying ? 0.3 : 0), radius: isFlying ? 14 : 0, y: isFlying ? 7 : 0)
                 .opensPage(item.id.uuidString, fill: isInside ? Palette.quiet : Palette.tile)
                 // In the night, a tick turns its row to day. Then it goes there.
                 .overlay { if ground == .night, item.isDone { lit.transition(.asymmetric(insertion: AnyTransition(FromTick()), removal: .opacity)) } }
                 .flies(item.id, in: space)
+                .zIndex(isFlying ? 1 : 0)
                 .tracksPlace(of: item.id, in: model.trash)
                 .sensoryFeedback(.success, trigger: item.isDone) { _, done in done }
                 .contextMenu {
@@ -273,7 +302,8 @@ struct TodoRow: View {
             .accessibilityHidden(true)
     }
 
-    private var row: some View {
+    /// One that is alone has all its corners.
+    private func row(isAlone: Bool) -> some View {
         HStack(spacing: 14) {
             Button { model.sheet = .editTodo(item) } label: {
                 HStack(spacing: 14) {
@@ -310,7 +340,7 @@ struct TodoRow: View {
         .padding(.leading, 14)
         .padding(.trailing, 4)
         .padding(.vertical, 9)
-        .tile(index, of: count, isDone: item.isDone, isInside: isInside, line: 72)
+        .tile(isAlone ? 0 : index, of: isAlone ? 1 : count, isDone: item.isDone, isInside: isInside, line: 72)
     }
 
     private var isLate: Bool {
@@ -379,7 +409,10 @@ extension Repeat {
 struct ListGroup: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.rowSpace) private var space
     let list: TodoList
+    /// Once all of it is ticked, it goes down into the light in one piece.
+    var flies = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -428,5 +461,6 @@ struct ListGroup: View {
                 }
             }
         }
+        .flies(list.id, in: flies ? space : nil)
     }
 }

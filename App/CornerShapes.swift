@@ -60,12 +60,16 @@ struct Rows<Content: View>: View {
     @Environment(\.cardGround) private var ground
     var fill = Palette.tile
     var isInside = false
+    /// Something flies here to be the first row. The card behind the rows then waits until it is there, or it would lie there empty.
+    var awaitsFirst = false
     @ViewBuilder let content: Content
+    @State private var isThere = false
 
     var body: some View {
         VStack(spacing: corners.gap) { content }
             // One card behind them, so that no hole opens up while a row comes or goes.
-            .background { if corners.joinsRows { CornerShape(corners.card(isInside: isInside)).fill(Palette.card(isInside ? Palette.quiet : fill, on: ground)) } }
+            .background { if corners.joinsRows { CornerShape(corners.card(isInside: isInside)).fill(Palette.card(isInside ? Palette.quiet : fill, on: ground)).opacity(isThere || !awaitsFirst ? 1 : 0) } }
+            .onAppear { if awaitsFirst { withAnimation(.smooth(duration: 0.2).delay(0.4)) { isThere = true } } else { isThere = true } }
     }
 }
 

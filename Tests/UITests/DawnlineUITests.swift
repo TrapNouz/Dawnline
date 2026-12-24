@@ -641,17 +641,17 @@ final class DawnlineUITests: XCTestCase {
         launch("-todo", "-few")
         shot("J2 a few to-dos")
         for title in ["Call the dentist", "Return the parcel", "Buy flowers"] {
-            XCTAssertFalse(app.staticTexts["All done. Enjoy your day."].exists)
+            XCTAssertFalse(app.staticTexts["Enjoy your day."].exists)
             done(title).tap()
             XCTAssertTrue(undone(title).waitForExistence(timeout: 5))
         }
-        shows("All done. Enjoy your day.")
+        shows("Enjoy your day.")
         shot("J3 all done")
         app.buttons["addButton"].tap()
         typeName("Buy stamps")
         app.buttons["save"].tap()
         XCTAssertTrue(done("Buy stamps").waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["All done. Enjoy your day."].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Enjoy your day."].waitForNonExistence(timeout: 5))
         shot("J4 one more")
     }
 
@@ -668,7 +668,7 @@ final class DawnlineUITests: XCTestCase {
             done(title).tap()
             XCTAssertTrue(undone(title).waitForExistence(timeout: 5))
         }
-        shows("All done. Enjoy your evening.")
+        shows("Enjoy your evening.")
         shot("J8 dark evening all done")
     }
 
@@ -683,14 +683,26 @@ final class DawnlineUITests: XCTestCase {
         shot("J5 folders and light")
     }
 
-    /// Nothing to check but the look of it, from the first task to the last.
+    /// All of it is above the tab bar, and below the words.
+    private func isInReach(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
+        let button = app.buttons[identifier].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "\(identifier) is not there", file: file, line: line)
+        XCTAssertLessThan(button.frame.maxY, app.buttons["To-do"].firstMatch.frame.minY, "\(identifier) is behind the tab bar", file: file, line: line)
+        XCTAssertGreaterThan(button.frame.minY, app.descendants(matching: .any)["timer"].firstMatch.frame.maxY, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(button.frame.height, 60, file: file, line: line)
+    }
+
+    /// From the first task to the last. The page below it is out of the way for VoiceOver as well.
     func testTheLightClimbs() {
         launch()
         app.buttons["start"].tap()
-        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
+        isInReach("done")
+        XCTAssertFalse(app.buttons["start"].exists, "the start page is covered")
+        XCTAssertEqual(app.buttons.matching(identifier: "Bottle 2 of 4").count, 1, "there is one of each drop")
         shot("K1 first task")
         launch("-timeUp")
-        XCTAssertTrue(app.buttons["confirm"].waitForExistence(timeout: 5))
+        isInReach("confirm")
+        isInReach("startNext")
         shot("K2 time is up")
         launch("-running", "-long")
         XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
@@ -713,7 +725,7 @@ final class DawnlineUITests: XCTestCase {
     /// In the evening it is the other way round: the light goes out.
     func testTheEveningGetsDark() {
         launch("-running", "-hour", "21")
-        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
+        isInReach("done")
         shot("K6 evening")
         launch("-running", "-hour", "21", "-dark")
         XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))

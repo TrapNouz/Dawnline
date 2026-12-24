@@ -469,3 +469,4 @@ extension View { public func matchedGeometryEffect<I: Hashable>(id: I, in: Names
 extension View { public func hidden() -> some View { AnyV() } }
 extension View { public func animation<V: View>(_ a: Animation?, @ViewBuilder body: (AnyV) -> V) -> some View { AnyV() } }
 extension ProcessInfo { public var isLowPowerModeEnabled: Bool { false } }
+extension View where Self: Equatable { public func equatable() -> some View { AnyV() } }
