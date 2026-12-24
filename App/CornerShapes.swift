@@ -1,0 +1,107 @@
+import SwiftUI
+import DawnlineCore
+
+/// Draws the corners of any style.
+struct CornerShape: InsettableShape {
+    var corners: Corners
+    private var inset = 0.0
+
+    init(_ corners: Corners) { self.corners = corners }
+
+    func inset(by amount: CGFloat) -> CornerShape {
+        var smaller = self
+        smaller.inset += Double(amount)
+        return smaller
+    }
+
+    /// How far they reach changes step by step. How they bend changes at once.
+    var animatableData: AnimatablePair<AnimatablePair<Double, Double>, AnimatablePair<Double, Double>> {
+        get { AnimatablePair(AnimatablePair(corners.topLeading, corners.topTrailing), AnimatablePair(corners.bottomTrailing, corners.bottomLeading)) }
+        set {
+            corners.topLeading = newValue.first.first
+            corners.topTrailing = newValue.first.second
+            corners.bottomTrailing = newValue.second.first
+            corners.bottomLeading = newValue.second.second
+        }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let rect = rect.insetBy(dx: CGFloat(inset), dy: CGFloat(inset))
+        guard rect.width > 0, rect.height > 0 else { return Path() }
+        let fitted = corners.fitted(width: Double(rect.width), height: Double(rect.height), inset: inset)
+        let topLeading = CGFloat(fitted.topLeading), topTrailing = CGFloat(fitted.topTrailing)
+        let bottomTrailing = CGFloat(fitted.bottomTrailing), bottomLeading = CGFloat(fitted.bottomLeading)
+        guard corners.bend == .cut else {
+            return UnevenRoundedRectangle(topLeadingRadius: topLeading, bottomLeadingRadius: bottomLeading, bottomTrailingRadius: bottomTrailing, topTrailingRadius: topTrailing,
+                                          style: corners.bend == .smooth ? .continuous : .circular).path(in: rect)
+        }
+        return Path { path in
+            path.move(to: CGPoint(x: rect.minX + topLeading, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX - topTrailing, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + topTrailing))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - bottomTrailing))
+            path.addLine(to: CGPoint(x: rect.maxX - bottomTrailing, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX + bottomLeading, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - bottomLeading))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + topLeading))
+            path.closeSubpath()
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// The style someone chose. Every card and button follows it.
+    @Entry var corners = CornerStyle.smooth
+}
+
+/// Rows that belong together: all on one card, or each on its own. The chosen corners decide that.
+struct Rows<Content: View>: View {
+    @Environment(\.corners) private var corners
+    var fill = Palette.tile
+    var isInside = false
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(spacing: corners.gap) { content }
+            // One card behind them, so that no hole opens up while a row comes or goes.
+            .background { if corners.joinsRows { CornerShape(corners.card(isInside: isInside)).fill(isInside ? Palette.quiet : fill) } }
+    }
+}
+
+extension View {
+    /// One row of `Rows`, or a card that stands alone. `line` is where the line below it begins, when all of them lie on one card.
+    func tile(_ index: Int = 0, of count: Int = 1, isDone: Bool = false, isInside: Bool = false, fill: Color = Palette.tile, line: CGFloat = 18) -> some View {
+        modifier(Tile(index: index, count: count, isDone: isDone, isInside: isInside, fill: fill, line: line))
+    }
+
+    /// Puts it on a card of its own, as wide as it is.
+    func onCard(_ fill: Color = Palette.card) -> some View { modifier(OnCard(fill: fill)) }
+}
+
+private struct Tile: ViewModifier {
+    @Environment(\.corners) private var corners
+    let index: Int
+    let count: Int
+    let isDone: Bool
+    let isInside: Bool
+    let fill: Color
+    let line: CGFloat
+
+    func body(content: Content) -> some View {
+        // Between tight corners, a ticked row stands out by rounding off on its own.
+        let isAlone = isDone && corners == .stacked
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(isInside ? Palette.quiet : fill, in: CornerShape(isAlone ? corners.card(isInside: isInside) : corners.card(index, of: count, isInside: isInside)))
+            .overlay(alignment: .bottom) {
+                if corners.joinsRows, index < count - 1 { Palette.hairline.frame(height: 1).padding(.leading, line).accessibilityHidden(true) }
+            }
+    }
+}
+
+private struct OnCard: ViewModifier {
+    @Environment(\.corners) private var corners
+    let fill: Color
+
+    func body(content: Content) -> some View { content.background(fill, in: CornerShape(corners.card())) }
+}

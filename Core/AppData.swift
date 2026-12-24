@@ -93,6 +93,8 @@ public struct AppData: Codable, Equatable, Sendable {
     public var vault: VaultLink?
     public var events = CalendarSettings()
     public var todoView = TodoView()
+    /// How cards and buttons are shaped.
+    public var corners = CornerStyle.smooth
     /// Today's finished routines, one for each profile at most.
     public var routineResults: [RoutineResult] = []
     /// Packs made here, to share again.
@@ -146,6 +148,8 @@ public struct AppData: Codable, Equatable, Sendable {
         currentProfile = try values.decodeIfPresent(UUID.self, forKey: .currentProfile)
         profileDays = try values.decodeIfPresent([String: UUID].self, forKey: .profileDays) ?? [:]
         journey = try values.decodeIfPresent(Journey.self, forKey: .journey) ?? Journey()
+        // A style that only a later version knows must not make the whole file unreadable.
+        corners = try values.decodeIfPresent(String.self, forKey: .corners).flatMap(CornerStyle.init) ?? .smooth
     }
 
     public func tasks(on date: Date, calendar: Calendar) -> [RoutineTask] {
@@ -155,16 +159,55 @@ public struct AppData: Codable, Equatable, Sendable {
 
     /// How long these take one after another, in seconds, with the cooldowns between them.
     public func duration(of tasks: [RoutineTask]) -> TimeInterval {
-        tasks.reduce(0) { $0 + $1.duration } + Double(max(0, tasks.count - 1) * running.cooldown)
+        tasks.reduce(0) { $0 + $1.duration } + Double(tasks.dropLast().reduce(0) { $0 + cooldown(after: $1) })
     }
+
+    /// Between this task and whatever comes next, in seconds.
+    public func cooldown(after task: RoutineTask) -> Int { max(0, task.cooldown ?? running.cooldown) }
 
     /// The same in minutes, rounded up.
     public func minutes(of tasks: [RoutineTask]) -> Int { Int((duration(of: tasks) / 60).rounded(.up)) }
 
-    /// Also counts for a routine that is going, from its next cooldown on.
+    // Changes also count for a routine that is going, from its next cooldown on.
+
+    /// Every cooldown in every routine.
     public mutating func setCooldown(_ seconds: Int) {
         running.cooldown = max(0, seconds)
         run?.cooldown = running.cooldown
+        for index in tasks.indices {
+            tasks[index].cooldown = nil
+            run?.setCooldown(nil, after: tasks[index].id)
+        }
+    }
+
+    /// Only the one after this task.
+    public mutating func setCooldown(_ seconds: Int, after id: UUID) {
+        guard let index = tasks.firstIndex(where: { $0.id == id }) else { return }
+        tasks[index].cooldown = max(0, seconds)
+        run?.setCooldown(tasks[index].cooldown, after: id)
+    }
+
+    /// Every cooldown in one routine.
+    public mutating func setCooldowns(_ seconds: Int, in profile: UUID) {
+        for task in tasks(in: profile) { setCooldown(seconds, after: task.id) }
+    }
+
+    /// Nil when they differ. What the last task remembers does not count, because nothing comes after it.
+    public func commonCooldown(in profile: UUID) -> Int? {
+        let lengths = Set(tasks(in: profile).dropLast().map { cooldown(after: $0) })
+        return lengths.count > 1 ? nil : lengths.first ?? running.cooldown
+    }
+
+    /// The same for all routines.
+    public var commonCooldown: Int? {
+        let lengths = Set(allProfiles.flatMap { tasks(in: $0.id).dropLast().map { cooldown(after: $0) } })
+        return lengths.count > 1 ? nil : lengths.first ?? running.cooldown
+    }
+
+    /// A new task goes along with the others in its routine. Nil is the usual one.
+    public func cooldownForNewTask(in profile: UUID) -> Int? {
+        let own = Set(tasks(in: profile).map(\.cooldown))
+        return own.count == 1 ? own.first ?? nil : nil
     }
 
     /// Moves the run and repeating to-dos to where they should be now. Returns true when something changed.

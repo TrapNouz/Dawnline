@@ -110,7 +110,7 @@ private struct RunTop: View {
     private var caption: String {
         guard let next = run.next else { return "until your routine ends" }
         if run.timeUp != nil { return "Time's up for \(task.name). Next: \(next.name)" }
-        return run.isResting || run.cooldown == 0 ? "until \(next.name) starts" : "until your cooldown, then \(next.name)"
+        return run.isResting || run.cooldown(after: task) == 0 ? "until \(next.name) starts" : "until your cooldown, then \(next.name)"
     }
 
     private var pausedCaption: String {
@@ -402,7 +402,7 @@ private struct StartTop: View {
         }
         let tasks = model.todaysTasks
         guard !tasks.isEmpty else { return "Nothing planned for today" }
-        let hasBreaks = tasks.count > 1 && model.data.running.cooldown > 0
+        let hasBreaks = tasks.dropLast().contains { model.data.cooldown(after: $0) > 0 }
         return "\(tasks.count) \(tasks.count == 1 ? "task" : "tasks"), \(model.data.minutes(of: tasks)) min\(hasBreaks ? " with cooldowns" : "")"
     }
 }
@@ -445,7 +445,7 @@ private struct StartBottom: View {
                     WaterDrops(bottleML: water.bottleML, goal: water.goal)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
-                        .background(Palette.quiet.opacity(0.6), in: .rect(cornerRadius: 26))
+                        .onCard()
                 }
                 .transition(.settle(reduceMotion))
             }
@@ -469,7 +469,7 @@ private struct StartBottom: View {
             }
             .multilineTextAlignment(.leading)
             .padding(14)
-            .background(Palette.quiet.opacity(0.6), in: .rect(cornerRadius: 26))
+            .onCard()
         }
         .buttonStyle(.press)
     }
@@ -481,24 +481,7 @@ private struct StartBottom: View {
                 Spacer()
                 Button("Edit") { model.sheet = .routine }.font(.body.weight(.semibold)).frame(minHeight: 44).opensPage("routine", radius: 14).accessibilityIdentifier("editRoutine")
             }
-            VStack(spacing: 3) {
-                ForEach(Array(tasks.enumerated()), id: \.element.id) { index, task in
-                    Button { model.sheet = .editTask(task) } label: {
-                        HStack(spacing: 14) {
-                            Badge(symbol: task.symbol, fill: task.tint.fill, ink: task.tint.ink)
-                            Text(task.name).font(.body.weight(.medium)).foregroundStyle(Palette.ink).multilineTextAlignment(.leading)
-                            Spacer(minLength: 8)
-                            Text("\(task.minutes) min").foregroundStyle(Palette.soft).monospacedDigit()
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
-                        .background(Palette.quiet.opacity(0.6), in: TileShape.make(index: index, count: tasks.count))
-                    }
-                    .buttonStyle(.press)
-                    .opensPage(task.id.uuidString, radius: 20)
-                    .transition(.settle(reduceMotion))
-                }
-            }
+            RoutineFlow(tasks: tasks)
         }
     }
 }

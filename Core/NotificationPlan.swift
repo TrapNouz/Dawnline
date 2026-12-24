@@ -64,9 +64,10 @@ public enum NotificationPlan {
         var plan: [PlannedNotification] = []
         var last = run.current, end = run.isResting ? nil : run.endsAt
         for (task, start) in run.upcoming {
-            if let end, run.cooldown > 0 {
+            let rest = run.cooldown(after: last)
+            if let end, rest > 0 {
                 plan.append(.init(id: runPrefix + last.id.uuidString + ".over", title: "\(last.name): time is up",
-                                  body: "\(task.name) starts in \(RunSettings.text(run.cooldown)).", trigger: .at(end)))
+                                  body: "\(task.name) starts in \(RunSettings.text(rest)).", trigger: .at(end)))
             }
             plan.append(.init(id: runPrefix + task.id.uuidString, title: task.name, body: "\(task.minutes) min, starting now.", trigger: .at(start)))
             (last, end) = (task, start.addingTimeInterval(task.duration))

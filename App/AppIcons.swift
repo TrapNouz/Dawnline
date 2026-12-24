@@ -49,6 +49,7 @@ enum AppIcon: String, CaseIterable, Identifiable {
 struct AppIconPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.corners) private var corners
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var current = AppIcon.current
     /// Open from the start when the icon in use is one of them.
@@ -71,8 +72,8 @@ struct AppIconPage: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .background(Palette.tile, in: .rect(cornerRadius: 26, style: .continuous))
-                .clipShape(.rect(cornerRadius: 26, style: .continuous))
+                .onCard(Palette.tile)
+                .clipShape(CornerShape(corners.card()))
                 Text("Automatic is light or dark, like your Home Screen. iOS shows a short message when the icon changes.")
                     .font(.subheadline)
                     .foregroundStyle(Palette.soft)
@@ -152,8 +153,8 @@ struct AppIconPage: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 22)
-            .background(Palette.tile, in: .rect(cornerRadius: 26, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Palette.tick, lineWidth: on ? 2.5 : 0) }
+            .onCard(Palette.tile)
+            .overlay { CornerShape(corners.card()).strokeBorder(Palette.tick, lineWidth: on ? 2.5 : 0) }
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

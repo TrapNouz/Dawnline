@@ -231,7 +231,7 @@ struct PackEditor: View {
 
     private var words: some View {
         VStack(alignment: .leading, spacing: 10) {
-            VStack(spacing: 3) {
+            Rows {
                 TextField("What is it for?", text: $about, axis: .vertical)
                     .lineLimit(1...5)
                     .accessibilityIdentifier("packAbout")
@@ -252,7 +252,7 @@ struct PackEditor: View {
     private var routines: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Routines in this pack").sectionTitle().padding(.horizontal, 4)
-            VStack(spacing: 3) {
+            Rows {
                 ForEach(Array(choices.enumerated()), id: \.element.id) { index, profile in
                     let on = chosen.contains(profile.id)
                     Button { if on { chosen.remove(profile.id) } else { chosen.insert(profile.id) } } label: {
@@ -270,7 +270,7 @@ struct PackEditor: View {
                         .contentShape(.rect)
                     }
                     .buttonStyle(.press(0.98))
-                    .tile(index, of: choices.count)
+                    .tile(index, of: choices.count, line: 72)
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
@@ -342,15 +342,15 @@ struct PackRoutines: View {
     var body: some View {
         if let only = routines.first, routines.count == 1 {
             VStack(alignment: .leading, spacing: 10) {
-                VStack(spacing: 3) { tasks(of: only) }
+                Rows { tasks(of: only) }
                 Text("\(only.minutes) min in all").font(.subheadline).foregroundStyle(Palette.soft).padding(.horizontal, 18)
             }
         } else {
             VStack(spacing: 12) {
                 ForEach(Array(routines.enumerated()), id: \.offset) { index, routine in
                     let isOpen = open.contains(index)
-                    VStack(spacing: 3) {
-                        header(routine, index: index, isOpen: isOpen).tile(0, of: isOpen ? routine.tasks.count + 1 : 1).zIndex(1)
+                    Rows {
+                        header(routine, index: index, isOpen: isOpen).tile(0, of: isOpen ? routine.tasks.count + 1 : 1, line: 72).zIndex(1)
                         if isOpen { tasks(of: routine, after: 1) }
                     }
                 }
@@ -396,7 +396,7 @@ struct PackRoutines: View {
     private func tasks(of routine: Pack.Routine, after offset: Int = 0) -> some View {
         ForEach(Array(routine.tasks.enumerated()), id: \.offset) { index, task in
             TaskPreview(name: task.name, symbol: task.symbol, minutes: task.minutes, isWater: task.kind != .timed, detail: detail(task))
-                .tile(index + offset, of: routine.tasks.count + offset)
+                .tile(index + offset, of: routine.tasks.count + offset, line: 72)
                 .transition(.unfold(index, reduceMotion: reduceMotion))
         }
     }
@@ -499,7 +499,7 @@ private struct AddPackPage: View {
     private var options: some View {
         let offersTimes = profile == nil && picked.contains(where: \.suggestsTimes), count = (picked.count == 1 ? 1 : 0) + (offersTimes || isTaken ? 1 : 0)
         return VStack(alignment: .leading, spacing: 10) {
-            VStack(spacing: 3) {
+            Rows {
                 if picked.count == 1 {
                     HStack {
                         Text("Add to")

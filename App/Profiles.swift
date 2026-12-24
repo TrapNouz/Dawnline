@@ -201,7 +201,7 @@ struct ProfileEditor: View {
 
     private var startTime: some View {
         VStack(alignment: .leading, spacing: 10) {
-            VStack(spacing: 3) {
+            Rows {
                 Toggle("Its own start time", isOn: $hasOwnTime.animation(.smooth))
                     .padding(.horizontal, 18)
                     .frame(minHeight: 56)

@@ -302,7 +302,7 @@ private struct CopyRemindersSheet: View {
         return ScrollView {
             VStack(spacing: 24) {
                 title("square.and.arrow.down.on.square.fill", "Copy my reminders", "Each list becomes a folder in To-do.")
-                VStack(spacing: 3) {
+                Rows {
                     ForEach(Array(lists.enumerated()), id: \.element.id) { index, list in
                         Toggle(isOn: Binding(get: { chosen.contains(list.id) }, set: { if $0 { chosen.insert(list.id) } else { chosen.remove(list.id) } })) {
                             HStack(spacing: 14) {
@@ -317,7 +317,7 @@ private struct CopyRemindersSheet: View {
                         .padding(.horizontal, 18)
                         .padding(.vertical, 10)
                         .frame(minHeight: 60)
-                        .tile(index, of: lists.count)
+                        .tile(index, of: lists.count, line: 60)
                     }
                 }
                 if model.data.reminders.isOn {
@@ -351,7 +351,7 @@ private struct CopyRemindersSheet: View {
                 if !special.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Have a look at these").sectionTitle().padding(.horizontal, 18)
-                        VStack(spacing: 3) {
+                        Rows {
                             ForEach(Array(special.enumerated()), id: \.element.id) { index, reminder in
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(reminder.title).foregroundStyle(Palette.ink)

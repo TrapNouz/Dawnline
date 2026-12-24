@@ -5,6 +5,7 @@ import DawnlineCore
 /// Closed until someone wants to look ahead.
 struct UpcomingFolder: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.corners) private var corners
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let items: [TodoItem]
     /// The folder it is in.
@@ -32,8 +33,8 @@ struct UpcomingFolder: View {
                 }
             }
         }
-        .tile(index, of: count)
-        .clipShape(TileShape.make(index: index, count: count))
+        .tile(index, of: count, line: 72)
+        .clipShape(CornerShape(corners.card(index, of: count)))
         .sensoryFeedback(.selection, trigger: isOpen)
     }
 
@@ -72,7 +73,7 @@ struct UpcomingFolder: View {
     private func section(_ group: UpcomingGroup) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             Text(title(group.when)).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.soft).padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
-            VStack(spacing: 3) {
+            Rows(isInside: true) {
                 ForEach(Array(group.items.enumerated()), id: \.element.id) { index, item in
                     TodoRow(item: item, index: index, count: group.items.count, folder: home(of: item), namesDay: !isOneDay(group.when), isInside: true)
                         .transition(.settle(reduceMotion))
@@ -130,6 +131,7 @@ struct UpcomingFolder: View {
 
 /// A small calendar page with the day that comes next, so Upcoming never looks like a folder someone made.
 private struct DaySheet: View {
+    @Environment(\.corners) private var corners
     let top: String
     let day: String
     let tint: Tint
@@ -154,8 +156,8 @@ private struct DaySheet: View {
         }
         .frame(width: 44, height: 44)
         .background(Palette.sheet)
-        .clipShape(.rect(cornerRadius: 12, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.ink.opacity(0.12), lineWidth: 1) }
+        .clipShape(CornerShape(corners.square(44)))
+        .overlay { CornerShape(corners.square(44)).strokeBorder(Palette.ink.opacity(0.12), lineWidth: 1) }
         .accessibilityHidden(true)
     }
 }

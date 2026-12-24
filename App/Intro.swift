@@ -70,7 +70,7 @@ struct IntroView: View {
     }
 
     private var contents: some View {
-        VStack(spacing: 3) {
+        Rows(fill: Palette.card) {
             row(0, "sun.horizon.fill", .orange, "Routine", "Timed tasks, one after another")
             row(1, "checklist", .green, "To-do", "Reminders, lists and folders")
             row(2, "drop.fill", .blue, "Water", "Count your bottles along the way")
@@ -89,13 +89,13 @@ struct IntroView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
-        .background(Palette.quiet.opacity(0.6), in: TileShape.make(index: index, count: 4))
+        .tile(index, of: 4, fill: Palette.card, line: 72)
         .accessibilityElement(children: .combine)
     }
 
     private var question: some View {
         VStack(spacing: 14) {
-            VStack(spacing: 3) {
+            Rows(fill: Palette.card) {
                 DatePicker("Start time", selection: $morning.minutes.time(in: model.calendar), displayedComponents: .hourAndMinute)
                     .fontWeight(.medium)
                     .modifier(QuestionRow(index: 0))
@@ -156,6 +156,6 @@ private struct QuestionRow: ViewModifier {
             .padding(.horizontal, 18)
             .padding(.vertical, 10)
             .frame(minHeight: 58)
-            .background(Palette.quiet.opacity(0.6), in: TileShape.make(index: index, count: 3))
+            .tile(index, of: 3, fill: Palette.card)
     }
 }

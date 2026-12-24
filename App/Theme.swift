@@ -15,7 +15,11 @@ enum Palette {
     static let page = dynamic(0xF2F2F7, 0x0B0B0D)
     static let tile = dynamic(0xFFFFFF, 0x1D1D20)
     static let quiet = dynamic(0xF0F0F4, 0x2A2A2E)
+    /// A card on the ground, which is as light as the tiles are elsewhere.
+    static let card = dynamic(0xF6F6F8, 0x202024)
     static let sheet = dynamic(0xFFFFFF, 0x2A2A2E)
+    /// Between two rows on one card.
+    static let hairline = ink.opacity(0.09)
     static let quietInk = dynamic(0x6E6E75, 0xA2A2AA)
     static let tone = dynamic(0xFFE3CB, 0x54321A)
     static let toneInk = dynamic(0x5A2700, 0xFFDCC0)
@@ -454,11 +458,12 @@ extension ButtonStyle where Self == PressStyle {
 
 // MARK: Buttons
 
-/// Google's touch on an Apple button: a pill that squares off while it is pressed.
+/// The big buttons. Their corners give a little while they are pressed.
 struct MorphButtonStyle: ButtonStyle {
     enum Kind { case main, tonal }
     var kind: Kind = .main
     var height: CGFloat = 64
+    @Environment(\.corners) private var corners
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
@@ -470,7 +475,7 @@ struct MorphButtonStyle: ButtonStyle {
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: height)
             .foregroundStyle(kind == .main ? Palette.onInk : Palette.toneInk)
-            .background(kind == .main ? Palette.ink : Palette.tone, in: .rect(cornerRadius: configuration.isPressed ? 18 : height / 2))
+            .background(kind == .main ? Palette.ink : Palette.tone, in: CornerShape(corners.button(height: Double(height), isPressed: configuration.isPressed)))
             .contentShape(.rect)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
             .animation(.spring(duration: 0.3, bounce: 0.4), value: configuration.isPressed)

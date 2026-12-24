@@ -114,7 +114,7 @@ struct TodoScreen: View {
     }
 
     private func rows(_ items: [TodoItem]) -> some View {
-        VStack(spacing: 3) {
+        Rows {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 TodoRow(item: item, index: index, count: items.count).transition(.settle(reduceMotion))
             }
@@ -171,8 +171,8 @@ struct TodoRow: View {
         .padding(.leading, 14)
         .padding(.trailing, 4)
         .padding(.vertical, 9)
-        .tile(index, of: count, single: item.isDone, inside: isInside)
-        .opensPage(item.id.uuidString, radius: isInside ? 18 : 26, fill: isInside ? Palette.quiet : Palette.tile)
+        .tile(index, of: count, isDone: item.isDone, isInside: isInside, line: 72)
+        .opensPage(item.id.uuidString, fill: isInside ? Palette.quiet : Palette.tile)
         .tracksPlace(of: item.id, in: model.trash)
         .sensoryFeedback(.success, trigger: item.isDone) { _, done in done }
         .contextMenu {
@@ -250,7 +250,7 @@ struct ListGroup: View {
             }
             .opensPage(list.id.uuidString, radius: 16)
             .tracksPlace(of: list.id, in: model.trash)
-            VStack(spacing: 3) {
+            Rows {
                 ForEach(Array(list.entries.enumerated()), id: \.element.id) { index, entry in
                     Button { withAnimation(.smooth(duration: 0.3)) { model.toggle(entry, in: list) } } label: {
                         HStack {
@@ -261,7 +261,7 @@ struct ListGroup: View {
                         .padding(.leading, 20)
                         .padding(.trailing, 16)
                         .padding(.vertical, 13)
-                        .tile(index, of: list.entries.count, single: entry.isDone)
+                        .tile(index, of: list.entries.count, isDone: entry.isDone)
                     }
                     .buttonStyle(.press(0.98))
                     .accessibilityAddTraits(entry.isDone ? .isSelected : [])

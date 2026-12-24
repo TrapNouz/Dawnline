@@ -38,18 +38,7 @@ struct Badge: View {
     }
 }
 
-// MARK: Tiles
-
-/// Rows that belong together: large corners outside, small ones between. A ticked row rounds off on its own.
-struct TileShape {
-    /// `inside` is for rows that lie in a tile themselves. Their corners follow its corners.
-    static func make(index: Int, count: Int, single: Bool = false, inside: Bool = false) -> UnevenRoundedRectangle {
-        let large: CGFloat = inside ? 18 : 26, small: CGFloat = inside ? 6 : 8
-        let top = index == 0 || single ? large : small
-        let bottom = index == count - 1 || single ? large : small
-        return UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous)
-    }
-}
+// MARK: Pages that grow out of a button
 
 extension EnvironmentValues {
     /// Joins a page to the button it grows out of. Nil inside a page, which has no buttons like that.
@@ -58,16 +47,12 @@ extension EnvironmentValues {
 
 extension View {
     /// The page with this id grows out of here, and goes back in here. `fill` is the button's own colour, if it isn't see-through.
-    func opensPage(_ id: String, radius: CGFloat = 26, fill: Color = .clear) -> some View { modifier(PageOrigin(id: id, radius: radius, fill: fill)) }
+    /// Without a radius it has the corners of a card.
+    func opensPage(_ id: String, radius: CGFloat? = nil, fill: Color = .clear) -> some View { modifier(PageOrigin(id: id, radius: radius, fill: fill)) }
 
     /// `space` is nil when the page should just slide up.
     @ViewBuilder func growsOutOf(_ id: String, in space: Namespace.ID?) -> some View {
         if let space { navigationTransition(.zoom(sourceID: id, in: space)) } else { self }
-    }
-
-    func tile(_ index: Int = 0, of count: Int = 1, single: Bool = false, inside: Bool = false) -> some View {
-        frame(maxWidth: .infinity, alignment: .leading)
-            .background(inside ? Palette.quiet : Palette.tile, in: TileShape.make(index: index, count: count, single: single, inside: inside))
     }
 
     func sectionTitle() -> some View {
@@ -79,14 +64,16 @@ extension View {
 /// So that is a copy behind the button, never the button itself.
 private struct PageOrigin: ViewModifier {
     @Environment(\.pageSpace) private var space
+    @Environment(\.corners) private var corners
     let id: String
-    let radius: CGFloat
+    let radius: CGFloat?
     let fill: Color
 
     func body(content: Content) -> some View {
         content.background {
             if let space {
                 // Not quite clear: iOS doesn't find an empty view, and lets the page grow out of the middle of the screen.
+                let radius = radius ?? CGFloat(corners.card().average)
                 Color.black.opacity(0.01).matchedTransitionSource(id: id, in: space) { $0.background(fill).clipShape(.rect(cornerRadius: radius)) }
             }
         }
@@ -109,6 +96,7 @@ struct TickMark: View {
 
 /// A number with minus and plus.
 struct StepRow: View {
+    @Environment(\.corners) private var corners
     let title: LocalizedStringKey
     let value: String
     @Binding var amount: Int
@@ -121,8 +109,8 @@ struct StepRow: View {
             Spacer(minLength: 4)
             Text(value).fontWeight(.semibold).monospacedDigit().foregroundStyle(Palette.ink).contentTransition(.numericText())
             HStack(spacing: 3) {
-                half("minus", leading: true) { amount = max(range.lowerBound, amount - step) }.disabled(amount <= range.lowerBound)
-                half("plus", leading: false) { amount = min(range.upperBound, amount + step) }.disabled(amount >= range.upperBound)
+                half("minus", isFirst: true) { amount = max(range.lowerBound, amount - step) }.disabled(amount <= range.lowerBound)
+                half("plus", isFirst: false) { amount = min(range.upperBound, amount + step) }.disabled(amount >= range.upperBound)
             }
         }
         .padding(.leading, 18)
@@ -142,11 +130,10 @@ struct StepRow: View {
         }
     }
 
-    private func half(_ symbol: String, leading: Bool, action: @escaping () -> Void) -> some View {
+    private func half(_ symbol: String, isFirst: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(Palette.toneInk).frame(width: 44, height: 44)
-                .background(Palette.tone, in: UnevenRoundedRectangle(topLeadingRadius: leading ? 22 : 8, bottomLeadingRadius: leading ? 22 : 8,
-                                                                    bottomTrailingRadius: leading ? 8 : 22, topTrailingRadius: leading ? 8 : 22))
+                .background(Palette.tone, in: CornerShape(corners.half(isFirst: isFirst, height: 44)))
         }
         .buttonStyle(.press(0.9))
         .buttonRepeatBehavior(.enabled)

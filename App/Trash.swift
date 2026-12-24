@@ -68,6 +68,7 @@ struct FlightLayer: View {
 
 /// The row folds up around its icon, swings over the bin and drops in.
 private struct FlyingCard: View {
+    @Environment(\.corners) private var corners
     let flight: Trash.Flight
     let start: CGRect
     let bin: CGRect
@@ -95,7 +96,7 @@ private struct FlyingCard: View {
             .padding(.leading, 8 + 6 * pose.text)
             .frame(width: max(1, pose.width), height: max(1, pose.height), alignment: .leading)
             .background(Palette.tile)
-            .clipShape(.rect(cornerRadius: 26))
+            .clipShape(CornerShape(corners.card()))
             .shadow(color: .black.opacity(0.16), radius: 14, y: 8)
             .rotationEffect(.degrees(pose.angle))
             .scaleEffect(pose.scale)

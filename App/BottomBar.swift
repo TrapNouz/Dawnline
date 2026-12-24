@@ -4,6 +4,7 @@ import DawnlineCore
 /// The three tabs, the bin and the plus. Your comet carries the highlight from tab to tab.
 struct BottomBar: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.corners) private var corners
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var flight = TabFlight()
     @State private var isMoving = false
@@ -116,13 +117,13 @@ struct BottomBar: View {
                 .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(Palette.addInk)
                 .frame(width: 62, height: 62)
-                .background(Palette.add, in: .rect(cornerRadius: 22))
+                .background(Palette.add, in: CornerShape(corners.square(62)))
                 .shadow(color: Palette.line.opacity(0.28), radius: 12, y: 6)
                 // A tap on a corner would otherwise reach what scrolls behind it.
                 .contentShape(.rect)
         }
         .buttonStyle(.press(0.9))
-        .opensPage(model.page == .todo ? "newTodo" : "newTask", radius: 22, fill: Palette.add)
+        .opensPage(model.page == .todo ? "newTodo" : "newTask", radius: CGFloat(corners.square(62).average), fill: Palette.add)
         .accessibilityLabel(model.page == .todo ? "Add a to-do" : "Add a task")
         .accessibilityIdentifier("addButton")
     }

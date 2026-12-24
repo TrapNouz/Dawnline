@@ -37,10 +37,10 @@ struct PresetPage: View {
                     Text(preset.summary).foregroundStyle(Palette.soft)
                 }
                 .multilineTextAlignment(.center)
-                VStack(spacing: 3) {
+                Rows {
                     ForEach(Array(preset.steps.enumerated()), id: \.offset) { index, step in
                         TaskPreview(name: step.name, symbol: IconCatalog.match(step.name) ?? preset.symbol, minutes: step.minutes, isWater: step.isWater)
-                            .tile(index, of: preset.steps.count)
+                            .tile(index, of: preset.steps.count, line: 72)
                     }
                 }
                 Text("\(preset.minutes) min in all. \(days) You can change everything afterwards.")
@@ -99,7 +99,7 @@ struct PresetSuggestions: View {
                             .lineLimit(1)
                             .padding(14)
                             .frame(minWidth: 150, alignment: .leading)
-                            .background(Palette.quiet.opacity(0.6), in: .rect(cornerRadius: 26))
+                            .onCard()
                         }
                         .buttonStyle(.press(0.95))
                         .opensPage(preset.id)

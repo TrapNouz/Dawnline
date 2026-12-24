@@ -15,9 +15,12 @@ struct SettingsView: View {
                     row("Routine", "Cooldown, profiles and packs", "sunrise.fill", .orange) { RoutineSettings() }
                     row("Bin", "Deleted to-dos and lists", "trash.fill", .green, value: Text("\(model.data.bin.count)")) { BinPage().closesSettings() }
                 }
+                Section("Customize") {
+                    row("Corners", "The shape of cards and buttons", "rectangle.grid.1x2.fill", .pink, value: Text(model.data.corners.title)) { CornerPage().closesSettings() }
+                    row("App icon", "On your Home Screen", "app.fill", .blue, value: Text((AppIcon.current ?? .dark).title)) { AppIconPage().closesSettings() }
+                }
                 Section {
                     row("Connections", "Calendar, Reminders and Obsidian", "link", .violet, value: Text(connections)) { ConnectionsPage() }
-                    row("App icon", "Choose how Dawnline looks", "app.fill", .blue, value: Text((AppIcon.current ?? .dark).title)) { AppIconPage().closesSettings() }
                     row("About", "Version and privacy", "info", .gray) { AboutPage() }
                 }
             }
@@ -149,7 +152,7 @@ private struct RoutineSettings: View {
                 CooldownPicker()
                 Toggle("Remind me when paused", isOn: model.setting(\.running.remindsWhenPaused)).accessibilityIdentifier("remindsWhenPaused")
             } footer: {
-                Text("The cooldown is the break between two tasks. While your routine is paused, a notification comes every 5 minutes, for up to 2 hours, until you go on.")
+                Text("A cooldown is the break between two tasks. To change a single one, tap Edit on the Routine page. While your routine is paused, a notification comes every 5 minutes, for up to 2 hours, until you go on.")
             }
             Section {
                 NavigationLink { ProfileList().closesSettings() } label: {
