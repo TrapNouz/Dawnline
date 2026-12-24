@@ -133,6 +133,15 @@ private func at(_ hour: Int, _ minute: Int = 0, day: Int = 28) -> Date { calenda
         #expect(leap.tick(at: SunLeap.landing) == 1 && abs(leap.tick(at: 3) - 1) < 0.001)
     }
 
+    /// Each piece of its tail touches the next one, also at its fastest.
+    @Test func itsTailHasNoGaps() {
+        for step in 0..<54 {
+            // The very tip is too faint to see.
+            let discs = leap.marks(at: Double(step) / 60).compactMap { mark -> SunLeap.Ball? in if case .disc(_, let spot, let radius, let opacity) = mark, opacity > 0.02 { SunLeap.Ball(spot: spot, radius: radius) } else { nil } }
+            for (one, next) in zip(discs, discs.dropFirst()) { #expect(far(one.spot, next.spot) < one.radius + next.radius) }
+        }
+    }
+
     @Test func aNewSunComesUpAndStays() {
         #expect(SunRise.height(at: 0) == 0 && SunRise.height(at: -3) == 0)
         #expect(abs(SunRise.height(at: 1.2) - 1) < 0.01 && SunRise.height(at: 60) == 1)
