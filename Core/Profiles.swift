@@ -93,6 +93,7 @@ extension AppData {
         tasks += tasks(in: old).map { task in
             var copy = RoutineTask(name: task.name, symbol: task.symbol, minutes: task.minutes, kind: task.kind, weekdays: task.weekdays)
             copy.profileID = new == RoutineProfile.mainID ? nil : new
+            copy.cooldown = task.cooldown
             return copy
         }
     }

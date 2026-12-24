@@ -255,6 +255,152 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Cooldown"].exists, "without a cooldown the next task starts at once")
     }
 
+    /// Every gap in a routine has a cooldown of its own. The plus adds one where there is none.
+    func testCooldownsBetweenTasks() {
+        launch()
+        shows("5 tasks, 38 min with cooldowns")
+        app.swipeUp()
+        app.buttons["editRoutine"].tap()
+        let first = editorCooldown(after: "Drink water")
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertEqual(first.value as? String, "1 min")
+        choose("10 sec", in: first)
+        choose("5 min", in: editorCooldown(after: "Stretch"))
+        choose("No cooldown", in: editorCooldown(after: "Shower"), expecting: "None")
+        XCTAssertFalse(editorCooldown(after: "Breakfast").exists, "nothing comes after the last task")
+        shot("G1 cooldowns in the editor")
+        editorCooldown(after: "Shower").tap()
+        XCTAssertTrue(app.buttons["45 sec"].waitForExistence(timeout: 5))
+        shot("G2 choosing a cooldown")
+        app.buttons["45 sec"].tap()
+        XCTAssertTrue(waits(for: editorCooldown(after: "Shower"), toSay: "45 sec"))
+        let all = app.buttons["cooldown"].firstMatch
+        reach(all)
+        all.tap()
+        XCTAssertTrue(app.buttons["2 min"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["2 min"].firstMatch.tap()
+        XCTAssertTrue(waits(for: editorCooldown(after: "Stretch"), toSay: "2 min"), "all of them at once")
+        choose("10 sec", in: editorCooldown(after: "Drink water"))
+        app.buttons["Done"].firstMatch.tap()
+
+        // The start page shows them too, and can change them.
+        XCTAssertTrue(cooldown(after: "Drink water").waitForExistence(timeout: 5))
+        XCTAssertEqual(cooldown(after: "Drink water").value as? String, "10 sec")
+        shot("G3 cooldowns in the routine")
+        app.swipeDown()
+        app.buttons["start"].tap()
+        shows("Drink water")
+        app.buttons["done"].tap()
+        shows("Cooldown")
+        XCTAssertTrue(app.staticTexts["Stretch"].firstMatch.waitForExistence(timeout: 20), "ten seconds later the next task starts")
+    }
+
+    private func cooldown(after task: String) -> XCUIElement { app.buttons["cooldown \(task)"].firstMatch }
+    private func editorCooldown(after task: String) -> XCUIElement { app.buttons["edit cooldown \(task)"].firstMatch }
+
+    private func choose(_ time: String, in menu: XCUIElement, expecting text: String? = nil) {
+        reach(menu)
+        menu.tap()
+        let choice = app.buttons[time].firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 5), "\(time) can't be chosen")
+        choice.tap()
+        XCTAssertTrue(waits(for: menu, toSay: text ?? time))
+    }
+
+    private func waits(for element: XCUIElement, toSay value: String) -> Bool {
+        for _ in 0..<12 {
+            if element.exists, element.value as? String == value { return true }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return false
+    }
+
+    func testTheCooldownInATask() {
+        launch()
+        app.swipeUp()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Stretch'")).firstMatch.tap()
+        let row = app.buttons["taskCooldown"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        reach(row)
+        row.tap()
+        XCTAssertTrue(app.buttons["30 sec"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["30 sec"].firstMatch.tap()
+        shot("G4 cooldown in a task")
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.buttons["save"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(waits(for: cooldown(after: "Stretch"), toSay: "30 sec"))
+    }
+
+    // MARK: Corners
+
+    private static let styles = ["smooth", "stacked", "round", "crisp", "leaf", "cut"]
+
+    func testChoosingCorners() {
+        launch()
+        openSettings("Corners")
+        XCTAssertTrue(app.buttons["corners smooth"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["corners smooth"].isSelected, "this one comes first")
+        shot("H1 corners")
+        for style in Self.styles.dropFirst() {
+            let choice = app.buttons["corners \(style)"]
+            reach(choice)
+            choice.tap()
+            for _ in 0..<10 where !choice.isSelected { Thread.sleep(forTimeInterval: 0.3) }
+            XCTAssertTrue(choice.isSelected)
+        }
+        shot("H2 corners cut")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+    }
+
+    func testEveryCornerStyle() {
+        for (number, style) in Self.styles.enumerated() {
+            launch("-corners", style, "-dark", "-hour", "22")
+            app.swipeUp()
+            shot("J\(number) \(style) routine")
+            launch("-corners", style, "-todo", "-upcoming")
+            let later = upcoming("Personal")
+            XCTAssertTrue(later.waitForExistence(timeout: 10))
+            later.tap()
+            shot("K\(number) \(style) to-do")
+            app.buttons["addButton"].tap()
+            XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5))
+            shot("M\(number) \(style) new to-do")
+        }
+    }
+
+    func testMotionOfTheCorners() {
+        launch("-motion")
+        openSettings("Corners")
+        Thread.sleep(forTimeInterval: 4)
+        for style in ["leaf", "round", "stacked", "crisp", "cut", "smooth"] {
+            app.buttons["corners \(style)"].tap()
+            Thread.sleep(forTimeInterval: 2.2)
+        }
+    }
+
+    func testMotionOfTheCooldowns() {
+        launch("-motion")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        app.swipeUp()
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons["editRoutine"].tap()
+        Thread.sleep(forTimeInterval: 2)
+        for (task, time) in [("Drink water", "No cooldown"), ("Drink water", "10 sec"), ("Stretch", "5 min")] {
+            editorCooldown(after: task).tap()
+            XCTAssertTrue(app.buttons[time].firstMatch.waitForExistence(timeout: 5))
+            Thread.sleep(forTimeInterval: 0.8)
+            app.buttons[time].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        app.navigationBars["Routine"].buttons["Edit"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.navigationBars["Routine"].buttons.firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.navigationBars["Routine"].buttons["Done"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+
     func testAddingAWaterTask() {
         launch("-empty")
         shot("07 empty")
@@ -805,8 +951,12 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 10))
         app.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
-        shows("Train and rest")
+        let pack = app.staticTexts["Train and rest"].firstMatch
+        XCTAssertTrue(pack.waitForExistence(timeout: 20))
         XCTAssertFalse(app.navigationBars["Settings"].exists)
+        // On a slow device Settings closed so late that it took the pack along.
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertTrue(pack.exists, "the pack stays open")
     }
 
     func testMotionOfTheStartPage() {
@@ -1436,9 +1586,15 @@ final class DawnlineUITests: XCTestCase {
         let page = upcoming()
         for _ in 0..<8 where !(page.exists && page.isHittable && page.frame.maxY < app.buttons["addButton"].frame.minY) { app.swipeUp() }
         XCTAssertTrue((page.value as? String ?? "").hasPrefix("61 tasks, next tomorrow"))
-        for _ in 0..<2 {
+        let height = app.frame.height
+        XCTAssertGreaterThan(page.frame.midY, height * 0.6)
+        for opens in [true, false] {
             Thread.sleep(forTimeInterval: 1.5)
             page.tap()
+            guard opens else { continue }
+            Thread.sleep(forTimeInterval: 1.5)
+            XCTAssertLessThan(page.frame.midY, height * 0.45, "the page moves up to show what came out")
+            XCTAssertTrue(page.isHittable)
         }
         Thread.sleep(forTimeInterval: 1.5)
     }

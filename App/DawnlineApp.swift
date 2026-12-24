@@ -19,7 +19,10 @@ struct DawnlineApp: App {
             RootView().environment(model).preferredColorScheme(TestSupport.colorScheme)
                 .task {
                     guard let pack = TestSupport.packFile() else { return }
-                    if TestSupport.opensPackLater { try? await Task.sleep(for: .seconds(6)) }
+                    if TestSupport.opensPackLater {
+                        while model.sheet == nil { try? await Task.sleep(for: .milliseconds(100)) }
+                        try? await Task.sleep(for: .seconds(6))
+                    }
                     model.openPack(pack)
                 }
         }
@@ -44,6 +47,7 @@ struct RootView: View {
         .overlay { if model.showsDawn { DawnView().transition(.opacity) } }
         .animation(.easeInOut(duration: 0.5), value: model.showsDawn)
         .environment(\.pageSpace, pageSpace)
+        .environment(\.corners, model.data.corners)
         .sheet(item: sheet(growing: false)) { page($0) }
         .fullScreenCover(item: sheet(growing: true)) { page($0) }
         .task(id: scenePhase) {
@@ -78,8 +82,8 @@ struct RootView: View {
     /// With Reduce Motion nothing grows, and everything is a sheet.
     private func sheet(growing: Bool) -> Binding<AppModel.Sheet?> {
         Binding {
-            model.sheet.flatMap { ($0.hasOrigin && !reduceMotion) == growing ? $0 : nil }
-        } set: { if $0 == nil { model.sheet = nil } }
+            model.sheet(growing: growing, reduceMotion: reduceMotion)
+        } set: { if $0 == nil { model.sheetClosed(growing: growing, reduceMotion: reduceMotion) } }
     }
 
     private func page(_ sheet: AppModel.Sheet) -> some View {
@@ -105,6 +109,7 @@ struct RootView: View {
         .tint(Palette.tick)
         .showsProblems(when: true)
         .environment(\.pageSpace, nil)
+        .environment(\.corners, model.data.corners)
         .growsOutOf(sheet.id, in: reduceMotion || !sheet.hasOrigin ? nil : pageSpace)
     }
 
@@ -120,7 +125,17 @@ struct RootView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .safeAreaInset(edge: .bottom, spacing: 0) { BottomBar() }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            BottomBar().background {
+                // The page fades out behind the bar, so that no half letters stick out beside it.
+                let ground = model.page == .todo ? Palette.page : Palette.ground
+                LinearGradient(stops: [.init(color: ground.opacity(0), location: 0), .init(color: ground.opacity(0.9), location: 0.5), .init(color: ground, location: 1)], startPoint: .top, endPoint: .bottom)
+                    .padding(.top, -26)
+                    .ignoresSafeArea(edges: .bottom)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 }
 

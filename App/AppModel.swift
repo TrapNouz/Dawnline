@@ -98,6 +98,8 @@ final class AppModel {
     @ObservationIgnored private var lastStep = Date.distantPast
     /// How the to-do page was left, for when it is shown again.
     @ObservationIgnored var todoScroll = 0.0
+    /// Where something on the to-do page just opened, until the page has moved there.
+    var opened: CGRect?
     var showsDone = false
     /// Items ticked a moment ago in a list that removes them, and until when they stay.
     @ObservationIgnored private var leaving: [UUID: Date] = [:]
@@ -315,6 +317,14 @@ final class AppModel {
         }
     }
 
+    /// The open page, if it is of this kind: one that grows out of its button, or a sheet.
+    func sheet(growing: Bool, reduceMotion: Bool) -> Sheet? { sheet.flatMap { ($0.hasOrigin && !reduceMotion) == growing ? $0 : nil } }
+
+    /// iOS says so only when a page is all the way gone. By then a page of the other kind can be open, such as a pack that just arrived, and has to stay.
+    func sheetClosed(growing: Bool, reduceMotion: Bool) {
+        if sheet(growing: growing, reduceMotion: reduceMotion) != nil { sheet = nil }
+    }
+
     /// Someone opened a pack, here or in another app. Only shows it.
     func openPack(_ url: URL) {
         wasSentElsewhere = true
@@ -387,6 +397,8 @@ final class AppModel {
                     let line = data.tasks[index].vaultID
                     data.tasks[index] = task
                     data.tasks[index].vaultID = line
+                    // The way it goes on also counts for a routine that is running, like a cooldown chosen in the list.
+                    if let cooldown = task.cooldown { data.setCooldown(cooldown, after: task.id) }
                 } else {
                     data.tasks.append(task)
                     if data.tasks(on: .now, calendar: calendar).contains(where: { $0.id == task.id }) { data.run?.append(task) }

@@ -2,7 +2,7 @@
 
 An iPhone app that walks you through your morning one task at a time, with a to-do list beside it.
 
-- **Routine:** each task has a set time. When you finish it, or the time is up, a cooldown of your choice runs and then the next task starts. Pause any time; a reminder comes every 5 minutes until you go on.
+- **Routine:** each task has a set time. When you finish it, or the time is up, a cooldown runs and then the next task starts. Every cooldown can have its own length. Pause any time; a reminder comes every 5 minutes until you go on.
 - **Profiles:** separate routines for work, home or anything else. Switch by hand, by weekday, or for one date.
 - **Water:** a routine task that counts bottles towards a daily goal.
 - **Ready-made routines:** ten to choose from in Settings. They are only suggested on the start screen if you switch that on.
@@ -16,6 +16,7 @@ An iPhone app that walks you through your morning one task at a time, with a to-
 - **Icons:** over 900, picked from the words you type: "clean my clothes" gets a washing machine.
 - **Start time:** a notification when your routine starts, repeated every 2 minutes until you open the app if you want that. The routine begins when you open it.
 - **App icons:** light, dark, glass, or following the Home Screen.
+- **Corners:** six styles for every card, row and button, from smooth like the iPhone to cut.
 
 Built for iOS 27. No account and no servers: what you write stays on the phone, and in Apple's Calendar, Reminders or your Obsidian vault if you connect them.
 
@@ -25,6 +26,13 @@ Built for iOS 27. No account and no servers: what you write stays on the phone, 
 
 ```sh
 swift test
+```
+
+Two quick checks for the app itself also run without a Mac, and print nothing when all is well:
+
+```sh
+Tools/app-check/check.sh          # the types of the whole app
+Tools/screen-test-check/check.sh  # the types of the screen tests
 ```
 
 The app in `App/` needs a Mac with Xcode 27:

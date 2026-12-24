@@ -15,6 +15,8 @@ struct TaskEditor: View {
     @State private var bottleML = 500
     @State private var goal = 4
     @State private var weekdays: Set<Int>
+    /// Nil until it is chosen here.
+    @State private var cooldown: Int?
     @State private var profile: UUID
     @State private var confirmsDelete = false
 
@@ -89,20 +91,43 @@ struct TaskEditor: View {
 
     private var steps: some View {
         VStack(alignment: .leading, spacing: 10) {
-            VStack(spacing: 3) {
+            Rows {
                 if isWater {
-                    StepRow(title: "Bottle size", value: "\(bottleML) ml", amount: $bottleML, range: 100...1500, step: 50).tile(0, of: 3).transition(.settle(reduceMotion))
-                    StepRow(title: "Daily goal", value: goal == 1 ? "1 bottle" : "\(goal) bottles", amount: $goal, range: 1...12).tile(1, of: 3).transition(.settle(reduceMotion))
+                    StepRow(title: "Bottle size", value: "\(bottleML) ml", amount: $bottleML, range: 100...1500, step: 50).tile(0, of: 4).transition(.settle(reduceMotion))
+                    StepRow(title: "Daily goal", value: goal == 1 ? "1 bottle" : "\(goal) bottles", amount: $goal, range: 1...12).tile(1, of: 4).transition(.settle(reduceMotion))
                 }
-                StepRow(title: "Time to finish", value: "\(minutes) min", amount: $minutes, range: 1...180).tile(isWater ? 2 : 0, of: isWater ? 3 : 1)
+                StepRow(title: "Time to finish", value: "\(minutes) min", amount: $minutes, range: 1...180).tile(isWater ? 2 : 0, of: isWater ? 4 : 2)
+                cooldownRow.tile(isWater ? 3 : 1, of: isWater ? 4 : 2)
             }
-            Text(isWater ? "That is \(WaterText.litres(bottleML * goal)) L a day. You can add bottles any time."
-                         : "When this time is up or you tap Done, your cooldown starts. Then comes the next task.")
+            Text(hint)
                 .font(.subheadline)
                 .foregroundStyle(Palette.soft)
                 .contentTransition(.opacity)
                 .padding(.horizontal, 18)
         }
+    }
+
+    private var cooldownLength: Int { cooldown ?? original.map { model.data.cooldown(after: $0) } ?? model.data.cooldownForNewTask(in: profile) ?? model.data.running.cooldown }
+
+    private var hint: String {
+        if isWater { return "That is \(WaterText.litres(bottleML * goal)) L a day. You can add bottles any time." }
+        return "When this time is up or you tap Done, " + (cooldownLength > 0 ? "your cooldown starts. Then comes the next task." : "the next task starts.")
+    }
+
+    private var cooldownRow: some View {
+        let seconds = cooldownLength
+        return HStack {
+            Text("Cooldown after it").foregroundStyle(Palette.ink)
+            Spacer()
+            Picker("Cooldown after it", selection: Binding(get: { seconds }, set: { cooldown = $0 })) {
+                Text("Off").tag(0)
+                ForEach(RunSettings.choices(with: seconds), id: \.self) { Text(RunSettings.text($0)).tag($0) }
+            }
+            .accessibilityIdentifier("taskCooldown")
+        }
+        .padding(.leading, 18)
+        .padding(.trailing, 8)
+        .frame(minHeight: 56)
     }
 
     private var days: some View {
@@ -131,6 +156,9 @@ struct TaskEditor: View {
         var task = RoutineTask(id: original?.id ?? UUID(), name: trimmed, symbol: icon.symbol, minutes: minutes,
                                kind: isWater ? .water(bottleML: bottleML, goal: goal) : .timed, weekdays: weekdays)
         task.profileID = profile == RoutineProfile.mainID ? nil : profile
+        // What someone chose in the list behind this page in the meantime counts as well.
+        let known = original.flatMap { old in model.data.tasks.first { $0.id == old.id } }
+        task.cooldown = cooldown ?? (known == nil ? model.data.cooldownForNewTask(in: profile) : known?.cooldown)
         model.saveTask(task)
         dismiss()
     }
@@ -180,23 +208,15 @@ struct DoneButton: View {
     }
 }
 
-/// How long the break between two tasks is. The same everywhere.
-struct CooldownPicker: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        Picker("Cooldown", selection: Binding(get: { model.data.running.cooldown }, set: { new in withAnimation(.smooth) { model.change { $0.setCooldown(new) } } })) {
-            ForEach(RunSettings.cooldowns, id: \.self) { Text($0 == 0 ? "Off" : RunSettings.text($0)).tag($0) }
-        }
-        .accessibilityIdentifier("cooldown")
-    }
-}
-
-/// The whole routine of one profile: drag to reorder, swipe to delete, tap to change.
+/// The whole routine of one profile: drag to reorder, swipe to delete, tap to change. Between two tasks a plus adds a cooldown.
 struct RoutineEditor: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.corners) private var corners
     @State private var editing: RoutineTask?
     @State private var adding = false
+    @State private var showsProfiles = false
+    /// While tasks are sorted, only they show.
+    @State private var mode = EditMode.inactive
     /// Nil shows the one for today.
     @State private var chosen: UUID?
 
@@ -208,26 +228,8 @@ struct RoutineEditor: View {
         let tasks = model.data.tasks(in: profile)
         NavigationStack {
             List {
-                if model.data.usesProfiles {
-                    Section {
-                        Picker("Profile", selection: Binding(get: { profile }, set: { chosen = $0 })) {
-                            ForEach(model.data.allProfiles) { Text($0.name).tag($0.id) }
-                        }
-                        .accessibilityIdentifier("routineProfile")
-                    }
-                }
-                Section {
-                    ForEach(tasks) { task in
-                        Button { editing = task } label: {
-                            HStack(spacing: 14) {
-                                Badge(symbol: task.symbol, fill: task.tint.fill, ink: task.tint.ink)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(task.name).font(.body.weight(.medium)).foregroundStyle(Palette.ink)
-                                    Text("\(task.minutes) min\(dayText(task))").font(.subheadline).foregroundStyle(Palette.soft)
-                                }
-                            }
-                        }
-                    }
+                if model.data.usesProfiles { profilePicker }
+                ForEach(tasks) { task in row(task, in: tasks) }
                     .onMove { from, to in
                         var order = tasks.map(\.id)
                         order.move(fromOffsets: from, toOffset: to)
@@ -237,37 +239,122 @@ struct RoutineEditor: View {
                         let ids = Set(offsets.map { tasks[$0].id })
                         model.change { data in data.tasks.removeAll { ids.contains($0.id) } }
                     }
-                    Button("Add a task", systemImage: "plus") { adding = true }
-                } footer: {
-                    Text("Touch and hold a task to move it. Changes apply the next time you start.")
+                Button { adding = true } label: {
+                    Label("Add a task", systemImage: "plus").font(.body.weight(.medium)).foregroundStyle(Palette.tick).padding(.horizontal, 20).frame(maxWidth: .infinity, minHeight: 56, alignment: .leading).contentShape(.rect)
                 }
-                Section {
-                    CooldownPicker()
-                } footer: {
-                    Text("The break between two tasks. You can cut it short or add a minute while it runs.")
+                .buttonStyle(.press(0.98))
+                .tile()
+                .cardRow(above: tasks.isEmpty ? 0 : 12)
+                note(tasks.count > 1 ? "Touch and hold a task to move it. Changed tasks count from the next start." : "Changed tasks count from the next start.")
+                if tasks.count > 1 {
+                    HStack(spacing: 14) {
+                        Image(systemName: "cup.and.saucer.fill").foregroundStyle(Tint.orange.ink).frame(width: 24).accessibilityHidden(true)
+                        Text("All cooldowns").foregroundStyle(Palette.ink)
+                        Spacer(minLength: 8)
+                        CooldownPicker(profile: profile).labelsHidden().fixedSize()
+                    }
+                    .padding(.leading, 18)
+                    .padding(.trailing, 8)
+                    .frame(minHeight: 56)
+                    .tile()
+                    .cardRow(above: 22)
+                    note("Sets every cooldown in this routine. Tap one between two tasks to change only that one.")
                 }
                 if !model.data.usesProfiles {
-                    Section {
-                        NavigationLink("Profiles", destination: ProfileList())
-                    } footer: {
-                        Text("Make a second routine, such as one for work.")
+                    Button { showsProfiles = true } label: {
+                        HStack {
+                            Text("Profiles").foregroundStyle(Palette.ink)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.quietInk).accessibilityHidden(true)
+                        }
+                        .padding(.horizontal, 18)
+                        .frame(minHeight: 56)
+                        .contentShape(.rect)
                     }
+                    .buttonStyle(.press(0.98))
+                    .tile()
+                    .cardRow(above: 22)
+                    note("Make a second routine, such as one for work.")
                 }
             }
+            .listStyle(.plain)
+            .environment(\.defaultMinListRowHeight, 1)
+            .scrollContentBackground(.hidden)
+            .background(Palette.page.ignoresSafeArea())
+            .contentMargins(.vertical, 12, for: .scrollContent)
             .animation(.smooth, value: tasks.count)
             .animation(.smooth, value: profile)
+            .animation(.smooth, value: mode)
             .navigationTitle("Routine")
             .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(isPresented: $showsProfiles) { ProfileList() }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { EditButton() }
+                ToolbarItem(placement: .topBarLeading) { if !tasks.isEmpty { EditButton() } }
                 ToolbarItem(placement: .confirmationAction) { DoneButton() }
             }
             .sheet(item: $editing) { TaskEditor(task: $0) }
             .sheet(isPresented: $adding) { TaskEditor(task: nil, profile: profile) }
         }
+        .environment(\.editMode, $mode)
+    }
+
+    private var profilePicker: some View {
+        HStack {
+            Text("Profile").foregroundStyle(Palette.ink)
+            Spacer()
+            Picker("Profile", selection: Binding(get: { profile }, set: { chosen = $0 })) {
+                ForEach(model.data.allProfiles) { Text($0.name).tag($0.id) }
+            }
+            .labelsHidden()
+            .accessibilityIdentifier("routineProfile")
+        }
+        .padding(.leading, 18)
+        .padding(.trailing, 8)
+        .frame(minHeight: 56)
+        .tile()
+        .cardRow(below: 14)
+    }
+
+    private func row(_ task: RoutineTask, in tasks: [RoutineTask]) -> some View {
+        let index = tasks.firstIndex { $0.id == task.id } ?? 0, isLast = index == tasks.count - 1, isSorting = mode.isEditing, isJoined = corners.joinsRows
+        return VStack(spacing: 0) {
+            Button { editing = task } label: {
+                HStack(spacing: 14) {
+                    Badge(symbol: task.symbol, fill: task.tint.fill, ink: task.tint.ink)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(task.name).font(.body.weight(.medium)).foregroundStyle(Palette.ink)
+                        Text("\(task.minutes) min\(dayText(task))").font(.subheadline).foregroundStyle(Palette.soft)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .multilineTextAlignment(.leading)
+                .padding(.horizontal, FlowGap.start)
+                .padding(.vertical, 9)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.press(0.98))
+            .flowTile(isSorting ? FlowPlace(index, of: tasks.count) : FlowPlace(0, of: 1), fill: Palette.tile)
+            if !isLast, !isSorting { FlowGap(task: task, look: .button) }
+        }
+        .padding(.top, isJoined && index == 0 ? 5 : 0)
+        .padding(.bottom, isLast ? (isJoined ? 5 : 0) : isSorting ? CGFloat(corners.gap) : 0)
+        .cardRow(fill: isJoined ? CornerShape(corners.card(index, of: tasks.count)) : nil)
+    }
+
+    private func note(_ text: LocalizedStringKey) -> some View {
+        Text(text).font(.footnote).foregroundStyle(Palette.soft).padding(.horizontal, 18).cardRow(above: 8)
     }
 
     private func dayText(_ task: RoutineTask) -> String {
         task.weekdays == RoutineTask.everyDay ? "" : ", " + model.dayNames(task.weekdays)
+    }
+}
+
+private extension View {
+    /// A row of a list that looks like the cards elsewhere. `fill` is its part of a card that goes on in the rows around it.
+    func cardRow(above: CGFloat = 0, below: CGFloat = 0, fill: CornerShape? = nil) -> some View {
+        listRowInsets(EdgeInsets(top: above, leading: 16, bottom: below, trailing: 16))
+            .listRowSeparator(.hidden)
+            .listRowBackground(ZStack { if let fill { fill.fill(Palette.tile).padding(.horizontal, 16) } })
     }
 }

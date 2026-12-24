@@ -75,9 +75,11 @@ extension AppData {
     public mutating func add(_ preset: RoutinePreset, replacing: Bool, to profile: UUID = RoutineProfile.mainID) {
         let id = profile == RoutineProfile.mainID ? nil : profile
         if replacing { tasks.removeAll { $0.profileID == id } }
+        let cooldown = cooldownForNewTask(in: profile)
         tasks += preset.makeTasks().map { task in
             var task = task
             task.profileID = id
+            task.cooldown = cooldown
             return task
         }
     }

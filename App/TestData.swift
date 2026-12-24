@@ -85,6 +85,9 @@ extension TestSupport {
             data.morning.lastAnswer = now
         }
 
+        // "-corners leaf" starts in that style.
+        if let place = arguments.firstIndex(of: "-corners"), let style = arguments.dropFirst(place + 1).first.flatMap(CornerStyle.init) { data.corners = style }
+
         if let level {
             let day = data.finishedForToday(at: now, calendar: calendar).day
             data.journey = Journey(xp: (Journey.xp(toReach: level) + Journey.xp(toReach: level + 1)) / 2, streak: 6, day: day, paid: [.tasks: 24, .todos: 6, .streak: 10])

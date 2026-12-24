@@ -69,6 +69,8 @@ extension Pack {
             var minutes: Int
             var days: [Int]?
             var water: Water?
+            /// Seconds before the next task. Not in files from before 1.7.0.
+            var cooldown: Int?
         }
         struct Routine: Codable {
             var name: String
@@ -95,7 +97,7 @@ extension Pack {
             File.Routine(name: routine.name, icon: routine.symbol, days: routine.weekdays.isEmpty ? nil : routine.weekdays.sorted(), start: routine.start, tasks: routine.tasks.map { task in
                 var water: File.Water?
                 if case .water(let bottleML, let goal) = task.kind { water = .init(bottle: bottleML, goal: goal) }
-                return File.Task(name: task.name, icon: task.symbol, minutes: task.minutes, days: days(task.weekdays), water: water)
+                return File.Task(name: task.name, icon: task.symbol, minutes: task.minutes, days: days(task.weekdays), water: water, cooldown: task.cooldown)
             })
         })
         let encoder = JSONEncoder()
@@ -130,8 +132,10 @@ extension Pack {
                 guard !name.isEmpty else { return nil }
                 let days = days(task.days)
                 let kind: TaskKind = task.water.map { .water(bottleML: min(1500, max(100, $0.bottle)), goal: min(12, max(1, $0.goal))) } ?? .timed
-                return RoutineTask(name: name, symbol: icon(task.icon, for: name, else: "sun.max.fill"), minutes: min(180, max(1, task.minutes)),
-                                   kind: kind, weekdays: days.isEmpty ? RoutineTask.everyDay : days)
+                var clean = RoutineTask(name: name, symbol: icon(task.icon, for: name, else: "sun.max.fill"), minutes: min(180, max(1, task.minutes)),
+                                        kind: kind, weekdays: days.isEmpty ? RoutineTask.everyDay : days)
+                clean.cooldown = task.cooldown.map { min(3600, max(0, $0)) }
+                return clean
             }
             guard !tasks.isEmpty else { return nil }
             let name = routine.name.tidy(Self.maxName)
@@ -209,7 +213,12 @@ extension AppData {
             // One routine on its own goes by the name of the pack: "Personal" would say nothing to someone else.
             Pack.Routine(name: chosen.count == 1 ? own.name : profile.name, symbol: chosen.count == 1 ? own.symbol : profile.symbol,
                          weekdays: own.includesTimes ? profile.weekdays : [], start: own.includesTimes ? profile.minutes : nil,
-                         tasks: tasks(in: profile.id).map { RoutineTask(name: $0.name, symbol: $0.symbol, minutes: $0.minutes, kind: $0.kind, weekdays: $0.weekdays) })
+                         tasks: tasks(in: profile.id).map { task in
+                var copy = RoutineTask(name: task.name, symbol: task.symbol, minutes: task.minutes, kind: task.kind, weekdays: task.weekdays)
+                // Someone else has another usual one.
+                copy.cooldown = cooldown(after: task)
+                return copy
+            })
         })
     }
 
@@ -222,6 +231,7 @@ extension AppData {
             tasks += routine.tasks.map { task in
                 var new = RoutineTask(name: task.name, symbol: task.symbol, minutes: task.minutes, kind: task.kind, weekdays: task.weekdays)
                 new.profileID = profile == RoutineProfile.mainID ? nil : profile
+                new.cooldown = task.cooldown
                 return new
             }
         }

@@ -170,3 +170,29 @@ private let now = calendar.date(from: DateComponents(year: 2026, month: 12, day:
         #expect(after.reminderChanges(since: before).isEmpty, "turning it off must not delete anything in Reminders")
     }
 }
+
+@Suite struct UnfoldingTests {
+    /// The page shows 600 points of itself.
+    private func scroll(_ top: Double, _ bottom: Double, from now: Double = 0) -> Double? { Unfolding.scroll(top: top, bottom: bottom, from: now, visible: 600) }
+
+    @Test func whatFitsStaysWhereItIs() {
+        #expect(scroll(100, 300) == nil)
+        #expect(scroll(400, 580) == nil)
+        #expect(scroll(700, 900, from: 500) == nil)
+    }
+
+    @Test func theEndComesIntoView() {
+        #expect(scroll(500, 700) == 120)
+        #expect(scroll(1000, 1200, from: 500) == 620)
+    }
+
+    @Test func aLongOneStopsWithItsTitleInTheUpperThird() {
+        #expect(scroll(500, 3000) == 320)
+        #expect(scroll(500, 3000, from: 320) == nil)
+    }
+
+    @Test func thePageNeverMovesDown() {
+        #expect(scroll(500, 3000, from: 600) == nil)
+        #expect(scroll(5, 3000) == nil)
+    }
+}

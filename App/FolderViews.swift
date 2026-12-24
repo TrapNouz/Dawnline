@@ -13,21 +13,27 @@ struct FolderGroup: View {
     private var rowCount: Int { section.items.count + (hasUpcoming ? 1 : 0) + 2 }
 
     var body: some View {
-        VStack(spacing: 3) {
-            header.zIndex(1)
+        VStack(spacing: 0) {
+            Rows {
+                header.zIndex(1)
+                if folder.isOpen {
+                    ForEach(Array(section.items.enumerated()), id: \.element.id) { index, item in
+                        TodoRow(item: item, index: index + 1, count: rowCount).transition(unfold(index))
+                    }
+                    if hasUpcoming {
+                        UpcomingFolder(items: section.upcoming, folder: folder, index: section.items.count + 1, count: rowCount).transition(unfold(section.items.count))
+                    }
+                    addRow.transition(unfold(rowCount - 2))
+                }
+            }
+            .zIndex(1)
             if folder.isOpen {
-                ForEach(Array(section.items.enumerated()), id: \.element.id) { index, item in
-                    TodoRow(item: item, index: index + 1, count: rowCount).transition(unfold(index))
-                }
-                if hasUpcoming {
-                    UpcomingFolder(items: section.upcoming, folder: folder, index: section.items.count + 1, count: rowCount).transition(unfold(section.items.count))
-                }
-                addRow.transition(unfold(rowCount - 2))
                 ForEach(Array(section.lists.enumerated()), id: \.element.id) { index, list in
                     ListGroup(list: list).padding(.top, 14).transition(unfold(rowCount - 1 + index))
                 }
             }
         }
+        .risesWhenOpened(folder.isOpen)
         .sensoryFeedback(.selection, trigger: folder.isOpen)
     }
 
@@ -78,7 +84,7 @@ struct FolderGroup: View {
         }
         .padding(.leading, 14)
         .padding(.vertical, 9)
-        .tile(0, of: folder.isOpen ? rowCount : 1)
+        .tile(0, of: folder.isOpen ? rowCount : 1, line: 72)
         .contextMenu { menu }
     }
 

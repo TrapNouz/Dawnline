@@ -46,3 +46,30 @@ import DawnlineCore
         #expect(!FileManager.default.fileExists(atPath: file.path(percentEncoded: false)))
     }
 }
+
+@MainActor @Suite struct OpenPageTests {
+    private func model() -> AppModel { AppModel(data: AppData(), reminders: SampleReminders(), events: SampleEvents()) }
+    private let pack = AppModel.Sheet.pack(OpenedPack(result: .success(Pack(name: "Gym", routines: []))))
+
+    /// Settings closes to make room for a pack. When iOS says so late, the pack is already there.
+    @Test func aLatePageDoesNotCloseThePack() {
+        let model = model()
+        model.sheet = pack
+        model.sheetClosed(growing: true, reduceMotion: false)
+        #expect(model.sheet != nil)
+        #expect(model.sheet(growing: true, reduceMotion: false) == nil)
+        model.sheetClosed(growing: false, reduceMotion: false)
+        #expect(model.sheet == nil)
+    }
+
+    @Test func aPageThatIsPulledDownCloses() {
+        let model = model()
+        model.sheet = .settings
+        model.sheetClosed(growing: true, reduceMotion: false)
+        #expect(model.sheet == nil)
+        // With Reduce Motion everything is a sheet.
+        model.sheet = .settings
+        model.sheetClosed(growing: false, reduceMotion: true)
+        #expect(model.sheet == nil)
+    }
+}

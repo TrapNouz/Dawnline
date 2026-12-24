@@ -5,6 +5,7 @@ import DawnlineCore
 /// Closed until someone wants to look ahead.
 struct UpcomingFolder: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.corners) private var corners
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let items: [TodoItem]
     /// The folder it is in.
@@ -32,8 +33,9 @@ struct UpcomingFolder: View {
                 }
             }
         }
-        .tile(index, of: count)
-        .clipShape(TileShape.make(index: index, count: count))
+        .tile(index, of: count, line: 72)
+        .clipShape(CornerShape(corners.card(index, of: count)))
+        .risesWhenOpened(isOpen)
         .sensoryFeedback(.selection, trigger: isOpen)
     }
 
@@ -72,7 +74,7 @@ struct UpcomingFolder: View {
     private func section(_ group: UpcomingGroup) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             Text(title(group.when)).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.soft).padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
-            VStack(spacing: 3) {
+            Rows(isInside: true) {
                 ForEach(Array(group.items.enumerated()), id: \.element.id) { index, item in
                     TodoRow(item: item, index: index, count: group.items.count, folder: home(of: item), namesDay: !isOneDay(group.when), isInside: true)
                         .transition(.settle(reduceMotion))
@@ -130,6 +132,7 @@ struct UpcomingFolder: View {
 
 /// A small calendar page with the day that comes next, so Upcoming never looks like a folder someone made.
 private struct DaySheet: View {
+    @Environment(\.corners) private var corners
     let top: String
     let day: String
     let tint: Tint
@@ -154,10 +157,35 @@ private struct DaySheet: View {
         }
         .frame(width: 44, height: 44)
         .background(Palette.sheet)
-        .clipShape(.rect(cornerRadius: 12, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.ink.opacity(0.12), lineWidth: 1) }
+        .clipShape(CornerShape(corners.square(44)))
+        .overlay { CornerShape(corners.square(44)).strokeBorder(Palette.ink.opacity(0.12), lineWidth: 1) }
         .accessibilityHidden(true)
     }
+}
+
+/// Tells the page where it is once it opened, so the page can move up and show what came out.
+struct RisesWhenOpened: ViewModifier {
+    /// The name of everything on the page, whose places stay the same while it scrolls.
+    nonisolated static let page = "page"
+    private final class Place { var frame = CGRect.zero }
+
+    @Environment(AppModel.self) private var model
+    let isOpen: Bool
+    @State private var place = Place()
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.page)) } action: { place.frame = $0 }
+            .onChange(of: isOpen) {
+                guard isOpen else { return }
+                // The new height is known once the page has been laid out again.
+                Task { try? await Task.sleep(for: .milliseconds(30)); model.opened = place.frame }
+            }
+    }
+}
+
+extension View {
+    func risesWhenOpened(_ isOpen: Bool) -> some View { modifier(RisesWhenOpened(isOpen: isOpen)) }
 }
 
 /// A section title that opens and closes what is under it.

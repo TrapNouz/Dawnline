@@ -144,7 +144,7 @@ struct JourneyScreen: View {
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.quiet.opacity(0.6), in: .rect(cornerRadius: 22))
+        .onCard()
         .accessibilityElement(children: .combine)
     }
 
@@ -203,7 +203,7 @@ struct JourneyScreen: View {
                 .tint(Palette.tick)
                 .padding(.horizontal, 18)
                 .frame(minHeight: 56)
-                .background(Palette.quiet.opacity(0.6), in: .rect(cornerRadius: 22))
+                .onCard()
                 .accessibilityIdentifier("showsCrystal")
         }
         .frame(maxWidth: .infinity, alignment: .leading)

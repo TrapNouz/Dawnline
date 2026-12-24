@@ -38,18 +38,7 @@ struct Badge: View {
     }
 }
 
-// MARK: Tiles
-
-/// Rows that belong together: large corners outside, small ones between. A ticked row rounds off on its own.
-struct TileShape {
-    /// `inside` is for rows that lie in a tile themselves. Their corners follow its corners.
-    static func make(index: Int, count: Int, single: Bool = false, inside: Bool = false) -> UnevenRoundedRectangle {
-        let large: CGFloat = inside ? 18 : 26, small: CGFloat = inside ? 6 : 8
-        let top = index == 0 || single ? large : small
-        let bottom = index == count - 1 || single ? large : small
-        return UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous)
-    }
-}
+// MARK: Pages that grow out of a button
 
 extension EnvironmentValues {
     /// Joins a page to the button it grows out of. Nil inside a page, which has no buttons like that.
@@ -58,16 +47,12 @@ extension EnvironmentValues {
 
 extension View {
     /// The page with this id grows out of here, and goes back in here. `fill` is the button's own colour, if it isn't see-through.
-    func opensPage(_ id: String, radius: CGFloat = 26, fill: Color = .clear) -> some View { modifier(PageOrigin(id: id, radius: radius, fill: fill)) }
+    /// Without a radius it has the corners of a card.
+    func opensPage(_ id: String, radius: CGFloat? = nil, fill: Color = .clear) -> some View { modifier(PageOrigin(id: id, radius: radius, fill: fill)) }
 
     /// `space` is nil when the page should just slide up.
     @ViewBuilder func growsOutOf(_ id: String, in space: Namespace.ID?) -> some View {
         if let space { navigationTransition(.zoom(sourceID: id, in: space)) } else { self }
-    }
-
-    func tile(_ index: Int = 0, of count: Int = 1, single: Bool = false, inside: Bool = false) -> some View {
-        frame(maxWidth: .infinity, alignment: .leading)
-            .background(inside ? Palette.quiet : Palette.tile, in: TileShape.make(index: index, count: count, single: single, inside: inside))
     }
 
     func sectionTitle() -> some View {
@@ -79,15 +64,18 @@ extension View {
 /// So that is a copy behind the button, never the button itself.
 private struct PageOrigin: ViewModifier {
     @Environment(\.pageSpace) private var space
+    @Environment(\.corners) private var corners
     let id: String
-    let radius: CGFloat
+    let radius: CGFloat?
     let fill: Color
 
     func body(content: Content) -> some View {
         content.background {
             if let space {
                 // Not quite clear: iOS doesn't find an empty view, and lets the page grow out of the middle of the screen.
-                Color.black.opacity(0.01).matchedTransitionSource(id: id, in: space) { $0.background(fill).clipShape(.rect(cornerRadius: radius)) }
+                // In the colour of the page, so that nothing of it shows.
+                let radius = radius ?? CGFloat(corners.card().radiusBehind)
+                Palette.page.opacity(0.01).matchedTransitionSource(id: id, in: space) { $0.background(fill).clipShape(.rect(cornerRadius: radius)) }
             }
         }
     }
@@ -109,6 +97,7 @@ struct TickMark: View {
 
 /// A number with minus and plus.
 struct StepRow: View {
+    @Environment(\.corners) private var corners
     let title: LocalizedStringKey
     let value: String
     @Binding var amount: Int
@@ -121,8 +110,8 @@ struct StepRow: View {
             Spacer(minLength: 4)
             Text(value).fontWeight(.semibold).monospacedDigit().foregroundStyle(Palette.ink).contentTransition(.numericText())
             HStack(spacing: 3) {
-                half("minus", leading: true) { amount = max(range.lowerBound, amount - step) }.disabled(amount <= range.lowerBound)
-                half("plus", leading: false) { amount = min(range.upperBound, amount + step) }.disabled(amount >= range.upperBound)
+                half("minus", isFirst: true) { amount = max(range.lowerBound, amount - step) }.disabled(amount <= range.lowerBound)
+                half("plus", isFirst: false) { amount = min(range.upperBound, amount + step) }.disabled(amount >= range.upperBound)
             }
         }
         .padding(.leading, 18)
@@ -142,11 +131,10 @@ struct StepRow: View {
         }
     }
 
-    private func half(_ symbol: String, leading: Bool, action: @escaping () -> Void) -> some View {
+    private func half(_ symbol: String, isFirst: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(Palette.toneInk).frame(width: 44, height: 44)
-                .background(Palette.tone, in: UnevenRoundedRectangle(topLeadingRadius: leading ? 22 : 8, bottomLeadingRadius: leading ? 22 : 8,
-                                                                    bottomTrailingRadius: leading ? 8 : 22, topTrailingRadius: leading ? 8 : 22))
+                .background(Palette.tone, in: CornerShape(corners.half(isFirst: isFirst, height: 44)))
         }
         .buttonStyle(.press(0.9))
         .buttonRepeatBehavior(.enabled)
@@ -185,11 +173,60 @@ enum WaterText {
     }
 }
 
+/// The water of the day in one row, or with the drops below it where they don't fit beside the text.
+struct WaterCard: View {
+    let bottleML: Int
+    let goal: Int
+
+    var body: some View {
+        let drops = WaterDrops(bottleML: bottleML, goal: goal, isRow: true)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                title
+                Spacer(minLength: 0)
+                drops
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                title
+                drops.padding(.leading, -8)
+            }
+        }
+        .padding(.leading, 18)
+        .padding(.trailing, 10)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onCard()
+    }
+
+    private var title: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Water").font(.body.weight(.medium)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
+            WaterAmount(bottleML: bottleML, goal: goal).font(.subheadline)
+        }
+        .fixedSize()
+    }
+}
+
+private struct WaterAmount: View {
+    @Environment(AppModel.self) private var model
+    let bottleML: Int
+    let goal: Int
+
+    var body: some View {
+        Text("\(WaterText.litres(model.waterToday)) of \(WaterText.litres(goal * bottleML)) L today")
+            .foregroundStyle(Palette.soft)
+            .contentTransition(.numericText())
+            .animation(.smooth(duration: 0.35), value: model.waterToday)
+    }
+}
+
 /// One drop per bottle. Tapping a drop sets the count; tapping the last full one takes it back.
 struct WaterDrops: View {
     @Environment(AppModel.self) private var model
     let bottleML: Int
     let goal: Int
+    /// Smaller, and without the amount, which then stands beside it.
+    var isRow = false
 
     var body: some View {
         let ml = model.waterToday
@@ -197,15 +234,12 @@ struct WaterDrops: View {
         VStack(spacing: 4) {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(stride(from: 0, to: max(1, goal), by: 6)), id: \.self) { start in
-                    HStack(spacing: 4) {
+                    HStack(spacing: isRow ? 0 : 4) {
                         ForEach(start..<min(start + 6, max(1, goal)), id: \.self) { index in drop(index, had: had) }
                     }
                 }
             }
-            Text("\(WaterText.litres(ml)) of \(WaterText.litres(goal * bottleML)) L today")
-                .font(.callout)
-                .foregroundStyle(Palette.soft)
-                .contentTransition(.numericText())
+            if !isRow { WaterAmount(bottleML: bottleML, goal: goal).font(.callout) }
         }
         .animation(.spring(duration: 0.35, bounce: 0.45), value: ml)
         .sensoryFeedback(.increase, trigger: ml)
@@ -215,10 +249,10 @@ struct WaterDrops: View {
         let full = index < had
         return Button { model.setWater(ml: (had == index + 1 ? index : index + 1) * bottleML) } label: {
             Image(systemName: "drop.fill")
-                .font(.system(size: 30))
+                .font(.system(size: isRow ? 25 : 30))
                 .foregroundStyle(full ? Palette.water : Palette.waterEmpty)
                 .scaleEffect(full ? 1 : 0.88)
-                .frame(width: 46, height: 48)
+                .frame(width: isRow ? 44 : 46, height: isRow ? 44 : 48)
                 .contentShape(.rect)
         }
         .buttonStyle(.press(0.8))

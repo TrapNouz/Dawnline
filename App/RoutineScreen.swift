@@ -102,6 +102,7 @@ private struct BigNumber: View {
 private struct RunTop: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var confirmsEnd = false
     let run: RoutineRun
 
@@ -110,7 +111,7 @@ private struct RunTop: View {
     private var caption: String {
         guard let next = run.next else { return "until your routine ends" }
         if run.timeUp != nil { return "Time's up for \(task.name). Next: \(next.name)" }
-        return run.isResting || run.cooldown == 0 ? "until \(next.name) starts" : "until your cooldown, then \(next.name)"
+        return run.isResting || run.cooldown(after: task) == 0 ? "until \(next.name) starts" : "until your cooldown, then \(next.name)"
     }
 
     private var pausedCaption: String {
@@ -140,7 +141,8 @@ private struct RunTop: View {
                 }
             }
             Spacer(minLength: 8)
-            Badge(symbol: symbol, size: 64, scalloped: true, fill: Palette.ground.opacity(0.6), ink: Palette.ink)
+            // Very large text needs the room, so that Done stays above the tab bar.
+            if !typeSize.isAccessibilitySize { Badge(symbol: symbol, size: 64, scalloped: true, fill: Palette.ground.opacity(0.6), ink: Palette.ink) }
             ZStack {
                 Text(title)
                     .font(.title.weight(.semibold))
@@ -316,7 +318,7 @@ private struct SummaryTop: View {
             DoneBadge()
             Text(title).font(.title.weight(.semibold)).foregroundStyle(Palette.ink).padding(.top, 8).accessibilityAddTraits(.isHeader)
             BigNumber(text: "\(run.finished.count) of \(run.tasks.count)", size: 84).animation(.snappy(duration: 0.3), value: run.finished.count)
-            Text(run.timeUp == nil ? "tasks finished" : "Time's up for \(run.current.name)").foregroundStyle(Palette.ink.opacity(0.8))
+            Text(run.timeUp == nil ? (run.tasks.count == 1 ? "task finished" : "tasks finished") : "Time's up for \(run.current.name)").foregroundStyle(Palette.ink.opacity(0.8))
             Spacer(minLength: 96)
         }
     }
@@ -392,7 +394,7 @@ private struct StartTop: View {
 
     private var summary: String {
         if let result {
-            guard result.isComplete else { return "\(result.finished) of \(result.total) tasks finished" }
+            guard result.isComplete else { return "\(result.finished) of \(result.total) \(result.total == 1 ? "task" : "tasks") finished" }
             let rest = switch model.dayPart {
             case .morning: "Enjoy your morning."
             case .afternoon: "Enjoy your afternoon."
@@ -402,7 +404,7 @@ private struct StartTop: View {
         }
         let tasks = model.todaysTasks
         guard !tasks.isEmpty else { return "Nothing planned for today" }
-        let hasBreaks = tasks.count > 1 && model.data.running.cooldown > 0
+        let hasBreaks = tasks.dropLast().contains { model.data.cooldown(after: $0) > 0 }
         return "\(tasks.count) \(tasks.count == 1 ? "task" : "tasks"), \(model.data.minutes(of: tasks)) min\(hasBreaks ? " with cooldowns" : "")"
     }
 }
@@ -413,6 +415,7 @@ private struct StartBottom: View {
     @Environment(\.openURL) private var openURL
 
     private var isDone: Bool { model.routineResult != nil }
+    private var asksForTime: Bool { !model.data.morning.reminds || model.openPage == "startTime" }
     private func water(in tasks: [RoutineTask]) -> (bottleML: Int, goal: Int)? {
         for task in tasks { if case .water(let bottleML, let goal) = task.kind { return (bottleML, goal) } }
         return nil
@@ -431,21 +434,17 @@ private struct StartBottom: View {
                         .transition(.swap(reduceMotion))
                 }
             }
-            if !model.data.morning.reminds || model.openPage == "startTime" {
-                card("Set a start time", "Be told when your routine starts") { model.sheet = .startTime }.opensPage("startTime").transition(.settle(reduceMotion))
-            } else if model.notificationsBlocked {
-                card("Turn on notifications", "They are off, so your start time can't reach you") {
-                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
-                }
-                .transition(.settle(reduceMotion))
-            }
-            if let water = water(in: tasks) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Water").sectionTitle()
-                    WaterDrops(bottleML: water.bottleML, goal: water.goal)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(Palette.quiet.opacity(0.6), in: .rect(cornerRadius: 26))
+            if asksForTime || model.notificationsBlocked || water(in: tasks) != nil {
+                VStack(spacing: 12) {
+                    if asksForTime {
+                        card("Set a start time", "Be told when your routine starts") { model.sheet = .startTime }.opensPage("startTime").transition(.settle(reduceMotion))
+                    } else if model.notificationsBlocked {
+                        card("Turn on notifications", "They are off, so your start time can't reach you") {
+                            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                        }
+                        .transition(.settle(reduceMotion))
+                    }
+                    if let water = water(in: tasks) { WaterCard(bottleML: water.bottleML, goal: water.goal).transition(.settle(reduceMotion)) }
                 }
                 .transition(.settle(reduceMotion))
             }
@@ -469,7 +468,7 @@ private struct StartBottom: View {
             }
             .multilineTextAlignment(.leading)
             .padding(14)
-            .background(Palette.quiet.opacity(0.6), in: .rect(cornerRadius: 26))
+            .onCard()
         }
         .buttonStyle(.press)
     }
@@ -481,24 +480,7 @@ private struct StartBottom: View {
                 Spacer()
                 Button("Edit") { model.sheet = .routine }.font(.body.weight(.semibold)).frame(minHeight: 44).opensPage("routine", radius: 14).accessibilityIdentifier("editRoutine")
             }
-            VStack(spacing: 3) {
-                ForEach(Array(tasks.enumerated()), id: \.element.id) { index, task in
-                    Button { model.sheet = .editTask(task) } label: {
-                        HStack(spacing: 14) {
-                            Badge(symbol: task.symbol, fill: task.tint.fill, ink: task.tint.ink)
-                            Text(task.name).font(.body.weight(.medium)).foregroundStyle(Palette.ink).multilineTextAlignment(.leading)
-                            Spacer(minLength: 8)
-                            Text("\(task.minutes) min").foregroundStyle(Palette.soft).monospacedDigit()
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
-                        .background(Palette.quiet.opacity(0.6), in: TileShape.make(index: index, count: tasks.count))
-                    }
-                    .buttonStyle(.press)
-                    .opensPage(task.id.uuidString, radius: 20)
-                    .transition(.settle(reduceMotion))
-                }
-            }
+            RoutineFlow(tasks: tasks)
         }
     }
 }

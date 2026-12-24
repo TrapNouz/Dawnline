@@ -146,7 +146,7 @@ struct TodoEditor: View {
     private var scheduleCount: Int { hasDate ? (hasTime ? 6 : 5) : 1 }
 
     private var schedule: some View {
-        VStack(spacing: 3) {
+        Rows {
             Toggle("Date", isOn: $hasDate).editorRow().tile(0, of: scheduleCount).accessibilityIdentifier("dateToggle").zIndex(2)
             if hasDate {
                 DatePicker("Day", selection: $due, displayedComponents: .date).editorRow().tile(1, of: scheduleCount).transition(unfold(0))
@@ -175,7 +175,7 @@ struct TodoEditor: View {
     private func unfold(_ index: Int) -> AnyTransition { .unfold(index, reduceMotion: reduceMotion) }
 
     private var details: some View {
-        VStack(spacing: 3) {
+        Rows {
             HStack {
                 Text("Priority")
                 Spacer()
@@ -192,7 +192,7 @@ struct TodoEditor: View {
     }
 
     private var listItems: some View {
-        VStack(spacing: 3) {
+        Rows {
             ForEach($entries) { $entry in
                 HStack {
                     TextField("Item", text: $entry.title)

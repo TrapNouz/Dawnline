@@ -23,6 +23,7 @@ struct AutoIcon: Equatable {
 
 /// Icons that fit the name first, then the popular ones, and a way to all of them.
 struct IconPicker: View {
+    @Environment(\.corners) private var corners
     let name: String
     @Binding var icon: AutoIcon
     @State private var showsAll = false
@@ -73,8 +74,8 @@ struct IconPicker: View {
             .buttonStyle(.press(0.98))
             .accessibilityIdentifier("allIcons")
         }
-        .background(Palette.tile, in: .rect(cornerRadius: 26))
-        .clipShape(.rect(cornerRadius: 26))
+        .onCard(Palette.tile)
+        .clipShape(CornerShape(corners.card()))
         .sensoryFeedback(.selection, trigger: icon.symbol)
         .sheet(isPresented: $showsAll) {
             IconLibrary(chosen: icon.symbol) { icon.pick($0) }.tint(Palette.tick)

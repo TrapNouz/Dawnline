@@ -6,6 +6,7 @@ struct TodoScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var position: ScrollPosition
     @State private var showsAllDone = false
+    @State private var visible = 0.0
 
     /// `start` is how far down the page was when it was last left.
     init(start: Double) { _position = State(initialValue: start > 1 ? ScrollPosition(y: start) : ScrollPosition(edge: .top)) }
@@ -45,8 +46,11 @@ struct TodoScreen: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 24)
+            .coordinateSpace(.named(RisesWhenOpened.page))
         }
         .scrollPosition($position)
+        .onGeometryChange(for: Double.self) { $0.size.height } action: { visible = $0 }
+        .onChange(of: model.opened) { show(model.opened) }
         .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in model.todoScroll = y }
         .scrollIndicators(.hidden)
         .coversStatusBar()
@@ -55,6 +59,14 @@ struct TodoScreen: View {
                 .overlay(alignment: .top) { LinearGradient(colors: [Palette.skyTop, Palette.page], startPoint: .top, endPoint: .bottom).frame(height: 320) }
                 .ignoresSafeArea()
         }
+    }
+
+    /// Moves the page up when what was opened goes on behind the tab bar.
+    private func show(_ opened: CGRect?) {
+        guard let opened else { return }
+        model.opened = nil
+        guard visible > 0, let y = Unfolding.scroll(top: opened.minY, bottom: opened.maxY, from: model.todoScroll, visible: visible) else { return }
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.5)) { position.scrollTo(y: y) }
     }
 
     private var isEmpty: Bool { model.data.todos.isEmpty && model.data.lists.isEmpty && model.data.folders.isEmpty }
@@ -109,12 +121,13 @@ struct TodoScreen: View {
                     .transition(.unfold(0, reduceMotion: reduceMotion))
                 }
             }
+            .risesWhenOpened(model.showsDone)
             .transition(.settle(reduceMotion))
         }
     }
 
     private func rows(_ items: [TodoItem]) -> some View {
-        VStack(spacing: 3) {
+        Rows {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                 TodoRow(item: item, index: index, count: items.count).transition(.settle(reduceMotion))
             }
@@ -171,8 +184,8 @@ struct TodoRow: View {
         .padding(.leading, 14)
         .padding(.trailing, 4)
         .padding(.vertical, 9)
-        .tile(index, of: count, single: item.isDone, inside: isInside)
-        .opensPage(item.id.uuidString, radius: isInside ? 18 : 26, fill: isInside ? Palette.quiet : Palette.tile)
+        .tile(index, of: count, isDone: item.isDone, isInside: isInside, line: 72)
+        .opensPage(item.id.uuidString, fill: isInside ? Palette.quiet : Palette.tile)
         .tracksPlace(of: item.id, in: model.trash)
         .sensoryFeedback(.success, trigger: item.isDone) { _, done in done }
         .contextMenu {
@@ -250,7 +263,7 @@ struct ListGroup: View {
             }
             .opensPage(list.id.uuidString, radius: 16)
             .tracksPlace(of: list.id, in: model.trash)
-            VStack(spacing: 3) {
+            Rows {
                 ForEach(Array(list.entries.enumerated()), id: \.element.id) { index, entry in
                     Button { withAnimation(.smooth(duration: 0.3)) { model.toggle(entry, in: list) } } label: {
                         HStack {
@@ -261,7 +274,7 @@ struct ListGroup: View {
                         .padding(.leading, 20)
                         .padding(.trailing, 16)
                         .padding(.vertical, 13)
-                        .tile(index, of: list.entries.count, single: entry.isDone)
+                        .tile(index, of: list.entries.count, isDone: entry.isDone)
                     }
                     .buttonStyle(.press(0.98))
                     .accessibilityAddTraits(entry.isDone ? .isSelected : [])

@@ -196,7 +196,7 @@ struct EventList: View {
         let events = model.events
         VStack(alignment: .leading, spacing: 10) {
             Text("Calendar").sectionTitle()
-            VStack(spacing: 3) {
+            Rows(fill: Palette.card) {
                 ForEach(Array(events.enumerated()), id: \.element.id) { index, event in
                     row(event, index: index, count: events.count).transition(.settle(reduceMotion))
                 }
@@ -229,7 +229,7 @@ struct EventList: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(14)
-        .background(Palette.quiet.opacity(0.6), in: TileShape.make(index: index, count: count))
+        .tile(index, of: count, fill: Palette.card, line: 33)
         .accessibilityElement(children: .combine)
     }
 

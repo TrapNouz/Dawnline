@@ -89,3 +89,13 @@ extension AppData {
         folders.removeAll { $0.isFromReminders && !used.contains($0.id) }
     }
 }
+
+/// How far a page scrolls when something on it opens.
+public enum Unfolding {
+    /// The new scroll position, or nil when everything can be seen already. `top` and `bottom` are places on the page, `visible` is how much of it fits.
+    /// Goes just far enough to show the end. Something long stops with its title in the upper third, so what was above it stays in sight.
+    public static func scroll(top: Double, bottom: Double, from now: Double, visible: Double) -> Double? {
+        let target = min(bottom + 20, top + visible * 0.7) - visible
+        return target > now + 1 ? target : nil
+    }
+}
