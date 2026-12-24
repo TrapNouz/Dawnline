@@ -397,7 +397,7 @@ private struct StartBottom: View {
                         .transition(.swap(reduceMotion))
                 }
             }
-            if !model.data.morning.reminds {
+            if !model.data.morning.reminds || model.openPage == "startTime" {
                 card("Set a start time", "Be told when your routine starts") { model.sheet = .startTime }.opensPage("startTime").transition(.settle(reduceMotion))
             } else if model.notificationsBlocked {
                 card("Turn on notifications", "They are off, so your start time can't reach you") {
@@ -415,7 +415,7 @@ private struct StartBottom: View {
                 }
                 .transition(.settle(reduceMotion))
             }
-            if !model.data.tasks(in: model.todaysProfile.id).isEmpty { list(of: tasks).transition(.settle(reduceMotion)) }
+            if !model.data.tasks(in: model.todaysProfile.id).isEmpty || model.openPage == "routine" { list(of: tasks).transition(.settle(reduceMotion)) }
             if !model.events.isEmpty { EventList().transition(.settle(reduceMotion)) }
             if model.data.suggestsPresets { PresetSuggestions().transition(.settle(reduceMotion)) }
         }

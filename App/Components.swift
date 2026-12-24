@@ -85,7 +85,7 @@ private struct PageOrigin: ViewModifier {
         content.background {
             if let space {
                 // Not quite clear: iOS doesn't find an empty view, and lets the page grow out of the middle of the screen.
-                Palette.tile.opacity(0.01).matchedTransitionSource(id: id, in: space) { $0.background(fill).clipShape(.rect(cornerRadius: radius)) }
+                Color.black.opacity(0.01).matchedTransitionSource(id: id, in: space) { $0.background(fill).clipShape(.rect(cornerRadius: radius)) }
             }
         }
     }

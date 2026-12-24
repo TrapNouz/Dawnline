@@ -41,8 +41,8 @@ struct RootView: View {
         .tint(Palette.tick)
         .overlay { FlightLayer(trash: model.trash) }
         .environment(\.pageSpace, pageSpace)
-        .fullScreenCover(item: sheet(growing: true)) { page($0) }
         .sheet(item: sheet(growing: false)) { page($0) }
+        .fullScreenCover(item: sheet(growing: true)) { page($0) }
         .task(id: scenePhase) {
             if scenePhase == .active { await model.watchVault() } else if scenePhase == .background { model.closed() }
         }

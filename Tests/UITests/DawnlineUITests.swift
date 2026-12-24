@@ -26,6 +26,15 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts[text].firstMatch.waitForExistence(timeout: 5), "\(text) is not shown", file: file, line: line)
     }
 
+    /// Scrolls until the middle of it can be tapped. A sliver of it beside the keyboard counts as hittable too.
+    private func reach(_ element: XCUIElement) {
+        for _ in 0..<5 {
+            let keyboard = app.keyboards.firstMatch
+            if element.isHittable, !keyboard.exists || element.frame.midY < keyboard.frame.minY - 50 { return }
+            app.swipeUp()
+        }
+    }
+
     /// Types into the name field. A slow test machine can lose the first tap.
     private func typeName(_ text: String) {
         let name = app.descendants(matching: .any)["nameField"].firstMatch
@@ -565,13 +574,15 @@ final class DawnlineUITests: XCTestCase {
         let add = app.buttons["addButton"]
         XCTAssertTrue(add.waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 1.5)
-        for _ in 0..<2 {
+        for isPulledTwice in [false, true] {
             add.tap()
             XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5))
             Thread.sleep(forTimeInterval: 1.2)
-            pullDown(to: 0.16)
-            Thread.sleep(forTimeInterval: 0.8)
-            XCTAssertTrue(app.buttons["save"].isHittable, "a small pull leaves it open")
+            if isPulledTwice {
+                pullDown(to: 0.16)
+                Thread.sleep(forTimeInterval: 0.8)
+                XCTAssertTrue(app.buttons["save"].isHittable, "a small pull leaves it open")
+            }
             pullDown()
             XCTAssertTrue(app.buttons["save"].waitForNonExistence(timeout: 5), "pulling down closes the page")
             Thread.sleep(forTimeInterval: 1.2)
@@ -626,8 +637,19 @@ final class DawnlineUITests: XCTestCase {
         turnOn("startTime")
         Thread.sleep(forTimeInterval: 1.5)
         app.buttons["Done"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 2)
-        XCTAssertFalse(card.exists)
+        XCTAssertTrue(card.waitForNonExistence(timeout: 5), "the card goes once the page is back in it")
+        Thread.sleep(forTimeInterval: 1.5)
+        // The same for a task that is deleted on its own page.
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Wash face'")).firstMatch
+        reach(row)
+        row.tap()
+        XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5))
+        let delete = app.buttons["Delete task"]
+        reach(delete)
+        delete.tap()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
     }
 
     /// Every icon in pictures, to see that they look right next to each other.
@@ -992,7 +1014,7 @@ final class DawnlineUITests: XCTestCase {
         typeName("Strong start")
         shot("95 new pack")
         let work = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Work'")).firstMatch
-        for _ in 0..<5 where !work.isHittable { app.swipeUp() }
+        reach(work)
         work.tap()
         XCTAssertTrue(work.isSelected)
         shot("96 pack routines")
@@ -1040,7 +1062,7 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Add Gym day"].isSelected)
         shot("A3 one routine chosen")
         let target = app.buttons["packTarget"].firstMatch
-        for _ in 0..<3 where !target.isHittable { app.swipeUp() }
+        reach(target)
         target.tap()
         app.buttons["My routine"].firstMatch.tap()
         toggle("replaces").tap()
@@ -1158,7 +1180,7 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["Edit folder"].tap()
         let choice = app.switches["keepsUpcoming"].firstMatch
         XCTAssertTrue(choice.waitForExistence(timeout: 5))
-        for _ in 0..<3 where !choice.isHittable { app.swipeUp() }
+        reach(choice)
         XCTAssertEqual(toggle("keepsUpcoming").value as? String, "0")
         turnOn("keepsUpcoming")
         shot("78 folder choice")

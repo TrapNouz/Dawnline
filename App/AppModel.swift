@@ -38,7 +38,10 @@ final class AppModel {
 
     private(set) var data: AppData
     var page: Page = .routine
-    var sheet: Sheet?
+    var sheet: Sheet? { didSet { followPage() } }
+    /// The page that is open, or still on its way back into its button. What it came from stays until then.
+    private(set) var openPage: String?
+    @ObservationIgnored private var pageTimer: Task<Void, Never>?
     /// Something the person should know, such as a failed save.
     var problem: String?
     /// Notifications are off for the app in iOS Settings.
@@ -297,6 +300,15 @@ final class AppModel {
         withAnimation(.smooth(duration: 0.4)) { page = place }
     }
 
+    private func followPage() {
+        pageTimer?.cancel()
+        if let sheet { return openPage = sheet.id }
+        pageTimer = Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            if !Task.isCancelled { withAnimation(.smooth(duration: 0.4)) { openPage = nil } }
+        }
+    }
+
     /// Someone opened a pack, here or in another app. Only shows it.
     func openPack(_ url: URL) {
         wasSentElsewhere = true
@@ -385,7 +397,13 @@ final class AppModel {
         }
     }
 
-    func deleteTask(_ id: UUID) { withAnimation(Motion.behindSheet) { change { $0.tasks.removeAll { $0.id == id } } } }
+    /// From its editor: waits until the page is back in the task's row, so the row can be seen going.
+    func deleteTaskAfterClosing(_ id: UUID) {
+        Task {
+            try? await Task.sleep(for: .seconds(0.45))
+            withAnimation(.smooth(duration: 0.4)) { change { $0.tasks.removeAll { $0.id == id } } }
+        }
+    }
 
     // MARK: Water
 
