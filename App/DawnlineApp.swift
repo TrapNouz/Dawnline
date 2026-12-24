@@ -115,6 +115,17 @@ struct RootView: View {
         .growsOutOf(sheet.id, in: reduceMotion || !sheet.hasOrigin ? nil : pageSpace)
     }
 
+    /// What the page has behind the bar.
+    private func barGround(isDawn: Bool) -> Color {
+        switch model.page {
+        case .todo where isDawn && model.hasTodos: model.barIsLit ? model.land(scheme).page : DawnColors.nightPage
+        case .todo: Palette.page
+        // The veil lies only on the page.
+        case .routine where isDawn && scheme == .dark && model.routineScheme == .light: DawnColors.softGround
+        case .routine, .journey: Palette.ground
+        }
+    }
+
     private func barScheme(isDawn: Bool) -> ColorScheme {
         guard isDawn else { return scheme }
         switch model.page {
@@ -137,17 +148,17 @@ struct RootView: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            let isDawn = model.usesDawn(typeSize), isRunning = isDawn && model.page == .routine && model.isRunning
+            let isDawn = model.usesDawn(typeSize)
             BottomBar().background {
                 // The page fades out behind the bar, so that no half letters stick out beside it. A running routine has none there.
-                let ground = isDawn && model.page == .todo ? (!model.hasTodos ? Palette.page : !model.barIsLit ? DawnColors.nightPage : model.land(scheme).page) : model.page == .todo ? Palette.page : Palette.ground
-                if !isRunning {
-                LinearGradient(stops: [.init(color: ground.opacity(0), location: 0), .init(color: ground.opacity(0.9), location: 0.5), .init(color: ground, location: 1)], startPoint: .top, endPoint: .bottom)
-                    .padding(.top, -26)
-                    .ignoresSafeArea(edges: .bottom)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-                    .transition(.opacity)
+                if !isDawn || model.page != .routine || !model.isRunning {
+                    let ground = barGround(isDawn: isDawn)
+                    LinearGradient(stops: [.init(color: ground.opacity(0), location: 0), .init(color: ground.opacity(0.9), location: 0.5), .init(color: ground, location: 1)], startPoint: .top, endPoint: .bottom)
+                        .padding(.top, -26)
+                        .ignoresSafeArea(edges: .bottom)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
                 }
             }
             // The bar has the colours of the ground it stands on.

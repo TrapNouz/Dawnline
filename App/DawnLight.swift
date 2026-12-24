@@ -51,6 +51,8 @@ struct DawnCut: View {
     static let softDay = stops([(0xF6CB9A, 0), (0xF3DDC2, 0.2), (0xF1E7DA, 0.5), (0xF0E9E0, 1)])
     /// Lies over a page of the day on a dark iPhone, and makes its white exactly as soft as the land above.
     static let veil = Color(RGB(0x9B6C30)).opacity(0.15)
+    /// White under the veil.
+    static let softGround = Color(RGB(0xF0E9E0))
     /// The land in the evening, over 420 points.
     static let dusk = stops([(0x4A3270, 0), (0x241F52, 0.17), (0x111838, 0.48), (0x090D22, 1)])
 
