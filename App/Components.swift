@@ -98,6 +98,7 @@ struct TickMark: View {
 /// A number with minus and plus.
 struct StepRow: View {
     @Environment(\.corners) private var corners
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: LocalizedStringKey
     let value: String
     @Binding var amount: Int
@@ -106,9 +107,10 @@ struct StepRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(title).foregroundStyle(Palette.ink)
-            Spacer(minLength: 4)
-            Text(value).fontWeight(.semibold).monospacedDigit().foregroundStyle(Palette.ink).contentTransition(.numericText())
+            // On a narrow card with a long number it gets a little smaller, and stays on one line.
+            Text(title).foregroundStyle(Palette.ink).lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
+            Spacer(minLength: 0)
+            Text(value).fontWeight(.semibold).monospacedDigit().foregroundStyle(Palette.ink).contentTransition(.numericText()).fixedSize()
             HStack(spacing: 3) {
                 half("minus", isFirst: true) { amount = max(range.lowerBound, amount - step) }.disabled(amount <= range.lowerBound)
                 half("plus", isFirst: false) { amount = min(range.upperBound, amount + step) }.disabled(amount >= range.upperBound)
