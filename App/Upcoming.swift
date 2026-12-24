@@ -7,7 +7,7 @@ struct UpcomingFolder: View {
     @Environment(AppModel.self) private var model
     @Environment(\.corners) private var corners
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.isNightSky) private var isNight
+    @Environment(\.cardGround) private var ground
     let items: [TodoItem]
     /// The folder it is in.
     var folder: TodoFolder?
@@ -23,7 +23,7 @@ struct UpcomingFolder: View {
     var body: some View {
         let groups = UpcomingGroup.make(items, now: model.today, calendar: model.calendar)
         VStack(alignment: .leading, spacing: 0) {
-            header.background(Palette.onSky(Palette.tile, isNight)).zIndex(1)
+            header.background(Palette.card(Palette.tile, on: ground)).zIndex(1)
             if isOpen {
                 // Each of them stands here itself, or they would only fade in together.
                 ForEach(Array(groups.enumerated()), id: \.element.id) { place, group in
@@ -134,7 +134,7 @@ struct UpcomingFolder: View {
 /// A small calendar page with the day that comes next, so Upcoming never looks like a folder someone made.
 private struct DaySheet: View {
     @Environment(\.corners) private var corners
-    @Environment(\.isNightSky) private var isNight
+    @Environment(\.cardGround) private var ground
     let top: String
     let day: String
     let tint: Tint
@@ -158,7 +158,7 @@ private struct DaySheet: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(width: 44, height: 44)
-        .background(Palette.onSky(Palette.sheet, isNight))
+        .background(Palette.card(Palette.sheet, on: ground))
         .clipShape(CornerShape(corners.square(44)))
         .overlay { CornerShape(corners.square(44)).strokeBorder(Palette.ink.opacity(0.12), lineWidth: 1) }
         .accessibilityHidden(true)

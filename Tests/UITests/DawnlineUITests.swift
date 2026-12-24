@@ -654,6 +654,23 @@ final class DawnlineUITests: XCTestCase {
         shot("J4 one more")
     }
 
+    /// On a dark iPhone the day is softer, and in the evening it is lamplight.
+    func testTheLightOnADarkPhone() {
+        for (hour, name) in [("10", "J6 dark morning"), ("21", "J7 dark evening")] {
+            launch("-todo", "-few", "-dark", "-hour", hour)
+            done("Return the parcel").tap()
+            XCTAssertTrue(undone("Return the parcel").waitForExistence(timeout: 5))
+            Thread.sleep(forTimeInterval: 1)
+            shot(name)
+        }
+        for title in ["Call the dentist", "Buy flowers"] {
+            done(title).tap()
+            XCTAssertTrue(undone(title).waitForExistence(timeout: 5))
+        }
+        shows("All done. Enjoy your evening.")
+        shot("J8 dark evening all done")
+    }
+
     /// Ticked in a folder, it says in the light where it belongs.
     func testTickedInAFolder() {
         launch("-todo", "-folders")

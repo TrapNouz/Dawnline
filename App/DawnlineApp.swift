@@ -119,7 +119,7 @@ struct RootView: View {
         guard isDawn else { return scheme }
         switch model.page {
         case .routine: return model.isRunning ? (model.isEveningRun ? .dark : .light) : model.routineScheme ?? scheme
-        case .todo: return model.hasTodos ? (model.barIsLit ? .light : .dark) : scheme
+        case .todo: return model.hasTodos ? (model.barIsLit ? model.land(scheme).scheme : .dark) : scheme
         case .journey: return scheme
         }
     }
@@ -140,7 +140,7 @@ struct RootView: View {
             let isDawn = model.usesDawn(typeSize), isRunning = isDawn && model.page == .routine && model.isRunning
             BottomBar().background {
                 // The page fades out behind the bar, so that no half letters stick out beside it. A running routine has none there.
-                let ground = isDawn && model.page == .todo ? (!model.hasTodos ? Palette.page : !model.barIsLit ? DawnColors.nightPage : scheme == .dark ? DawnColors.softPage : DawnColors.dayPage) : model.page == .todo ? Palette.page : Palette.ground
+                let ground = isDawn && model.page == .todo ? (!model.hasTodos ? Palette.page : !model.barIsLit ? DawnColors.nightPage : model.land(scheme).page) : model.page == .todo ? Palette.page : Palette.ground
                 if !isRunning {
                 LinearGradient(stops: [.init(color: ground.opacity(0), location: 0), .init(color: ground.opacity(0.9), location: 0.5), .init(color: ground, location: 1)], startPoint: .top, endPoint: .bottom)
                     .padding(.top, -26)

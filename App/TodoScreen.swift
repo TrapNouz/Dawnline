@@ -46,7 +46,7 @@ struct TodoScreen: View {
             .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in model.todoScroll = y }
             .scrollIndicators(.hidden)
             .coversStatusBar()
-            .environment(\.colorScheme, isDawn ? (lit > 1 ? .light : .dark) : scheme)
+            .environment(\.colorScheme, isDawn ? (lit > 1 ? model.land(scheme).scheme : .dark) : scheme)
             .background {
                 ZStack {
                     if isDawn { NightSky() } else {
@@ -89,7 +89,7 @@ struct TodoScreen: View {
 
     /// What is still to do lies in the night, and what was done today in the light below the line. The line climbs with every tick.
     private func nightAndDay(_ sections: TodoSections, _ today: Date, _ geo: GeometryProxy) -> some View {
-        let isDay = sections.isDay, bar = Double(geo.frame(in: .global).maxY) + 18
+        let isDay = sections.isDay, land = model.land(scheme), bar = Double(geo.frame(in: .global).maxY) + 18
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(isDay ? [Part.line, .ahead, .done] : [.ahead, .line, .done], id: \.self) { part in
                 switch part {
@@ -100,10 +100,10 @@ struct TodoScreen: View {
                     }
                     .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity, maxHeight: isDay ? .infinity : nil, alignment: .topLeading)
-                    .environment(\.colorScheme, isDay ? .light : .dark)
-                    .environment(\.isNightSky, !isDay)
+                    .environment(\.colorScheme, isDay ? land.scheme : .dark)
+                    .environment(\.cardGround, isDay ? land.cards : .night)
                 case .line:
-                    DawnEdge(isDay: isDay, isSoft: scheme == .dark, count: sections.finishedCount + sections.thrownAway)
+                    DawnEdge(isDay: isDay, land: land, count: sections.finishedCount + sections.thrownAway)
                         .onGeometryChange(for: Int.self) { edge in
                             let y = Double(edge.frame(in: .global).maxY) - DawnEdge.foot
                             return y > bar ? 0 : y > 40 ? 1 : 2
@@ -115,12 +115,14 @@ struct TodoScreen: View {
                     inTheLight(sections)
                         .padding(.horizontal, 16)
                         .padding(.bottom, 20)
-                        .environment(\.colorScheme, .light)
+                        .environment(\.colorScheme, land.scheme)
+                        .environment(\.cardGround, land.cards)
                 }
             }
         }
         .frame(minHeight: geo.size.height, alignment: .top)
         .environment(\.rowSpace, reduceMotion ? nil : rowSpace)
+        .environment(\.land, land)
     }
 
     /// What was done today, the last one first. Below it, folded, what was done before.
@@ -232,7 +234,8 @@ struct TodoScreen: View {
 
 struct TodoRow: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.isNightSky) private var isNight
+    @Environment(\.cardGround) private var ground
+    @Environment(\.land) private var land
     @Environment(\.rowSpace) private var space
     let item: TodoItem
     let index: Int
@@ -251,7 +254,7 @@ struct TodoRow: View {
             row
                 .opensPage(item.id.uuidString, fill: isInside ? Palette.quiet : Palette.tile)
                 // In the night, a tick turns its row to day. Then it goes there.
-                .overlay { if isNight, item.isDone { lit.transition(.asymmetric(insertion: AnyTransition(FromTick()), removal: .opacity)) } }
+                .overlay { if ground == .night, item.isDone { lit.transition(.asymmetric(insertion: AnyTransition(FromTick()), removal: .opacity)) } }
                 .flies(item.id, in: space)
                 .tracksPlace(of: item.id, in: model.trash)
                 .sensoryFeedback(.success, trigger: item.isDone) { _, done in done }
@@ -264,8 +267,8 @@ struct TodoRow: View {
 
     private var lit: some View {
         TodoRow(item: item, index: 0, count: 1, folder: folder, namesDay: namesDay, isPicture: true)
-            .environment(\.colorScheme, .light)
-            .environment(\.isNightSky, false)
+            .environment(\.colorScheme, land.scheme)
+            .environment(\.cardGround, land.cards)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

@@ -32,17 +32,27 @@ enum Palette {
     static let skyTop = dynamic(0xCFE2FB, 0x1A2A40)
     static let dawnTop = dynamic(0xFFE6CC, 0x3A2616)
 
-    /// On the night sky of the to-do page, cards are a little blue.
-    static func onSky(_ color: Color, _ isNight: Bool) -> Color {
-        guard isNight else { return color }
-        return color == tile ? nightTile : color == quiet ? nightQuiet : color == sheet ? nightSheet : color
+    /// A card takes on a little of what it lies on.
+    static func card(_ color: Color, on ground: CardGround) -> Color {
+        guard ground != .page, let shade = [tile, quiet, sheet].firstIndex(of: color) else { return color }
+        return ground == .night ? nightCards[shade] : lampCards[shade]
     }
-    private static let nightTile = Color(uiColor: UIColor(hex: 0x1A2040)), nightQuiet = Color(uiColor: UIColor(hex: 0x272E54)), nightSheet = Color(uiColor: UIColor(hex: 0x2C345C))
+    private static let nightCards = [0x1A2040, 0x272E54, 0x2C345C].map { Color(uiColor: UIColor(hex: $0)) }
+    private static let lampCards = [0x3A2B2A, 0x4A3835, 0x54403B].map { Color(uiColor: UIColor(hex: $0)) }
+}
+
+/// What cards lie on.
+enum CardGround {
+    /// A page like any other.
+    case page
+    /// The night sky of the to-do page, or the lamplight below it.
+    case night, lamp
 }
 
 extension EnvironmentValues {
-    /// True for what lies on the night sky of the to-do page.
-    @Entry var isNightSky = false
+    @Entry var cardGround = CardGround.page
+    /// What a to-do lies in once it is ticked.
+    @Entry var land = DawnGround.day
     /// Joins a row to itself while it goes from the night to the day.
     @Entry var rowSpace: Namespace.ID?
 }

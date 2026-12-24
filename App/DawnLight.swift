@@ -55,15 +55,42 @@ struct DawnCut: View {
     static let dusk = stops([(0x4A3270, 0), (0x241F52, 0.17), (0x111838, 0.48), (0x090D22, 1)])
 
     // The to-do page is calmer, and its day is not quite white, so that cards can be seen on it.
-    static let nightPage = Color(RGB(0x10163A)), dayPage = Color(RGB(0xF7F4F0)), softPage = Color(RGB(0xECE5DC))
+    static let nightPage = Color(RGB(0x10163A)), dayPage = Color(RGB(0xF7F4F0)), softPage = Color(RGB(0xECE5DC)), lampPage = Color(RGB(0x231A1F))
     static let quietNight = stops([(0x04060F, 0), (0x0A1029, 0.5), (0x10163A, 1)])
     static let land = stops([(0xFFD9AE, 0), (0xFFE9D0, 0.2), (0xFBF1E6, 0.5), (0xF7F4F0, 1)])
     static let softLand = stops([(0xF6CB9A, 0), (0xF1DABD, 0.2), (0xEFE3D3, 0.5), (0xECE5DC, 1)])
+    static let lampLand = stops([(0xF0AE76, 0), (0xA5633F, 0.05), (0x5E3A2F, 0.17), (0x372629, 0.45), (0x231A1F, 1)])
 
     /// The light above the line, from its edge up. `strength` is around 1.
     static func air(_ strength: Double) -> [Gradient.Stop] {
         [(0xFFD6A0, 0.95, 0), (0xFFA058, 0.82, 0.03), (0xF4685C, 0.55, 0.09), (0xBE4A8C, 0.34, 0.2), (0x6246BE, 0.17, 0.42), (0x3C46BE, 0.06, 0.7), (0x323CAA, 0, 1)]
             .map { .init(color: Color(RGB($0.0)).opacity(min(1, $0.1 * strength)), location: $0.2) }
+    }
+}
+
+/// What lies below the line on the to-do page.
+enum DawnGround {
+    case day
+    /// Softer, for someone whose iPhone is dark.
+    case soft
+    /// The same in the evening: lamplight instead of daylight, so that nothing glares in a dark room.
+    case lamp
+
+    var scheme: ColorScheme { self == .lamp ? .dark : .light }
+    var cards: CardGround { self == .lamp ? .lamp : .page }
+    @MainActor var page: Color {
+        switch self {
+        case .day: DawnColors.dayPage
+        case .soft: DawnColors.softPage
+        case .lamp: DawnColors.lampPage
+        }
+    }
+    @MainActor var stops: [Gradient.Stop] {
+        switch self {
+        case .day: DawnColors.land
+        case .soft: DawnColors.softLand
+        case .lamp: DawnColors.lampLand
+        }
     }
 }
 
@@ -140,8 +167,7 @@ struct DawnEdge: View {
     nonisolated static let foot = 30.0
     /// Everything is done: the line has left the screen, and the land takes all of it.
     let isDay: Bool
-    /// Softer, for someone whose iPhone is dark.
-    let isSoft: Bool
+    let land: DawnGround
     /// How many things lie in the light. The line flashes when one more lands in it.
     let count: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -156,7 +182,7 @@ struct DawnEdge: View {
             .overlay(alignment: .bottom) {
                 Color.clear.frame(height: 0).overlay(alignment: .top) {
                     VStack(spacing: 0) {
-                        KeyframeAnimator(initialValue: Pose(), trigger: landings) { EdgePicture(isSoft: isSoft, flash: $0.flash) } keyframes: { _ in
+                        KeyframeAnimator(initialValue: Pose(), trigger: landings) { EdgePicture(land: land, flash: $0.flash) } keyframes: { _ in
                             KeyframeTrack(\.flash) {
                                 LinearKeyframe(0, duration: 0.24)
                                 LinearKeyframe(1, duration: 0.1)
@@ -165,7 +191,7 @@ struct DawnEdge: View {
                         }
                         .frame(height: EdgePicture.height)
                         // The land goes on below, however long the page is.
-                        (isSoft ? DawnColors.softPage : DawnColors.dayPage).frame(height: 6000)
+                        land.page.frame(height: 6000)
                     }
                     .offset(y: -EdgePicture.line - Self.foot - (isDay ? 150 : 0))
                 }
@@ -177,7 +203,7 @@ struct DawnEdge: View {
 
 private struct EdgePicture: View {
     static let line = 270.0, height = 640.0
-    let isSoft: Bool
+    let land: DawnGround
     let flash: Double
 
     var body: some View {
@@ -189,7 +215,7 @@ private struct EdgePicture: View {
             sky.paintGlow(0xFFD9A0, at: sun, radius: 200 + 40 * flash, opacity: 0.7 + 0.3 * flash)
             sky.paintSun(at: sun, radius: SunLeap.size)
             context.fill(arc.side(top: top, isBelow: true, height: Self.height),
-                         with: .linearGradient(Gradient(stops: isSoft ? DawnColors.softLand : DawnColors.land), startPoint: CGPoint(x: 0, y: top - 4), endPoint: CGPoint(x: 0, y: top + 300)))
+                         with: .linearGradient(Gradient(stops: land.stops), startPoint: CGPoint(x: 0, y: top - 4), endPoint: CGPoint(x: 0, y: top + 300)))
             context.paintLine(arc.path(top: top), width: width, sun: width / 2, up: 1, flash: flash)
         }
     }
@@ -200,6 +226,9 @@ private struct EdgePicture: View {
 extension AppModel {
     /// With very large text the pages scroll, and stay as they were.
     func usesDawn(_ typeSize: DynamicTypeSize) -> Bool { data.look == .dawn && !typeSize.isAccessibilitySize }
+
+    /// `scheme` is that of the phone.
+    func land(_ scheme: ColorScheme) -> DawnGround { scheme == .light ? .day : dayPart == .evening ? .lamp : .soft }
 
     var isRunning: Bool { run.map { !$0.isOver } ?? false }
     /// It was started in the evening, so its light goes out.
