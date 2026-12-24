@@ -124,7 +124,9 @@ extension TimelineSchedule where Self == AnimationTimelineSchedule { public stat
 public struct Canvas: View { public init(opaque: Bool = false, renderer: @escaping (inout GraphicsContext, CGSize) -> Void) {}; public var body: Never { fatalError() } }
 public struct GraphicsContext {
     public struct BlendMode { public static var plusLighter: Self { Self() }; public static var normal: Self { Self() } }
-    public struct Shading { public static func color(_ c: Color) -> Self { Self() }; public static func linearGradient(_ g: Gradient, startPoint: CGPoint, endPoint: CGPoint) -> Self { Self() } }
+    public struct Shading { public static func color(_ c: Color) -> Self { Self() }; public static func linearGradient(_ g: Gradient, startPoint: CGPoint, endPoint: CGPoint) -> Self { Self() }; public static func radialGradient(_ g: Gradient, center: CGPoint, startRadius: CGFloat, endRadius: CGFloat) -> Self { Self() } }
+    public struct Filter { public static func shadow(color: Color, radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> Self { Self() } }
+    public mutating func addFilter(_ f: Filter) {}; public mutating func clip(to: Path) {}
     public struct ResolvedImage { public var shading: Shading? }
     public var opacity = 1.0; public var blendMode = BlendMode.normal
     public func resolve(_ i: Image) -> ResolvedImage { fatalError() }
@@ -464,3 +466,5 @@ extension View {
 public struct ScrollAnchorRole { public static let initialOffset = Self() }
 extension View { public func defaultScrollAnchor(_ a: UnitPoint?, for: ScrollAnchorRole) -> some View { AnyV() } }
 extension View { public func matchedGeometryEffect<I: Hashable>(id: I, in: Namespace.ID, isSource: Bool = true) -> some View { AnyV() } }
+extension View { public func hidden() -> some View { AnyV() } }
+extension View { public func animation<V: View>(_ a: Animation?, @ViewBuilder body: (AnyV) -> V) -> some View { AnyV() } }

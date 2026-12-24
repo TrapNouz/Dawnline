@@ -43,8 +43,20 @@ final class Trash {
 extension View {
     /// Remembers where this row is, for the flight into the bin.
     func tracksPlace(of id: UUID, in trash: Trash) -> some View {
-        onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { trash.rows[id] = $0 }
-            .onDisappear { trash.rows[id] = nil }
+        modifier(TracksPlace(id: id, trash: trash))
+    }
+}
+
+private struct TracksPlace: ViewModifier {
+    let id: UUID
+    let trash: Trash
+    @State private var frame = CGRect.zero
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { (frame, trash.rows[id]) = ($0, $0) }
+            // By then the same row can be somewhere else already.
+            .onDisappear { if trash.rows[id] == frame { trash.rows[id] = nil } }
     }
 }
 

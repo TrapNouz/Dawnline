@@ -184,15 +184,39 @@ private func at(_ hour: Int, _ minute: Int = 0, day: Int = 28) -> Date { calenda
         let sections = TodoSections(data(todos, look: .classic), now: now, calendar: calendar)
         #expect(sections.finished.isEmpty && !sections.isDay)
         #expect(sections.today.count == 2 && sections.folders[0].items.count == 1 && sections.folders[0].finished.isEmpty)
+        // Very large text leaves it too, whatever was chosen.
+        #expect(TodoSections(data(todos), now: now, calendar: calendar, isDawn: false) == sections)
     }
 
     /// Long enough to see the tick, a row stays where it is. So does one that is unticked.
     @Test func aRowWaitsBeforeItGoes() {
         let ticked = item("Pay", doneAt: at(12)), open = item("Call")
-        let before = TodoSections(data([ticked, open]), now: now, calendar: calendar, settling: [ticked.id, open.id])
+        let before = TodoSections(data([ticked, open]), now: now, calendar: calendar, settling: [ticked.id: now, open.id: now])
         #expect(before.today.map(\.title) == ["Pay"] && before.finished.map(\.title) == ["Call"])
+        // The page only turns to day once the last row has got there.
+        let other = item("Mail", doneAt: at(10))
+        #expect(!TodoSections(data([ticked, other]), now: now, calendar: calendar, settling: [ticked.id: now]).isDay)
+        #expect(TodoSections(data([ticked, other]), now: now, calendar: calendar).isDay)
         let after = TodoSections(data([ticked, open]), now: now, calendar: calendar)
         #expect(after.today.map(\.title) == ["Call"] && after.finished.map(\.title) == ["Pay"])
+    }
+
+    /// In the light the last one done is the first. One that is unticked has no such time any more, and still keeps its place until it goes.
+    @Test func anUntickedRowKeepsItsPlaceUntilItGoes() {
+        let first = item("Pay", doneAt: at(9)), last = item("Mail", doneAt: at(11)), unticked = item("Call")
+        let sections = TodoSections(data([first, last, unticked]), now: now, calendar: calendar, settling: [unticked.id: at(10)])
+        #expect(sections.finished.map(\.title) == ["Mail", "Call", "Pay"])
+    }
+
+    /// Someone can have finished to-dos thrown into the bin. A day on which all of them went there is done all the same.
+    @Test func doneAndThrownAwayCountsForTheDay() {
+        var data = data([item("Pay", doneAt: at(9)), item("Call")])
+        data.throwAway(data.todos[0].id, at: at(9))
+        #expect(!TodoSections(data, now: now, calendar: calendar).isDay, "one is left")
+        data.throwAway(data.todos[0].id, at: at(10))
+        #expect(TodoSections(data, now: now, calendar: calendar).isDay)
+        #expect(!TodoSections(data, now: at(12, day: 29), calendar: calendar).isDay, "only on that day")
+        #expect(!TodoSections(data, now: now, calendar: calendar, isDawn: false).isDay)
     }
 
     @Test func aListGoesOnceAllOfItIsTicked() {

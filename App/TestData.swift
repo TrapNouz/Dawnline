@@ -85,6 +85,18 @@ extension TestSupport {
             data.morning.lastAnswer = now
         }
 
+        if arguments.contains("-classic") { data.look = .classic }
+        // Three short tasks with four seconds between them, to see all of a routine.
+        if arguments.contains("-short") {
+            data.tasks = [RoutineTask(name: "Make the bed", symbol: "bed.double.fill", minutes: 1), RoutineTask(name: "Stretch", symbol: "figure.flexibility", minutes: 1),
+                          RoutineTask(name: "Breakfast", symbol: "fork.knife", minutes: 2)]
+            data.running.cooldown = 4
+        }
+        // Three to-dos and nothing else.
+        if arguments.contains("-few") {
+            data.todos = Array(data.todos.prefix(2)) + [TodoItem(title: "Buy flowers", symbol: "camera.macro", tint: .pink)]
+            data.lists = []
+        }
         if arguments.contains("-onePage") { data.editStyle = .page }
         // "-corners leaf" starts in that style.
         if let place = arguments.firstIndex(of: "-corners"), let style = arguments.dropFirst(place + 1).first.flatMap(CornerStyle.init) { data.corners = style }
@@ -103,6 +115,9 @@ extension TestSupport {
         if arguments.contains("-done") {
             data.routineResults = [data.finishedForToday(at: now, calendar: calendar)]
         }
+
+        // Twenty tasks, short and long.
+        if arguments.contains("-long") { data.tasks = (0..<20).map { step in RoutineTask(name: "Step \(step + 1)", symbol: data.tasks[step % data.tasks.count].symbol, minutes: [1, 5, 15, 2][step % 4]) } }
 
         if arguments.contains("-running"), let first = data.tasks.first {
             // A minute of water and one of cooldown, then 2:41 left of a five minute stretch.

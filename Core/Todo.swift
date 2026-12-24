@@ -222,21 +222,26 @@ public struct TodoSections: Equatable, Sendable {
     /// Lists outside any folder of which everything is ticked, when they lie in the light.
     public var finishedLists: [TodoList] = []
 
+    /// How many were done today and went to the bin right after that.
+    public var thrownAway = 0
+
     /// How many are still to be done today, items in lists included.
     public var openCount: Int {
         today.count { !$0.isDone } + folders.reduce(0) { $0 + $1.leftCount } + lists.reduce(0) { $0 + $1.entries.count - $1.doneCount }
     }
     /// How many were done today, and lie in the light.
     public var finishedCount: Int { finished.count + finishedLists.count }
-    /// Nothing is left for today, and something was done. Then all of the page is day.
-    public var isDay: Bool { finishedCount > 0 && openCount == 0 }
+    /// Nothing is left for today, and something was done. Then all of the page is day. One that was just ticked has to get there first.
+    public var isDay: Bool { finishedCount + thrownAway > 0 && openCount == 0 && today.isEmpty && folders.allSatisfy(\.items.isEmpty) }
 
     /// To-dos for later days wait in the Upcoming of their folder, or on the page when they have none or all of them are gathered there.
     /// Those finished on an earlier day are done, wherever they were.
     /// With the dawn look, what was ticked today leaves its place for the light. `settling` were ticked or unticked a moment ago and are about to go.
-    public init(_ data: AppData, now: Date, calendar: Calendar, settling: Set<UUID> = []) {
-        let isDawn = data.look == .dawn
-        func isLit(_ id: UUID, _ isDone: Bool) -> Bool { isDawn && isDone != settling.contains(id) }
+    /// With them is the time that gives them their place in the light.
+    /// `isDawn` is what was chosen in Settings, unless the page can't show it.
+    public init(_ data: AppData, now: Date, calendar: Calendar, settling: [UUID: Date] = [:], isDawn: Bool? = nil) {
+        let isDawn = isDawn ?? (data.look == .dawn)
+        func isLit(_ id: UUID, _ isDone: Bool) -> Bool { isDawn && isDone != (settling[id] != nil) }
         let start = calendar.startOfDay(for: now)
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
         folders = data.folders.map { FolderSection(folder: $0, items: [], lists: [], dueCount: 0) }
@@ -270,7 +275,14 @@ public struct TodoSections: Equatable, Sendable {
         }
         today.sort(by: Self.order)
         upcoming.sort(by: Self.order)
-        finished.sort { ($0.completedAt ?? .distantPast, $0.title) > ($1.completedAt ?? .distantPast, $1.title) }
+        func place(_ item: TodoItem) -> (Date, String) { (item.completedAt ?? settling[item.id] ?? .distantPast, item.title) }
+        finished.sort { place($0) > place($1) }
+        if isDawn {
+            thrownAway = data.bin.count {
+                if case .todo(let item) = $0.content, let completed = item.completedAt { return completed >= start && completed < tomorrow }
+                return false
+            }
+        }
         done.sort { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
     }
 

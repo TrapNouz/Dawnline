@@ -77,7 +77,7 @@ struct FolderGroup: View {
                     Button("Throw everything in the bin", role: .destructive) { withAnimation(.smooth) { model.removeFolder(folder.id, throwingAwayContents: true) } }
                 }
             } message: {
-                if (section.items + section.upcoming).contains(where: { $0.reminderID != nil }) {
+                if (section.items + section.upcoming + section.finished).contains(where: { $0.reminderID != nil }) {
                     Text("Throwing everything away also deletes its reminders from Apple's Reminders app.")
                 }
             }
@@ -116,7 +116,7 @@ struct FolderGroup: View {
     private var detail: String {
         if section.isEmpty { return "Empty" }
         if section.leftCount == 0 {
-            let now = section.items.isEmpty && section.lists.isEmpty && section.upcomingCount > 0 ? "Nothing today" : "All done"
+            let now = section.items.isEmpty && section.lists.isEmpty && section.finished.isEmpty && section.upcomingCount > 0 ? "Nothing today" : "All done"
             // Said once: in an open folder the row for it is right below.
             return section.upcomingCount == 0 || folder.isOpen && hasUpcoming ? now : "\(now), \(section.upcomingCount) upcoming"
         }

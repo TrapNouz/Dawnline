@@ -4,9 +4,17 @@ import DawnlineCore
 struct TodoScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var position: ScrollPosition
     @State private var showsAllDone = false
     @State private var visible = 0.0
+    /// What the line has passed: nothing, the tab bar, or the clock as well.
+    @State private var lit = 0
+    @Namespace private var rowSpace
+
+    /// The page from top to bottom. When everything is done, the line has gone past the top.
+    private enum Part { case ahead, line, done }
 
     /// `start` is how far down the page was when it was last left.
     init(start: Double) { _position = State(initialValue: start > 1 ? ScrollPosition(y: start) : ScrollPosition(edge: .top)) }
@@ -14,52 +22,126 @@ struct TodoScreen: View {
     var body: some View {
         // Reading the day makes the page sort itself again at midnight.
         let today = model.today
-        let sections = TodoSections(model.data, now: .now, calendar: model.calendar)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Today").font(.largeTitle.weight(.bold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
-                        Text(today.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.body).foregroundStyle(Palette.soft)
+        let isDawn = model.usesDawn(typeSize) && !isEmpty, sections = TodoSections(model.data, now: .now, calendar: model.calendar, settling: model.settling, isDawn: isDawn)
+        GeometryReader { geo in
+            ScrollView {
+                ZStack(alignment: .top) {
+                    if isDawn {
+                        nightAndDay(sections, today, geo).transition(.opacity)
+                    } else {
+                        VStack(alignment: .leading, spacing: 26) {
+                            header(today)
+                            if isEmpty { nothing } else { content(sections, isDawn: false) }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 24)
+                        .transition(.opacity)
                     }
-                    .padding(.leading, 16)
-                    .padding(.top, 12)
-                    Spacer(minLength: 8)
-                    if !isEmpty { SectionMenu().transition(.pop(reduceMotion)) }
                 }
-                .padding(.trailing, 4)
-                .padding(.top, 8)
-
-                if isEmpty {
-                    ContentUnavailableView {
-                        Label("Nothing to do yet", systemImage: "checklist")
-                    } description: {
-                        Text("Add a reminder, a to-do, a list or a folder.")
-                    } actions: {
-                        Button("Add a to-do") { model.sheet = .newTodo(folder: nil) }.buttonStyle(MorphButtonStyle(kind: .tonal, height: 52)).frame(width: 200)
-                    }
-                    .padding(.top, 60)
-                    .transition(.settle(reduceMotion))
-                } else {
-                    content(sections)
-                }
+                .coordinateSpace(.named(RisesWhenOpened.page))
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 24)
-            .coordinateSpace(.named(RisesWhenOpened.page))
-        }
-        .scrollPosition($position)
-        .onGeometryChange(for: Double.self) { $0.size.height } action: { visible = $0 }
-        .onChange(of: model.opened) { show(model.opened) }
-        .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in model.todoScroll = y }
-        .scrollIndicators(.hidden)
-        .coversStatusBar()
-        .background {
-            Palette.page
-                .overlay(alignment: .top) { LinearGradient(colors: [Palette.skyTop, Palette.page], startPoint: .top, endPoint: .bottom).frame(height: 320) }
+            .scrollPosition($position)
+            .onGeometryChange(for: Double.self) { $0.size.height } action: { visible = $0 }
+            .onChange(of: model.opened) { show(model.opened) }
+            .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in model.todoScroll = y }
+            .scrollIndicators(.hidden)
+            .coversStatusBar()
+            .environment(\.colorScheme, isDawn ? (lit > 1 ? .light : .dark) : scheme)
+            .background {
+                ZStack {
+                    if isDawn { NightSky() } else {
+                        Palette.page.overlay(alignment: .top) { LinearGradient(colors: [Palette.skyTop, Palette.page], startPoint: .top, endPoint: .bottom).frame(height: 320) }
+                    }
+                }
                 .ignoresSafeArea()
+            }
         }
     }
+
+    private func header(_ today: Date) -> some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Today").font(.largeTitle.weight(.bold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
+                Text(today.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.body).foregroundStyle(Palette.soft)
+            }
+            .padding(.leading, 16)
+            .padding(.top, 12)
+            Spacer(minLength: 8)
+            if !isEmpty { SectionMenu().transition(.pop(reduceMotion)) }
+        }
+        .padding(.trailing, 4)
+        .padding(.top, 8)
+    }
+
+    private var nothing: some View {
+        ContentUnavailableView {
+            Label("Nothing to do yet", systemImage: "checklist")
+        } description: {
+            Text("Add a reminder, a to-do, a list or a folder.")
+        } actions: {
+            Button("Add a to-do") { model.sheet = .newTodo(folder: nil) }.buttonStyle(MorphButtonStyle(kind: .tonal, height: 52)).frame(width: 200)
+        }
+        .padding(.top, 60)
+        .transition(.settle(reduceMotion))
+    }
+
+    // MARK: Night and day
+
+    /// What is still to do lies in the night, and what was done today in the light below the line. The line climbs with every tick.
+    private func nightAndDay(_ sections: TodoSections, _ today: Date, _ geo: GeometryProxy) -> some View {
+        let isDay = sections.isDay, bar = Double(geo.frame(in: .global).maxY) + 18
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(isDay ? [Part.line, .ahead, .done] : [.ahead, .line, .done], id: \.self) { part in
+                switch part {
+                case .ahead:
+                    VStack(alignment: .leading, spacing: 26) {
+                        header(today)
+                        content(sections, isDawn: true)
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(maxWidth: .infinity, maxHeight: isDay ? .infinity : nil, alignment: .topLeading)
+                    .environment(\.colorScheme, isDay ? .light : .dark)
+                    .environment(\.isNightSky, !isDay)
+                case .line:
+                    DawnEdge(isDay: isDay, isSoft: scheme == .dark, count: sections.finishedCount + sections.thrownAway)
+                        .onGeometryChange(for: Int.self) { edge in
+                            let y = Double(edge.frame(in: .global).maxY) - DawnEdge.foot
+                            return y > bar ? 0 : y > 40 ? 1 : 2
+                        } action: { now in
+                            withAnimation(.smooth(duration: 0.3)) { (lit, model.barIsLit) = (now, now > 0) }
+                        }
+                        .zIndex(-1)
+                case .done:
+                    inTheLight(sections)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 20)
+                        .environment(\.colorScheme, .light)
+                }
+            }
+        }
+        .frame(minHeight: geo.size.height, alignment: .top)
+        .environment(\.rowSpace, reduceMotion ? nil : rowSpace)
+    }
+
+    /// What was done today, the last one first. Below it, folded, what was done before.
+    private func inTheLight(_ sections: TodoSections) -> some View {
+        let showsOld = model.data.todoView.shows(.done) && !sections.done.isEmpty
+        return VStack(alignment: .leading, spacing: 14) {
+            if !sections.finished.isEmpty {
+                Rows {
+                    ForEach(Array(sections.finished.enumerated()), id: \.element.id) { index, item in
+                        TodoRow(item: item, index: index, count: sections.finished.count, folder: home(of: item)).transition(.flight(reduceMotion))
+                    }
+                }
+                .transition(.flight(reduceMotion))
+            }
+            ForEach(sections.finishedLists) { ListGroup(list: $0).transition(.settle(reduceMotion)) }
+            if showsOld { finishedBefore(sections) }
+        }
+        .padding(.top, sections.finishedCount == 0 && !showsOld ? 0 : 6)
+    }
+
+    private func home(of item: TodoItem) -> TodoFolder? { item.folderID.flatMap { id in model.data.folders.first { $0.id == id } } }
 
     /// Moves the page up when what was opened goes on behind the tab bar.
     private func show(_ opened: CGRect?) {
@@ -69,12 +151,17 @@ struct TodoScreen: View {
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.5)) { position.scrollTo(y: y) }
     }
 
-    private var isEmpty: Bool { model.data.todos.isEmpty && model.data.lists.isEmpty && model.data.folders.isEmpty }
+    private var isEmpty: Bool { !model.hasTodos }
 
-    @ViewBuilder private func content(_ sections: TodoSections) -> some View {
+    // MARK: What is on it
+
+    @ViewBuilder private func content(_ sections: TodoSections, isDawn: Bool) -> some View {
         let view = model.data.todoView
-        let shown = TodoPart.allCases.filter { view.shows($0) && sections.has($0) }
-        if shown.isEmpty {
+        // With the dawn look, what was done before lies at the end of the page.
+        let shown = TodoPart.allCases.filter { view.shows($0) && sections.has($0) && !(isDawn && $0 == .done) }
+        if isDawn, sections.isDay {
+            Text(allDone).foregroundStyle(Palette.soft).padding(.horizontal, 16).transition(.settle(reduceMotion))
+        } else if shown.isEmpty, !isDawn || view.hidden.contains(where: sections.has) || sections.finishedCount == 0 {
             ContentUnavailableView {
                 Label("Nothing to show", systemImage: "eye.slash")
             } description: {
@@ -103,27 +190,35 @@ struct TodoScreen: View {
         }
         if shown.contains(.lists) { ForEach(sections.lists) { list in ListGroup(list: list).transition(.settle(reduceMotion)) } }
         if shown.contains(.upcoming) { UpcomingFolder(items: sections.upcoming).transition(.settle(reduceMotion)) }
-        if shown.contains(.done) {
-            VStack(alignment: .leading, spacing: 10) {
-                FoldingTitle(title: "Done", count: sections.done.count, isOpen: model.showsDone) { model.showsDone.toggle() }.zIndex(1)
-                if model.showsDone {
-                    // Months of finished to-dos at once would hold the page up.
-                    let isCut = sections.done.count > 30 && !showsAllDone
-                    VStack(spacing: 10) {
-                        rows(isCut ? Array(sections.done.prefix(20)) : sections.done)
-                        if isCut {
-                            Button("Show all \(sections.done.count)") { withAnimation(.smooth) { showsAllDone = true } }
-                                .buttonStyle(MorphButtonStyle(kind: .tonal, height: 48))
-                                .frame(width: 180)
-                                .transition(.settle(reduceMotion))
-                        }
-                    }
-                    .transition(.unfold(0, reduceMotion: reduceMotion))
-                }
-            }
-            .risesWhenOpened(model.showsDone)
-            .transition(.settle(reduceMotion))
+        if shown.contains(.done) { finishedBefore(sections).transition(.settle(reduceMotion)) }
+    }
+
+    private var allDone: LocalizedStringKey {
+        switch model.dayPart {
+        case .morning, .afternoon: "All done. Enjoy your day."
+        case .evening: "All done. Enjoy your evening."
         }
+    }
+
+    private func finishedBefore(_ sections: TodoSections) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            FoldingTitle(title: "Done", count: sections.done.count, isOpen: model.showsDone) { model.showsDone.toggle() }.zIndex(1)
+            if model.showsDone {
+                // Months of finished to-dos at once would hold the page up.
+                let isCut = sections.done.count > 30 && !showsAllDone
+                VStack(spacing: 10) {
+                    rows(isCut ? Array(sections.done.prefix(20)) : sections.done)
+                    if isCut {
+                        Button("Show all \(sections.done.count)") { withAnimation(.smooth) { showsAllDone = true } }
+                            .buttonStyle(MorphButtonStyle(kind: .tonal, height: 48))
+                            .frame(width: 180)
+                            .transition(.settle(reduceMotion))
+                    }
+                }
+                .transition(.unfold(0, reduceMotion: reduceMotion))
+            }
+        }
+        .risesWhenOpened(model.showsDone)
     }
 
     private func rows(_ items: [TodoItem]) -> some View {
@@ -137,6 +232,8 @@ struct TodoScreen: View {
 
 struct TodoRow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.isNightSky) private var isNight
+    @Environment(\.rowSpace) private var space
     let item: TodoItem
     let index: Int
     let count: Int
@@ -146,8 +243,34 @@ struct TodoRow: View {
     var namesDay = true
     /// True in Upcoming, where rows lie in a tile themselves.
     var isInside = false
+    /// Only to look at: the same row in other colours, on top of the real one.
+    var isPicture = false
 
     var body: some View {
+        if isPicture { row } else {
+            row
+                .opensPage(item.id.uuidString, fill: isInside ? Palette.quiet : Palette.tile)
+                // In the night, a tick turns its row to day. Then it goes there.
+                .overlay { if isNight, item.isDone { lit.transition(.asymmetric(insertion: AnyTransition(FromTick()), removal: .opacity)) } }
+                .flies(item.id, in: space)
+                .tracksPlace(of: item.id, in: model.trash)
+                .sensoryFeedback(.success, trigger: item.isDone) { _, done in done }
+                .contextMenu {
+                    Button("Edit", systemImage: "pencil") { model.sheet = .editTodo(item) }
+                    Button("Delete", systemImage: "trash", role: .destructive) { model.throwAway(item.id) }
+                }
+        }
+    }
+
+    private var lit: some View {
+        TodoRow(item: item, index: 0, count: 1, folder: folder, namesDay: namesDay, isPicture: true)
+            .environment(\.colorScheme, .light)
+            .environment(\.isNightSky, false)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private var row: some View {
         HStack(spacing: 14) {
             Button { model.sheet = .editTodo(item) } label: {
                 HStack(spacing: 14) {
@@ -185,13 +308,6 @@ struct TodoRow: View {
         .padding(.trailing, 4)
         .padding(.vertical, 9)
         .tile(index, of: count, isDone: item.isDone, isInside: isInside, line: 72)
-        .opensPage(item.id.uuidString, fill: isInside ? Palette.quiet : Palette.tile)
-        .tracksPlace(of: item.id, in: model.trash)
-        .sensoryFeedback(.success, trigger: item.isDone) { _, done in done }
-        .contextMenu {
-            Button("Edit", systemImage: "pencil") { model.sheet = .editTodo(item) }
-            Button("Delete", systemImage: "trash", role: .destructive) { model.throwAway(item.id) }
-        }
     }
 
     private var isLate: Bool {
@@ -211,6 +327,26 @@ struct TodoRow: View {
         if item.repeats != .never { parts.append(item.repeats.label(for: due, calendar: model.calendar)) }
         if parts.isEmpty { return namesDay ? "Today" : nil }
         return parts.joined(separator: ", ")
+    }
+}
+
+/// The light spreads over a row from its tick.
+private struct FromTick: Transition {
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        let isOpen = phase.isIdentity
+        content.mask {
+            GeometryReader { geo in
+                let size = geo.size.width * 2.1
+                Circle().frame(width: size, height: size).scaleEffect(isOpen ? 1 : 0.02).position(x: geo.size.width - 30, y: geo.size.height / 2)
+            }
+        }
+    }
+}
+
+private extension View {
+    /// The same row in the night and in the day is one row that flies from one to the other.
+    @ViewBuilder func flies(_ id: UUID, in space: Namespace.ID?) -> some View {
+        if let space { matchedGeometryEffect(id: id, in: space) } else { self }
     }
 }
 

@@ -32,6 +32,8 @@ struct DawnlineApp: App {
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var pageSpace
     @State private var width: CGFloat = 400
@@ -113,6 +115,15 @@ struct RootView: View {
         .growsOutOf(sheet.id, in: reduceMotion || !sheet.hasOrigin ? nil : pageSpace)
     }
 
+    private func barScheme(isDawn: Bool) -> ColorScheme {
+        guard isDawn else { return scheme }
+        switch model.page {
+        case .routine: return model.isRunning ? (model.isEveningRun ? .dark : .light) : model.routineScheme ?? scheme
+        case .todo: return model.hasTodos ? (model.barIsLit ? .light : .dark) : scheme
+        case .journey: return scheme
+        }
+    }
+
     private func slide(_ page: AppModel.Page) -> AnyTransition { reduceMotion ? .opacity : AnyTransition(PageSlide(page: page, width: width)) }
 
     private var screens: some View {
@@ -126,15 +137,21 @@ struct RootView: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .safeAreaInset(edge: .bottom, spacing: 0) {
+            let isDawn = model.usesDawn(typeSize), isRunning = isDawn && model.page == .routine && model.isRunning
             BottomBar().background {
-                // The page fades out behind the bar, so that no half letters stick out beside it.
-                let ground = model.page == .todo ? Palette.page : Palette.ground
+                // The page fades out behind the bar, so that no half letters stick out beside it. A running routine has none there.
+                let ground = isDawn && model.page == .todo ? (!model.hasTodos ? Palette.page : !model.barIsLit ? DawnColors.nightPage : scheme == .dark ? DawnColors.softPage : DawnColors.dayPage) : model.page == .todo ? Palette.page : Palette.ground
+                if !isRunning {
                 LinearGradient(stops: [.init(color: ground.opacity(0), location: 0), .init(color: ground.opacity(0.9), location: 0.5), .init(color: ground, location: 1)], startPoint: .top, endPoint: .bottom)
                     .padding(.top, -26)
                     .ignoresSafeArea(edges: .bottom)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
+                    .transition(.opacity)
+                }
             }
+            // The bar has the colours of the ground it stands on.
+            .environment(\.colorScheme, barScheme(isDawn: isDawn))
         }
         // A keyboard here belongs to a card on top. What is behind it stays as it is.
         .ignoresSafeArea(.keyboard)

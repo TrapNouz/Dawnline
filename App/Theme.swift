@@ -31,6 +31,20 @@ enum Palette {
     static let waterEmpty = dynamic(0xD5D8E0, 0x3A3D45)
     static let skyTop = dynamic(0xCFE2FB, 0x1A2A40)
     static let dawnTop = dynamic(0xFFE6CC, 0x3A2616)
+
+    /// On the night sky of the to-do page, cards are a little blue.
+    static func onSky(_ color: Color, _ isNight: Bool) -> Color {
+        guard isNight else { return color }
+        return color == tile ? nightTile : color == quiet ? nightQuiet : color == sheet ? nightSheet : color
+    }
+    private static let nightTile = Color(uiColor: UIColor(hex: 0x1A2040)), nightQuiet = Color(uiColor: UIColor(hex: 0x272E54)), nightSheet = Color(uiColor: UIColor(hex: 0x2C345C))
+}
+
+extension EnvironmentValues {
+    /// True for what lies on the night sky of the to-do page.
+    @Entry var isNightSky = false
+    /// Joins a row to itself while it goes from the night to the day.
+    @Entry var rowSpace: Namespace.ID?
 }
 
 extension UIColor {
@@ -173,7 +187,7 @@ struct SkyView: View {
     }
 }
 
-private extension Sky.Phase {
+extension Sky.Phase {
     /// Light enough for dark text by day and by night. In dark mode it is the other way round.
     var colors: [Color] {
         switch self {
@@ -427,6 +441,8 @@ private struct StatusBarCover: ViewModifier {
 enum Motion {
     /// For what changes behind a closing sheet: it waits until there is something to see. The change itself is saved at once.
     static let behindSheet = Animation.smooth(duration: 0.45).delay(0.22)
+    /// Something ticked drops into the light, and the line makes room for it.
+    static let drop = Animation.spring(duration: 0.62, bounce: 0.14)
 }
 
 extension AnyTransition {
@@ -436,6 +452,8 @@ extension AnyTransition {
     static func settle(_ reduceMotion: Bool) -> AnyTransition { reduceMotion ? .opacity : .scale(scale: 0.93).combined(with: .opacity) }
     /// Something small that comes or goes on its own.
     static func pop(_ reduceMotion: Bool) -> AnyTransition { reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity) }
+    /// A row that comes flying is all there from the start. One that goes fades under the copy that flies away.
+    static func flight(_ reduceMotion: Bool) -> AnyTransition { reduceMotion ? .opacity : .asymmetric(insertion: .scale(scale: 1), removal: .opacity) }
 }
 
 /// Gives way a little under the finger.
