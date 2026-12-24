@@ -205,9 +205,10 @@ public struct DawnMoment: Sendable {
 
     private var waiting: [Mark] {
         let part = ease(1.35, Cue.go), spot = crystal
-        return [.light(.white, at: spot, radius: mix(118, 74, part), opacity: mix(0.6, 1, part), adds: false)]
-            + Solid.gem.marks(at: spot, size: mix(72, 24, part), turned: time * 0.85 + part * part * 6, leaning: 0.2, tilted: sin(time * 0.8) * 0.05, .ice, edge: 0.6)
-            + [.light(.white, at: spot, radius: 34 * part, opacity: part * 0.9, adds: false)]
+        var marks: [Mark] = [.light(.white, at: spot, radius: mix(118, 74, part), opacity: mix(0.6, 1, part), adds: false)]
+        marks += Solid.gem.marks(at: spot, size: mix(72, 24, part), turned: time * 0.85 + part * part * 6, leaning: 0.2, tilted: sin(time * 0.8) * 0.05, .ice, edge: 0.6)
+        marks.append(.light(.white, at: spot, radius: 34 * part, opacity: part * 0.9, adds: false))
+        return marks
     }
 
     private func rising(_ look: Look) -> [Mark] {
@@ -215,21 +216,29 @@ public struct DawnMoment: Sendable {
         let spot = Spot(195, mix(look.ground + 70, centre, part) + float), halo = Mark.light(RGB(0xFFF6DF), at: spot, radius: mix(90, 190, part) + sin(time * 1.8) * 8, opacity: 0.95, adds: false)
         guard time >= Cue.open else {
             // Closed still, and shaking more and more.
-            let shake = ease(Cue.open - 0.45, Cue.open) * 3, size = mix(34, 82, part)
-            return [halo] + Solid.gem.marks(at: Spot(spot.x + sin(time * 70) * shake, spot.y), size: size, turned: time * (1.2 + part * 3), leaning: 0.2, tilted: 0.03,
-                                            Solid.Look.ice.mixed(with: .dawn, by: ease(Cue.rise + 0.2, Cue.open)), edge: 0.6)
-                + [.light(.white, at: spot, radius: size * 1.5, opacity: ease(Cue.open - 0.5, Cue.open) * 0.95, adds: false)]
+            let shake = ease(Cue.open - 0.45, Cue.open) * 3, size = mix(34, 82, part), flash = ease(Cue.open - 0.5, Cue.open) * 0.95
+            let look = Solid.Look.ice.mixed(with: .dawn, by: ease(Cue.rise + 0.2, Cue.open))
+            var marks = [halo]
+            marks += Solid.gem.marks(at: Spot(spot.x + sin(time * 70) * shake, spot.y), size: size, turned: time * (1.2 + part * 3), leaning: 0.2, tilted: 0.03, look, edge: 0.6)
+            marks.append(.light(.white, at: spot, radius: size * 1.5, opacity: flash, adds: false))
+            return marks
         }
-        let open = Self.swing((time - Cue.open) * 1.5), out = Self.swing((time - Cue.open - 0.1) * 1.2)
-        return [halo] + moons(spot, out, front: false)
-            + Solid.gem.marks(at: spot, size: mix(82, 96, open), turned: time * 0.7 + 4, leaning: 0.2, tilted: sin(time * 0.7) * 0.04, .dawn, edge: 0.7)
-            + [.light(.white, at: spot, radius: 190, opacity: (1 - ease(Cue.open, Cue.open + 0.5)) * 0.95, adds: false)] + moons(spot, out, front: true)
+        let open = Self.swing((time - Cue.open) * 1.5), out = Self.swing((time - Cue.open - 0.1) * 1.2), flash = (1 - ease(Cue.open, Cue.open + 0.5)) * 0.95
+        var marks = [halo]
+        marks += moons(spot, out, front: false)
+        marks += Solid.gem.marks(at: spot, size: mix(82, 96, open), turned: time * 0.7 + 4, leaning: 0.2, tilted: sin(time * 0.7) * 0.04, .dawn, edge: 0.7)
+        marks.append(.light(.white, at: spot, radius: 190, opacity: flash, adds: false))
+        marks += moons(spot, out, front: true)
+        return marks
     }
 
     private func rays(_ part: Double) -> [Mark] {
         guard part > 0 else { return [] }
-        return (0..<16).map { index in
-            .ray(at: Spot(195, centre), angle: Double(index) * turn / 16 + time * 0.13, length: ((index % 2 == 0 ? 134 : 100) + sin(time * 2 + Double(index) * 1.7) * 12) * part * 1.25, width: 9.5, opacity: 0.8 * limit(part))
+        return (0..<16).map { index -> Mark in
+            let place = Double(index), long: Double = index % 2 == 0 ? 134 : 100
+            let swell = sin(time * 2 + place * 1.7) * 12
+            let length = (long + swell) * part * 1.25
+            return .ray(at: Spot(195, centre), angle: place * turn / 16 + time * 0.13, length: length, width: 9.5, opacity: 0.8 * limit(part))
         }
     }
 
@@ -240,8 +249,14 @@ public struct DawnMoment: Sendable {
             let angle = time * 1.25 + Double(moon) * turn / 3
             guard (sin(angle) > 0) == front else { return [] }
             func place(_ angle: Double) -> Spot { Spot(spot.x + cos(angle) * far, spot.y + (sin(angle) * 28 + 4) * 1.18 * part) }
-            let trail = (1..<9).map { Mark.light(RGB(0xFFF4D6), at: place(angle - Double($0) * 0.09), radius: (9 - Double($0) * 0.7) * 1.18, opacity: 0.2 * (1 - Double($0) / 9), adds: false) }
-            return trail + Solid.gem.marks(at: place(angle), size: mix(9, 15, (sin(angle) + 1) / 2) * 1.18 * limit(part), turned: time * 2 + Double(moon), leaning: 0.2, tilted: 0.2, .dawn, edge: 0.6)
+            var marks = (1..<9).map { step -> Mark in
+                let back = Double(step), radius = (9 - back * 0.7) * 1.18
+                return .light(RGB(0xFFF4D6), at: place(angle - back * 0.09), radius: radius, opacity: 0.2 * (1 - back / 9), adds: false)
+            }
+            // Larger when it is in front.
+            let size = mix(9, 15, (sin(angle) + 1) / 2) * 1.18 * limit(part)
+            marks += Solid.gem.marks(at: place(angle), size: size, turned: time * 2 + Double(moon), leaning: 0.2, tilted: 0.2, .dawn, edge: 0.6)
+            return marks
         }
     }
 

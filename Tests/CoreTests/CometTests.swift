@@ -85,7 +85,8 @@ private func areSound(_ marks: [Mark]) -> Bool {
 }
 
 @Suite struct DawnMomentTests {
-    @Test(arguments: [667.0 / 375 * 390, 874.0 / 402 * 390, 956.0 / 440 * 390]) func itEndsWithTheButtonOnEveryPhone(height: Double) {
+    /// The smallest iPhone, and the usual one: how high they are when they are drawn 390 wide.
+    @Test(arguments: [694.0, 848.0]) func itEndsWithTheButtonOnEveryPhone(height: Double) {
         var moment = DawnMoment(height: height), time = 0.0, most = 0
         #expect(moment.words == 0 && moment.button == 0)
         while moment.button < 1, time < 20 {
