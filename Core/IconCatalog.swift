@@ -31,6 +31,9 @@ public enum IconCatalog {
     public static let all: [CatalogIcon] = categories.flatMap(\.icons)
     private static let labels = Dictionary(all.map { ($0.symbol, $0.label) }, uniquingKeysWith: { first, _ in first })
 
+    /// Reads the whole list, which takes a moment the first time. Called ahead, so that no page has to wait for it.
+    public static func prepare() { _ = (match("water"), label("drop.fill")) }
+
     /// What VoiceOver reads for an icon.
     public static func label(_ symbol: String) -> String { labels[symbol] ?? symbol.replacingOccurrences(of: ".", with: " ") }
 

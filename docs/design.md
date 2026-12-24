@@ -10,11 +10,12 @@ Get moving in the morning without having to decide what comes next.
 ## What it does
 
 **Routine**
-- Tasks run in order. Each has a set time, and the screen counts down until the next task starts.
-- At zero the next task starts by itself. A task that was not marked done stays unfinished.
-- Done early: the rest of the time is free time. The next task can also be started right away.
-- "+1 min" pushes everything after it back. "Skip" starts the next task now.
-- Pause stops the clock, and with it every later start and notification. The page counts up how long the pause has lasted and says what is left of the task. A pause from the day before that lasted over 4 hours ends the run.
+- Tasks run in order. Each has a set time, and the screen counts it down.
+- Between two tasks there is a cooldown: 1 minute at first, 30 seconds to 30 minutes, or none. It starts when a task is done or its time is up, and then the next task starts by itself. A task that was not marked done stays unfinished.
+- Done early: the time that was left is gone. During a cooldown a minute can be added, or the next task started right away.
+- A new cooldown length counts from the next cooldown on. Totals, the end in Calendar and the clash warning include the cooldowns.
+- "+1 min" pushes everything after it back. "Skip" starts the next task now, without a cooldown.
+- Pause stops the clock, and with it every later start and notification. The page counts up how long the pause has lasted and says what is left of the task. A notification comes every 5 minutes until it goes on, for two hours at most (24 of the 64 iOS allows). Settings can switch that off. A pause from the day before that lasted over 4 hours ends the run.
 - Each task has a name, an icon, a length and the weekdays it runs on.
 - The run follows the clock, so it stays right while the phone is locked or the app is closed.
 - The sky follows the day: night, dawn, morning, day and dusk, with the sun from left to right between sunrise and sunset, then the moon in its real phase. The times are worked out from the city of the phone's time zone, so nothing asks for a location. While a routine runs, the sun or moon follows the task's time instead, and the sky stays that of the hour.
@@ -44,7 +45,7 @@ Bottles can also be added outside the routine, from the start screen.
 - To-dos added in Dawnline stay in Dawnline. Something put back from the bin comes back as Dawnline's own.
 
 **Apple's Calendar** (off by default)
-- Two switches: show events here, and add tasks there. Events are not saved in the app.
+- Three switches: show events here, add to-dos there, add the routine there. Events are not saved in the app.
 - Shows what is left of today: all-day events first, then by time. Declined and cancelled ones stay away.
 - When a routine started now would end after the next event begins, a line says so. It never moves or shortens the routine.
 - Tasks go one way, into a calendar of their own named Dawnline. No other calendar is ever written to.
@@ -104,7 +105,7 @@ Bottles can also be added outside the routine, from the start screen.
 - From Google: scalloped badges, a rippling progress line, tinted buttons that change shape when pressed, lists as connected tiles.
 - The sun moves along the horizon as the timer, and the sky brightens through the morning.
 - Follows light and dark mode, text size and Reduce Motion.
-- Motion: the routine is one page all along. Its words and buttons change in place, and the sun glides to where it belongs next. The two pages lie side by side. What changes behind a sheet waits until the sheet is out of the way. With Reduce Motion everything only fades.
+- Motion: the routine is one page all along. Its words and buttons change in place, and the sun glides to where it belongs next. The two pages lie side by side. What changes behind a page waits until the page is out of the way. Rows, cards and sections settle in and out, and what a switch turns on comes out from behind it. A page grows out of the button or row that opened it, fills the screen, and goes back in there when it is closed or pulled down. What it came from stays until then, even if the page made it needless. What opens from a menu or from another app slides up as a sheet. Pages that grow are never sheets: iOS lets those jump up when they are let go. iOS also hides what a page grows out of, and has had bugs where it stays hidden, so that is a barely visible copy behind the button, never the button itself. iOS doesn't find a copy that is quite clear. With Reduce Motion nothing grows: pages slide up, and the rest only fades.
 
 ## Approaches considered
 
@@ -116,6 +117,8 @@ Bottles can also be added outside the routine, from the start screen.
 
 - `Core/`: rules with no UI (run clock, repeats, water, reminder planning, saving). Tested on any machine with Swift.
 - `App/`: SwiftUI screens, notifications and the Shortcuts action. Built with the iOS 27 tools; also runs on the version before.
+- Nothing slow happens on the main thread: saving, planning notifications and merging the vault run in the background, one at a time, always with the latest state. iOS is asked for a little more time when the app is left.
+- A file iOS does not give out yet (before the first unlock) is waited for, never replaced.
 - Everything is stored in one JSON file on the phone, and in the two notes when a vault is connected. No account, no network. New values are optional in the file, so older files keep opening.
 
 ## Not in version 1

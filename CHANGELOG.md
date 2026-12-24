@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.5.0
+
+- A cooldown between tasks. Tapping Done no longer waits for the rest of the task's time: your cooldown starts, and then the next task. Choose how long in Settings or Edit routine, from 30 seconds to 30 minutes, or Off. It is 1 minute at first.
+- While a cooldown runs you can add a minute or start the next task right away. Skip still goes straight on.
+- When a task's time runs out, a notification says so and when the next one starts.
+- A paused routine reminds you every 5 minutes, for up to 2 hours, until you go on. Settings can switch that off.
+- Settings is a short list now that fits on one screen. Each row opens its own page, and Done closes them from anywhere.
+- Your to-dos and your routine are separate switches for Calendar, so one can go in without the other.
+- The length of a routine, on the start page and in Calendar, now counts the cooldowns.
+- Faster: saving, planning notifications and syncing with Obsidian happen in the background now. With repeating to-dos that were months old, every tap had to wait for them.
+- Smoother: rows, cards, sections and buttons settle into place when they appear and make room when they leave, on both pages and in every editor. With Reduce Motion they only fade.
+- Pages grow out of the button or row you tapped and fill the screen. Close them or pull them down, and they go back into it.
+- A long Done section shows the latest 20 first, with a button for all of them.
+- Opening the app clears its old routine notifications from the lock screen.
+- Fixed: a double tap on Done could also skip the cooldown, and one on Resume could finish the task.
+- Fixed: right after the iPhone restarts, iOS can keep files closed. Dawnline could then start empty and save over your tasks.
+- Fixed: a finished to-do that was given a new date stayed finished and never reminded you.
+- Fixed: a to-do saved after it went to the bin could end up in both places.
+- Fixed: late in the evening, a new to-do's date began at tomorrow. Adding a time to a day now begins at 9:00, not midnight.
+- Fixed: Settings did not say when Reminders needs your attention, and the start time page did not name profiles with a time of their own.
+- Fixed: a link from Calendar opened the app behind a page that was still open.
+
 ## 1.4.0
 
 - Packs: put your routines in a file and send it to anyone with Dawnline. Tapping a pack shows what is in it first; then its routines become profiles, join a routine you have, or replace one. Settings > Packs.

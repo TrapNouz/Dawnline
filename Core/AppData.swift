@@ -83,6 +83,7 @@ public struct AppData: Codable, Equatable, Sendable {
     public var todos: [TodoItem]
     public var lists: [TodoList]
     public var morning: MorningSettings
+    public var running = RunSettings()
     /// Shows ready-made routines on the start screen. Off until the person asks for it.
     public var suggestsPresets = false
     public var folders: [TodoFolder] = []
@@ -126,6 +127,7 @@ public struct AppData: Codable, Equatable, Sendable {
         todos = try values.decode([TodoItem].self, forKey: .todos)
         lists = try values.decode([TodoList].self, forKey: .lists)
         morning = try values.decode(MorningSettings.self, forKey: .morning)
+        running = try values.decodeIfPresent(RunSettings.self, forKey: .running) ?? RunSettings()
         suggestsPresets = try values.decodeIfPresent(Bool.self, forKey: .suggestsPresets) ?? false
         folders = try values.decodeIfPresent([TodoFolder].self, forKey: .folders) ?? []
         bin = try values.decodeIfPresent([BinItem].self, forKey: .bin) ?? []
@@ -146,6 +148,20 @@ public struct AppData: Codable, Equatable, Sendable {
     public func tasks(on date: Date, calendar: Calendar) -> [RoutineTask] {
         let weekday = calendar.component(.weekday, from: date)
         return tasks(in: profile(on: date, calendar: calendar).id).filter { $0.weekdays.contains(weekday) }
+    }
+
+    /// How long these take one after another, in seconds, with the cooldowns between them.
+    public func duration(of tasks: [RoutineTask]) -> TimeInterval {
+        tasks.reduce(0) { $0 + $1.duration } + Double(max(0, tasks.count - 1) * running.cooldown)
+    }
+
+    /// The same in minutes, rounded up.
+    public func minutes(of tasks: [RoutineTask]) -> Int { Int((duration(of: tasks) / 60).rounded(.up)) }
+
+    /// Also counts for a routine that is going, from its next cooldown on.
+    public mutating func setCooldown(_ seconds: Int) {
+        running.cooldown = max(0, seconds)
+        run?.cooldown = running.cooldown
     }
 
     /// Moves the run and repeating to-dos to where they should be now. Returns true when something changed.
@@ -186,10 +202,13 @@ public struct DataFile: Sendable {
     public let url: URL
     public init(url: URL) { self.url = url }
 
-    /// Nil when nothing was saved yet. A file that can't be read is set aside, never overwritten.
+    /// The file is there, but iOS does not give it out, such as before the phone was unlocked once. It may be fine later.
+    public struct Locked: Error {}
+
+    /// Nil when nothing was saved yet. A file that can't be understood is set aside, never overwritten.
     public func load() throws -> AppData? {
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-        let bytes = try Data(contentsOf: url)
+        guard let bytes = try? Data(contentsOf: url) else { throw Locked() }
         do {
             let decoder = JSONDecoder()
             decoder.dateDecodingStrategy = .custom { decoder in
@@ -201,10 +220,15 @@ public struct DataFile: Sendable {
             }
             return try decoder.decode(AppData.self, from: bytes)
         } catch {
-            let aside = url.deletingPathExtension().appendingPathExtension("unreadable-\(Int(Date().timeIntervalSince1970)).json")
-            try FileManager.default.moveItem(at: url, to: aside)
+            try setAside()
             throw error
         }
+    }
+
+    /// Keeps the file under another name, so a new one can be started.
+    public func setAside() throws {
+        let aside = url.deletingPathExtension().appendingPathExtension("unreadable-\(Int(Date().timeIntervalSince1970)).json")
+        try FileManager.default.moveItem(at: url, to: aside)
     }
 
     public func save(_ data: AppData) throws {

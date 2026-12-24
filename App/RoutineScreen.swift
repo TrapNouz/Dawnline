@@ -25,6 +25,8 @@ struct RoutineScreen: View {
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: run?.index) { _, new in new != nil }
         .sensoryFeedback(.impact(weight: .light), trigger: run?.isPaused ?? false)
+        // A tap on Done has its own.
+        .sensoryFeedback(.impact(weight: .medium), trigger: run?.isResting ?? false) { _, new in new && !(run.map { $0.finished.contains($0.current.id) } ?? false) }
         .sensoryFeedback(.success, trigger: run?.finished.count ?? 0) { old, new in new > old }
     }
 }
@@ -101,12 +103,20 @@ private struct RunTop: View {
 
     private var caption: String {
         guard let next = run.next else { return "until your routine ends" }
-        return run.isResting ? "free time until \(next.name) starts" : "until \(next.name) starts"
+        return run.isResting || run.cooldown == 0 ? "until \(next.name) starts" : "until your cooldown, then \(next.name)"
     }
 
     private var pausedCaption: String {
         let left = Self.clock(run.remaining(at: .now))
-        return run.isResting ? "\(left) of free time left" : "\(left) left for \(task.name)"
+        return run.isResting ? "\(left) left of your cooldown" : "\(left) left for \(task.name)"
+    }
+
+    private var title: String { run.isPaused ? "Paused" : run.isResting ? "Cooldown" : task.name }
+
+    private var symbol: String {
+        if run.isPaused { return "pause.fill" }
+        guard run.isResting else { return task.symbol }
+        return run.finished.contains(task.id) ? "checkmark" : "cup.and.saucer.fill"
     }
 
     var body: some View {
@@ -123,14 +133,14 @@ private struct RunTop: View {
                 }
             }
             Spacer(minLength: 8)
-            Badge(symbol: run.isPaused ? "pause.fill" : run.isResting ? "checkmark" : task.symbol, size: 64, scalloped: true, fill: Palette.ground.opacity(0.6), ink: Palette.ink)
+            Badge(symbol: symbol, size: 64, scalloped: true, fill: Palette.ground.opacity(0.6), ink: Palette.ink)
             ZStack {
-                Text(run.isPaused ? "Paused" : task.name)
+                Text(title)
                     .font(.title.weight(.semibold))
                     .foregroundStyle(Palette.ink)
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
-                    .id(run.isPaused ? nil : task.id)
+                    .id("\(title) \(run.index)")
                     .transition(.swap(reduceMotion))
             }
             .padding(.top, 10)
@@ -191,16 +201,17 @@ private struct RunBottom: View {
                 .accessibilityIdentifier("resume")
                 .transition(.swap(reduceMotion))
         } else if run.isResting {
-            Button { withAnimation(.smooth) { model.startNext(after: task.id) } } label: { Text("Start \(run.next?.name ?? "") now") }
-                .buttonStyle(MorphButtonStyle())
-                .accessibilityIdentifier("startNext")
-                .transition(.swap(reduceMotion))
+            HStack(spacing: 8) {
+                addMinute
+                Button("Start now") { withAnimation(.smooth) { model.startNext(after: task.id) } }
+                    .buttonStyle(MorphButtonStyle())
+                    .accessibilityLabel("Start \(run.next?.name ?? "") now")
+                    .accessibilityIdentifier("startNext")
+            }
+            .transition(.swap(reduceMotion))
         } else {
             HStack(spacing: 8) {
-                Button("+1 min") { withAnimation(.smooth) { model.addMinute(to: task.id) } }
-                    .buttonStyle(MorphButtonStyle(kind: .tonal))
-                    .accessibilityLabel("Add 1 minute")
-                    .frame(maxWidth: 104)
+                addMinute
                 Button("Done") { withAnimation(.smooth) { model.finish(task.id) } }
                     .buttonStyle(MorphButtonStyle())
                     .accessibilityIdentifier("done")
@@ -210,6 +221,15 @@ private struct RunBottom: View {
             }
             .transition(.swap(reduceMotion))
         }
+    }
+}
+
+private extension RunBottom {
+    var addMinute: some View {
+        Button("+1 min") { withAnimation(.smooth) { model.addMinute(to: task.id) } }
+            .buttonStyle(MorphButtonStyle(kind: .tonal))
+            .accessibilityLabel("Add 1 minute")
+            .frame(maxWidth: 104)
     }
 }
 
@@ -301,19 +321,20 @@ private struct SummaryBottom: View {
 
 private struct StartTop: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var result: RoutineResult? { model.routineResult }
 
     var body: some View {
         VStack(spacing: 6) {
             HStack {
-                if model.data.usesProfiles { ProfileMenu() }
+                if model.data.usesProfiles { ProfileMenu().transition(.pop(reduceMotion)) }
                 Spacer()
-                GlassIconButton(title: "Settings", symbol: "gearshape.fill") { model.sheet = .settings }
+                GlassIconButton(title: "Settings", symbol: "gearshape.fill") { model.sheet = .settings }.opensPage("settings", radius: 23)
             }
             Spacer(minLength: 40)
             if result != nil {
-                Badge(symbol: "checkmark", size: 64, scalloped: true, fill: Palette.ground.opacity(0.6), ink: Palette.ink).padding(.bottom, 4)
+                Badge(symbol: "checkmark", size: 64, scalloped: true, fill: Palette.ground.opacity(0.6), ink: Palette.ink).padding(.bottom, 4).transition(.pop(reduceMotion))
             }
             Text(title)
                 .multilineTextAlignment(.center)
@@ -347,39 +368,44 @@ private struct StartTop: View {
         }
         let tasks = model.todaysTasks
         guard !tasks.isEmpty else { return "Nothing planned for today" }
-        let minutes = tasks.reduce(0) { $0 + $1.minutes }
-        return "\(tasks.count) \(tasks.count == 1 ? "task" : "tasks"), \(minutes) min"
+        let hasBreaks = tasks.count > 1 && model.data.running.cooldown > 0
+        return "\(tasks.count) \(tasks.count == 1 ? "task" : "tasks"), \(model.data.minutes(of: tasks)) min\(hasBreaks ? " with cooldowns" : "")"
     }
 }
 
 private struct StartBottom: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
 
-    private var tasks: [RoutineTask] { model.todaysTasks }
     private var isDone: Bool { model.routineResult != nil }
-    private var water: (bottleML: Int, goal: Int)? {
+    private func water(in tasks: [RoutineTask]) -> (bottleML: Int, goal: Int)? {
         for task in tasks { if case .water(let bottleML, let goal) = task.kind { return (bottleML, goal) } }
         return nil
     }
 
     var body: some View {
+        let tasks = model.todaysTasks
         VStack(alignment: .leading, spacing: 28) {
-            if tasks.isEmpty {
-                Button("Add a task") { model.sheet = .newTask }.buttonStyle(MorphButtonStyle())
-            } else {
-                Button(isDone ? "Start again" : "Start") { withAnimation(.smooth(duration: 0.5)) { model.startRoutine() } }
-                    .buttonStyle(MorphButtonStyle(kind: isDone ? .tonal : .main))
-                    .accessibilityIdentifier("start")
+            ZStack {
+                if tasks.isEmpty {
+                    Button("Add a task") { model.sheet = .newTask }.buttonStyle(MorphButtonStyle()).transition(.swap(reduceMotion))
+                } else {
+                    Button(isDone ? "Start again" : "Start") { withAnimation(.smooth(duration: 0.5)) { model.startRoutine() } }
+                        .buttonStyle(MorphButtonStyle(kind: isDone ? .tonal : .main))
+                        .accessibilityIdentifier("start")
+                        .transition(.swap(reduceMotion))
+                }
             }
-            if !model.data.morning.reminds {
-                card("Set a start time", "Be told when your routine starts") { model.sheet = .settings }
+            if !model.data.morning.reminds || model.openPage == "startTime" {
+                card("Set a start time", "Be told when your routine starts") { model.sheet = .startTime }.opensPage("startTime").transition(.settle(reduceMotion))
             } else if model.notificationsBlocked {
                 card("Turn on notifications", "They are off, so your start time can't reach you") {
                     if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                 }
+                .transition(.settle(reduceMotion))
             }
-            if let water {
+            if let water = water(in: tasks) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Water").sectionTitle()
                     WaterDrops(bottleML: water.bottleML, goal: water.goal)
@@ -387,10 +413,11 @@ private struct StartBottom: View {
                         .padding(.vertical, 14)
                         .background(Palette.quiet.opacity(0.6), in: .rect(cornerRadius: 26))
                 }
+                .transition(.settle(reduceMotion))
             }
-            if !model.data.tasks(in: model.todaysProfile.id).isEmpty { taskList }
-            if !model.events.isEmpty { EventList() }
-            if model.data.suggestsPresets { PresetSuggestions() }
+            if !model.data.tasks(in: model.todaysProfile.id).isEmpty || model.openPage == "routine" { list(of: tasks).transition(.settle(reduceMotion)) }
+            if !model.events.isEmpty { EventList().transition(.settle(reduceMotion)) }
+            if model.data.suggestsPresets { PresetSuggestions().transition(.settle(reduceMotion)) }
         }
         .padding(.bottom, 8)
     }
@@ -413,12 +440,12 @@ private struct StartBottom: View {
         .buttonStyle(.press)
     }
 
-    private var taskList: some View {
+    private func list(of tasks: [RoutineTask]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Tasks").sectionTitle()
                 Spacer()
-                Button("Edit") { model.sheet = .routine }.font(.body.weight(.semibold)).frame(minHeight: 44).accessibilityIdentifier("editRoutine")
+                Button("Edit") { model.sheet = .routine }.font(.body.weight(.semibold)).frame(minHeight: 44).opensPage("routine", radius: 14).accessibilityIdentifier("editRoutine")
             }
             VStack(spacing: 3) {
                 ForEach(Array(tasks.enumerated()), id: \.element.id) { index, task in
@@ -434,6 +461,8 @@ private struct StartBottom: View {
                         .background(Palette.quiet.opacity(0.6), in: TileShape.make(index: index, count: tasks.count))
                     }
                     .buttonStyle(.press)
+                    .opensPage(task.id.uuidString, radius: 20)
+                    .transition(.settle(reduceMotion))
                 }
             }
         }

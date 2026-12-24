@@ -66,6 +66,12 @@ public struct TodoItem: Identifiable, Codable, Equatable, Sendable {
 
     public mutating func setDone(_ done: Bool, at now: Date) { completedAt = done ? now : nil }
 
+    /// Someone changed the date by hand. A finished one that is given a new date, today or later, is to be done again.
+    public mutating func reschedule(due newDue: Date?, hasTime newHasTime: Bool, repeats newRepeats: Repeat, now: Date, calendar: Calendar) {
+        if isDone, let newDue, newDue != due, newDue >= calendar.startOfDay(for: now) { completedAt = nil }
+        schedule(due: newDue, hasTime: newHasTime, repeats: newRepeats)
+    }
+
     mutating func update(from reminder: RemoteReminder) {
         title = reminder.title
         notes = reminder.notes
@@ -89,7 +95,15 @@ public struct TodoItem: Identifiable, Codable, Equatable, Sendable {
     public func nextDue(after date: Date, calendar: Calendar) -> Date? {
         guard repeats != .never, let due, let anchor else { return nil }
         let floor = max(calendar.startOfDay(for: due), calendar.startOfDay(for: date))
-        for step in 1...20_000 {
+        // Starts just before the date it looks for. Counting from the first one would take longer every day.
+        let passed = switch repeats {
+        case .never: 0
+        case .daily, .weekdays: calendar.dateComponents([.day], from: anchor, to: floor).day ?? 0
+        case .weekly: (calendar.dateComponents([.day], from: anchor, to: floor).day ?? 0) / 7
+        case .monthly: calendar.dateComponents([.month], from: anchor, to: floor).month ?? 0
+        }
+        let first = max(1, passed - 1)
+        for step in first...(first + 20) {
             let candidate: Date?
             switch repeats {
             case .never: return nil

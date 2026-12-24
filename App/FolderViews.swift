@@ -41,16 +41,6 @@ struct FolderGroup: View {
             }
         }
         .sensoryFeedback(.selection, trigger: folder.isOpen)
-        .confirmationDialog("Remove “\(folder.name)”?", isPresented: $confirmsRemove, titleVisibility: .visible) {
-            Button("Keep what's inside") { withAnimation(.smooth) { model.removeFolder(folder.id, throwingAwayContents: false) } }
-            if !section.isEmpty {
-                Button("Throw everything in the bin", role: .destructive) { withAnimation(.smooth) { model.removeFolder(folder.id, throwingAwayContents: true) } }
-            }
-        } message: {
-            if (section.items + section.upcoming).contains(where: { $0.reminderID != nil }) {
-                Text("Throwing everything away also deletes its reminders from Apple's Reminders app.")
-            }
-        }
     }
 
     private func unfold(_ index: Int) -> AnyTransition { .unfold(index, reduceMotion: reduceMotion) }
@@ -102,7 +92,19 @@ struct FolderGroup: View {
             Menu { menu } label: {
                 Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Palette.quietInk).dynamicTypeSize(...DynamicTypeSize.xxLarge).frame(width: 48, height: 52).contentShape(.rect)
             }
+            .opensPage(folder.id.uuidString, radius: 20)
             .accessibilityLabel("Options for \(folder.name)")
+            // Comes from the button that was tapped.
+            .confirmationDialog("Remove “\(folder.name)”?", isPresented: $confirmsRemove, titleVisibility: .visible) {
+                Button("Keep what's inside") { withAnimation(.smooth) { model.removeFolder(folder.id, throwingAwayContents: false) } }
+                if !section.isEmpty {
+                    Button("Throw everything in the bin", role: .destructive) { withAnimation(.smooth) { model.removeFolder(folder.id, throwingAwayContents: true) } }
+                }
+            } message: {
+                if (section.items + section.upcoming).contains(where: { $0.reminderID != nil }) {
+                    Text("Throwing everything away also deletes its reminders from Apple's Reminders app.")
+                }
+            }
         }
         .padding(.leading, 14)
         .padding(.vertical, 9)
@@ -132,6 +134,7 @@ struct FolderGroup: View {
         }
         .buttonStyle(.press(0.98))
         .tile(rowCount - 1, of: rowCount)
+        .opensPage("newTodo \(folder.id)", fill: Palette.tile)
     }
 
     private var detail: String {

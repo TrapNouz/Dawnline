@@ -2,9 +2,101 @@ import AppIntents
 import SwiftUI
 import DawnlineCore
 
+/// A short list that fits on one screen. Everything else is one tap further.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                NotificationsOff()
+                Section {
+                    row("Start time", "When your routine should begin", "bell.fill", .orange, value: Text(model.data.morning.reminds ? model.timeText(startMinutes) : "Off")) { StartTimePage() }
+                    row("Routine", "Cooldown, profiles and packs", "sunrise.fill", .orange) { RoutineSettings() }
+                    row("Bin", "Deleted to-dos and lists", "trash.fill", .green, value: Text("\(model.data.bin.count)")) { BinPage().closesSettings() }
+                }
+                Section {
+                    row("Connections", "Calendar, Reminders and Obsidian", "link", .violet, value: Text(connections)) { ConnectionsPage() }
+                    row("App icon", "Light, dark or glass", "app.fill", .blue, value: Text(AppIcon.current.title)) { AppIconPage().closesSettings() }
+                    row("About", "Version and privacy", "info", .gray) { AboutPage() }
+                }
+            }
+            .animation(.smooth, value: model.notificationsBlocked)
+            .settingsPage("Settings")
+        }
+    }
+
+    private var startMinutes: Int { model.todaysProfile.minutes ?? model.data.morning.minutes }
+
+    private var connections: String {
+        if model.eventsBlocked || model.remindersBlocked || model.vaultProblem != nil { return "Needs attention" }
+        let count = [model.data.events.isOn || model.data.events.addsTasks, model.data.reminders.isOn, model.data.vault != nil].filter { $0 }.count
+        return count == 0 ? "Off" : "\(count) on"
+    }
+
+    private func row(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, _ symbol: String, _ tint: Tint, value: Text? = nil, @ViewBuilder page: () -> some View) -> some View {
+        NavigationLink(destination: page()) {
+            HStack(spacing: 14) {
+                Badge(symbol: symbol, size: 40, fill: tint.fill, ink: tint.ink)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.body.weight(.medium)).foregroundStyle(Palette.ink)
+                    Text(detail).font(.subheadline).foregroundStyle(Palette.soft)
+                }
+                Spacer(minLength: 0)
+                if let value { value.foregroundStyle(Palette.soft).multilineTextAlignment(.trailing) }
+            }
+            .padding(.vertical, 2)
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+private extension View {
+    func settingsPage(_ title: LocalizedStringKey) -> some View {
+        navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .closesSettings()
+    }
+
+    /// For the pages that are also shown elsewhere, or have a title of their own.
+    func closesSettings() -> some View { toolbar { ToolbarItem(placement: .confirmationAction) { CloseButton() } } }
+}
+
+/// Closes the settings from any page, where `dismiss` would only go back.
+private struct CloseButton: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        Button { model.sheet = nil } label: { Label("Done", systemImage: "checkmark").foregroundStyle(Palette.onInk) }.tint(Palette.ink)
+    }
+}
+
+/// Only there when notifications can't come through.
+private struct NotificationsOff: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        if model.notificationsBlocked {
+            Section {
+                Button("Turn on notifications") {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                }
+            } footer: {
+                Text("Notifications are off for Dawnline, so reminders and task changes can't reach you while the phone is locked.")
+            }
+        }
+    }
+}
+
+private extension AppModel {
+    func setting<Value: Sendable>(_ path: WritableKeyPath<AppData, Value> & Sendable) -> Binding<Value> {
+        Binding(get: { self.data[keyPath: path] }, set: { new in self.change { $0[keyPath: path] = new } })
+    }
+}
+
+/// Also opened from the start page.
+struct StartTimePage: View {
+    @Environment(AppModel.self) private var model
 
     private var reminds: Binding<Bool> {
         Binding(get: { model.data.morning.reminds }, set: { on in
@@ -13,88 +105,102 @@ struct SettingsView: View {
         })
     }
 
-    private func setting<Value: Sendable>(_ path: WritableKeyPath<AppData, Value> & Sendable) -> Binding<Value> {
-        Binding(get: { model.data[keyPath: path] }, set: { new in model.change { $0[keyPath: path] = new } })
-    }
-
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Toggle("Start time", isOn: reminds.animation(.smooth)).accessibilityIdentifier("startTime")
-                    if model.data.morning.reminds {
-                        DatePicker("Time", selection: setting(\.morning.minutes).time(in: model.calendar), displayedComponents: .hourAndMinute)
-                        Toggle("Remind me every 2 minutes", isOn: setting(\.morning.repeats)).accessibilityIdentifier("repeats")
-                        Toggle("Start when I open the app", isOn: setting(\.morning.startsOnOpen)).accessibilityIdentifier("startsOnOpen")
-                    }
-                } footer: {
-                    Text(startText)
+        Form {
+            Section {
+                Toggle("Start time", isOn: reminds.animation(.smooth)).accessibilityIdentifier("startTime")
+                if model.data.morning.reminds {
+                    DatePicker("Time", selection: model.setting(\.morning.minutes).time(in: model.calendar), displayedComponents: .hourAndMinute)
+                    Toggle("Remind me every 2 minutes", isOn: model.setting(\.morning.repeats)).accessibilityIdentifier("repeats")
+                    Toggle("Start when I open the app", isOn: model.setting(\.morning.startsOnOpen)).accessibilityIdentifier("startsOnOpen")
                 }
-                if model.notificationsBlocked {
-                    Section {
-                        Button("Turn on notifications") {
-                            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
-                        }
-                    } footer: {
-                        Text("Notifications are off for Dawnline, so reminders and task changes can't reach you while the phone is locked.")
-                    }
-                }
-                Section {
-                    NavigationLink("Open by itself", destination: ShortcutGuide())
-                } footer: {
-                    Text("Use Apple's Shortcuts app to open Dawnline at a set time.")
-                }
-                Section("Customization") {
-                    NavigationLink { AppIconPage() } label: { LabeledContent("App icon") { Text(AppIcon.current.title) } }
-                }
-                Section {
-                    NavigationLink { ProfileList() } label: {
-                        // With an empty value VoiceOver would have no name for the row.
-                        if model.data.usesProfiles { LabeledContent("Profiles", value: model.todaysProfile.name) } else { Text("Profiles") }
-                    }
-                    NavigationLink("Ready-made routines", destination: PresetList())
-                    NavigationLink("Packs", destination: PackList())
-                    Toggle("Suggest routines", isOn: Binding(get: { model.data.suggestsPresets }, set: { on in withAnimation(.smooth) { model.change { $0.suggestsPresets = on } } }))
-                        .accessibilityIdentifier("suggestsPresets")
-                } header: {
-                    Text("Routine")
-                } footer: {
-                    Text("Shows ready-made routines on the start screen.")
-                }
-                Section("Connections") {
-                    NavigationLink { CalendarPage() } label: {
-                        LabeledContent("Calendar", value: model.eventsBlocked ? "Needs attention" : model.data.events.isOn || model.data.events.addsTasks ? "On" : "Off")
-                    }
-                    NavigationLink { RemindersPage() } label: { LabeledContent("Reminders", value: model.data.reminders.isOn ? "On" : "Off") }
-                    NavigationLink { ObsidianPage() } label: {
-                        LabeledContent("Obsidian", value: model.vaultProblem != nil ? "Needs attention" : model.data.vault?.name ?? "Off")
-                    }
-                }
-                Section("To-do") {
-                    NavigationLink { BinPage() } label: { LabeledContent("Bin", value: "\(model.data.bin.count)") }
-                }
-                Section("About") {
-                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
-                    Text("No account, no tracking. What you write stays on this iPhone, and in Calendar, Reminders or your Obsidian vault if you connect them.").foregroundStyle(Palette.soft)
-                }
+            } footer: {
+                Text(text)
             }
-            .animation(.smooth, value: model.notificationsBlocked)
-            .animation(.smooth, value: model.data.morning)
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } }
+            NotificationsOff()
+            Section {
+                NavigationLink("Open by itself", destination: ShortcutGuide().closesSettings())
+            } footer: {
+                Text("Use Apple's Shortcuts app to open Dawnline at a set time.")
+            }
         }
+        .animation(.smooth, value: model.notificationsBlocked)
+        .animation(.smooth, value: model.data.morning)
+        .settingsPage("Start time")
     }
-}
 
-extension SettingsView {
-    private var startText: String {
+    private var text: String {
         let morning = model.data.morning
         guard morning.reminds else { return "A notification tells you when your routine starts, on days that have tasks." }
         var text = "On days that have tasks, a notification tells you it's time. Tap it, and your routine starts."
         if morning.repeats { text += " It comes back every 2 minutes, for up to an hour, until you open Dawnline." }
         if morning.startsOnOpen { text += " Opening the app yourself starts it too, from an hour before until 4 hours after." }
+        for profile in model.data.allProfiles { if let minutes = profile.minutes { text += " \(profile.name) has its own start time: \(model.timeText(minutes))." } }
         return text
+    }
+}
+
+private struct RoutineSettings: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Form {
+            Section {
+                CooldownPicker()
+                Toggle("Remind me when paused", isOn: model.setting(\.running.remindsWhenPaused)).accessibilityIdentifier("remindsWhenPaused")
+            } footer: {
+                Text("The cooldown is the break between two tasks. While your routine is paused, a notification comes every 5 minutes, for up to 2 hours, until you go on.")
+            }
+            Section {
+                NavigationLink { ProfileList().closesSettings() } label: {
+                    // With an empty value VoiceOver would have no name for the row.
+                    if model.data.usesProfiles { LabeledContent("Profiles", value: model.todaysProfile.name) } else { Text("Profiles") }
+                }
+                NavigationLink("Packs", destination: PackList().closesSettings())
+                NavigationLink("Ready-made routines", destination: PresetList().closesSettings())
+            }
+            Section {
+                Toggle("Suggest routines", isOn: model.setting(\.suggestsPresets).animation(.smooth)).accessibilityIdentifier("suggestsPresets")
+            } footer: {
+                Text("Shows ready-made routines on the start screen.")
+            }
+        }
+        .settingsPage("Routine")
+    }
+}
+
+private struct ConnectionsPage: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Form {
+            Section {
+                NavigationLink { CalendarPage().closesSettings() } label: {
+                    LabeledContent("Calendar", value: model.eventsBlocked ? "Needs attention" : model.data.events.isOn || model.data.events.addsTasks ? "On" : "Off")
+                }
+                NavigationLink { RemindersPage().closesSettings() } label: { LabeledContent("Reminders", value: model.remindersBlocked ? "Needs attention" : model.data.reminders.isOn ? "On" : "Off") }
+                NavigationLink { ObsidianPage().closesSettings() } label: {
+                    LabeledContent("Obsidian", value: model.vaultProblem != nil ? "Needs attention" : model.data.vault?.name ?? "Off")
+                }
+            } footer: {
+                Text("Use Dawnline together with your other apps. Everything here is off until you switch it on.")
+            }
+        }
+        .settingsPage("Connections")
+    }
+}
+
+private struct AboutPage: View {
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+            } footer: {
+                Text("No account, no tracking. What you write stays on this iPhone, and in Calendar, Reminders or your Obsidian vault if you connect them.")
+            }
+        }
+        .settingsPage("About")
     }
 }
 

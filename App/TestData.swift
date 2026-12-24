@@ -78,15 +78,15 @@ extension TestSupport {
         }
 
         if arguments.contains("-running"), let first = data.tasks.first {
-            // Two minutes of water, then 2:41 left of a five minute stretch.
+            // A minute of water and one of cooldown, then 2:41 left of a five minute stretch.
             let begin = now.addingTimeInterval(-259)
-            data.run = RoutineRun(tasks: data.tasks, now: begin)
+            data.run = RoutineRun(tasks: data.tasks, cooldown: 60, now: begin)
             data.run?.markDone(first.id, at: begin.addingTimeInterval(60))
             data.run?.catchUp(to: now)
         }
-        if arguments.contains("-water") { data.run = RoutineRun(tasks: data.tasks, now: now.addingTimeInterval(-36)) }
-        // Six seconds left of the first task.
-        if arguments.contains("-ending") { data.run = RoutineRun(tasks: data.tasks, now: now.addingTimeInterval(-114)) }
+        if arguments.contains("-water") { data.run = RoutineRun(tasks: data.tasks, cooldown: 60, now: now.addingTimeInterval(-36)) }
+        // Six seconds left of the first task, and then a short cooldown.
+        if arguments.contains("-ending") { data.run = RoutineRun(tasks: data.tasks, cooldown: 4, now: now.addingTimeInterval(-114)) }
         return data
     }
 }

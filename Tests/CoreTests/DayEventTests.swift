@@ -50,10 +50,11 @@ private func event(_ title: String, _ start: Date, _ end: Date, isAllDay: Bool =
         done.setDone(true, at: at(8))
         var reminder = TodoItem(title: "From Reminders", due: at(0))
         reminder.reminderID = "1"
-        let data = AppData(todos: [
+        var data = AppData(todos: [
             TodoItem(title: "Dentist", notes: "Bring card", due: at(14, 30), hasTime: true), TodoItem(title: "Rent", due: at(11)),
             TodoItem(title: "Someday"), done, reminder, TodoItem(title: "Far away", due: at(9, day: 23).addingTimeInterval(90 * 86_400))
         ])
+        data.events.addsTodos = true
         let events = data.eventsForCalendar(now: at(9), calendar: calendar, within: window)
         #expect(events.map(\.title) == ["Dentist", "Rent"])
         #expect(events[0].start == at(14, 30))
@@ -68,16 +69,41 @@ private func event(_ title: String, _ start: Date, _ end: Date, isAllDay: Bool =
         // Wednesday and Friday.
         let stretch = RoutineTask(name: "Stretch", symbol: "s", minutes: 5, weekdays: [4, 6]), shower = RoutineTask(name: "Shower", symbol: "s", minutes: 10, weekdays: [4])
         var data = AppData(tasks: [stretch, shower], morning: MorningSettings(minutes: 6 * 60 + 45))
+        data.events.addsRoutine = true
         #expect(data.eventsForCalendar(now: at(9), calendar: calendar, within: window).isEmpty)
         data.morning.reminds = true
         let events = data.eventsForCalendar(now: at(9), calendar: calendar, within: window)
         #expect(events.count == 4)
         #expect(events[0].start == at(6, 45))
-        #expect(events[0].end == at(7))
+        #expect(events[0].end == at(7, 1), "with a minute of cooldown between the two")
         #expect(events[0].notes == "Stretch, 5 min\nShower, 10 min")
         #expect(events[1].start == at(6, 45, day: 25))
         #expect(events[1].end == at(6, 50, day: 25))
         #expect(Set(events.map(\.link)).count == 4)
+    }
+
+    @Test func theRoutineAndTheToDosAreSeparateChoices() {
+        var data = AppData(tasks: [RoutineTask(name: "Stretch", symbol: "s", minutes: 5)], todos: [TodoItem(title: "Rent", due: at(11))], morning: MorningSettings(minutes: 420, reminds: true))
+        func titles() -> Set<String> { Set(data.eventsForCalendar(now: at(9), calendar: calendar, within: window).map(\.title)) }
+        #expect(titles().isEmpty)
+        data.events.addsTodos = true
+        #expect(titles() == ["Rent"])
+        data.events.addsRoutine = true
+        #expect(titles() == ["Rent", "Morning routine"])
+        data.events.addsTodos = false
+        #expect(titles() == ["Morning routine"] && data.events.addsTasks)
+        data.events.stopAdding()
+        #expect(!data.events.addsTasks)
+    }
+
+    @Test func theOldSwitchForBothIsKept() throws {
+        func open(_ json: String) throws -> CalendarSettings { try JSONDecoder().decode(CalendarSettings.self, from: Data(json.utf8)) }
+        let old = try open(#"{"isOn":true,"addsTasks":true,"ownCalendar":"A","hiddenCalendars":["B"]}"#)
+        #expect(old.isOn && old.addsTodos && old.addsRoutine && old.ownCalendar == "A" && old.hiddenCalendars == ["B"])
+        #expect(try !open(#"{"isOn":false,"addsTasks":false,"hiddenCalendars":[]}"#).addsTasks)
+        var new = old
+        new.addsRoutine = false
+        #expect(try JSONDecoder().decode(CalendarSettings.self, from: JSONEncoder().encode(new)) == new)
     }
 
     @Test func dataSavedBeforeTheCalendarStillOpens() throws {

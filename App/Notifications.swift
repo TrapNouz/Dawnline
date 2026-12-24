@@ -11,24 +11,32 @@ enum Notifications {
         await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
     }
 
-    /// Once the app is open, the ones that asked for it are done.
-    static func clearMornings() async {
+    /// Once the app is open, the ones about the routine have been seen.
+    static func clearAnswered() async { await clear([NotificationPlan.morningPrefix, NotificationPlan.runPrefix]) }
+
+    private static func clear(_ prefixes: [String]) async {
         let center = UNUserNotificationCenter.current()
-        let old = await center.deliveredNotifications().map(\.request.identifier).filter { $0.hasPrefix(NotificationPlan.morningPrefix) }
+        let old = await center.deliveredNotifications().map(\.request.identifier).filter { id in prefixes.contains { id.hasPrefix($0) } }
         if !old.isEmpty { center.removeDeliveredNotifications(withIdentifiers: old) }
     }
 
-    static func replace(with plan: [PlannedNotification]) async {
+    /// Only touches what is different, so there is never a moment in which nothing is waiting.
+    /// Without an old plan, whatever iOS still has is compared by name, and everything is handed over again.
+    static func replace(_ old: [PlannedNotification]?, with plan: [PlannedNotification]) async {
         let center = UNUserNotificationCenter.current()
-        center.removeAllPendingNotificationRequests()
-        for item in plan {
+        let known = if let old { old.map(\.id) } else { await center.pendingNotificationRequests().map(\.identifier) }
+        let gone = Set(known).subtracting(plan.map(\.id))
+        if !gone.isEmpty { center.removePendingNotificationRequests(withIdentifiers: Array(gone)) }
+        let same = Dictionary((old ?? []).map { ($0.id, $0) }) { first, _ in first }
+        for item in plan where same[item.id] != item {
             let content = UNMutableNotificationContent()
             content.title = item.title
             content.body = item.body
             content.sound = .default
-            // Like Calendar's: a start time or a reminder should not wait for a summary or the end of a Focus.
+            // Like Calendar's: a start time, a reminder or a forgotten pause should not wait for a summary or the end of a Focus.
             // iOS treats it as a normal one in a build that is signed without that permission.
-            content.interruptionLevel = item.id.hasPrefix(NotificationPlan.runPrefix) ? .active : .timeSensitive
+            let isStep = item.id.hasPrefix(NotificationPlan.runPrefix) && !item.id.hasPrefix(NotificationPlan.pausedPrefix)
+            content.interruptionLevel = isStep ? .active : .timeSensitive
             let trigger: UNCalendarNotificationTrigger
             switch item.trigger {
             case .at(let date):

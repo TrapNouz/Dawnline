@@ -7,14 +7,14 @@ final class AppModel {
     enum Page { case routine, todo }
 
     enum Sheet: Identifiable {
-        case newTask, editTask(RoutineTask), routine, profiles, newTodo(folder: UUID?), editTodo(TodoItem), editList(TodoList), editFolder(TodoFolder), bin, preset(RoutinePreset), pack(OpenedPack), settings
+        case newTask, editTask(RoutineTask), routine, profiles, newTodo(folder: UUID?), editTodo(TodoItem), editList(TodoList), editFolder(TodoFolder), bin, preset(RoutinePreset), pack(OpenedPack), settings, startTime
         var id: String {
             switch self {
             case .newTask: "newTask"
             case .editTask(let task): task.id.uuidString
             case .routine: "routine"
             case .profiles: "profiles"
-            case .newTodo: "newTodo"
+            case .newTodo(let folder): folder.map { "newTodo \($0)" } ?? "newTodo"
             case .editTodo(let item): item.id.uuidString
             case .editList(let list): list.id.uuidString
             case .editFolder(let folder): folder.id.uuidString
@@ -22,6 +22,14 @@ final class AppModel {
             case .preset(let preset): preset.id
             case .pack(let opened): opened.id.uuidString
             case .settings: "settings"
+            case .startTime: "startTime"
+            }
+        }
+        /// False for what opens from a menu or from another app: there is no button it could grow out of.
+        var hasOrigin: Bool {
+            switch self {
+            case .profiles, .pack: false
+            default: true
             }
         }
     }
@@ -30,7 +38,10 @@ final class AppModel {
 
     private(set) var data: AppData
     var page: Page = .routine
-    var sheet: Sheet?
+    var sheet: Sheet? { didSet { followPage() } }
+    /// The page that is open, or still on its way back into its button. What it came from stays until then.
+    private(set) var openPage: String?
+    @ObservationIgnored private var pageTimer: Task<Void, Never>?
     /// Something the person should know, such as a failed save.
     var problem: String?
     /// Notifications are off for the app in iOS Settings.
@@ -72,10 +83,19 @@ final class AppModel {
     @ObservationIgnored private var vaultData: AppData?
     /// The app was opened and has not yet looked whether to start the routine.
     @ObservationIgnored private var isJustOpened = true
-    /// Items ticked a moment ago in a list that removes them, and until when they stay.
+    /// iOS does not give out the saved data yet. Nothing is shown or saved until it does.
+    private(set) var isLocked = false
+    @ObservationIgnored private var saveTask: Task<Void, Never>?
+    @ObservationIgnored private var needsSave = false
+    @ObservationIgnored private var needsPlan = false
+    @ObservationIgnored private var plansAll = false
+    @ObservationIgnored private var storeTimer: Task<Void, Never>?
+    /// When the buttons of the routine last changed places.
+    @ObservationIgnored private var lastStep = Date.distantPast
     /// How the to-do page was left, for when it is shown again.
     @ObservationIgnored var todoScroll = 0.0
     var showsDone = false
+    /// Items ticked a moment ago in a list that removes them, and until when they stay.
     @ObservationIgnored private var leaving: [UUID: Date] = [:]
     /// Changes at midnight, so whatever is sorted by day moves by itself while the app is open.
     private(set) var today = Calendar.current.startOfDay(for: .now)
@@ -100,10 +120,27 @@ final class AppModel {
         eventSource = AppleCalendar()
         do {
             data = try store.load() ?? AppData()
+        } catch is DataFile.Locked {
+            data = AppData()
+            isLocked = true
         } catch {
             data = AppData()
-            problem = "Your saved tasks could not be read, so Dawnline started fresh. The old file was kept."
+            problem = Self.startedFresh
         }
+    }
+
+    private static let startedFresh = "Your saved tasks could not be read, so Dawnline started fresh. The old file was kept."
+
+    /// iOS can start the app before the phone was unlocked once. The file is there, but closed until then.
+    private func unlock() {
+        guard isLocked, let file, UIApplication.shared.isProtectedDataAvailable else { return }
+        do {
+            data = try file.load() ?? AppData()
+        } catch {
+            if error is DataFile.Locked { try? file.setAside() }
+            problem = Self.startedFresh
+        }
+        isLocked = false
     }
 
     /// For the app tests: nothing is saved.
@@ -118,6 +155,8 @@ final class AppModel {
 
     /// `fromReminders` and `fromVault` mark what the other side already knows, so it is not sent back.
     func change(fromReminders: Bool = false, fromVault: Bool = false, _ edit: (inout AppData) -> Void) {
+        unlock()
+        guard !isLocked else { return }
         var copy = data
         edit(&copy)
         copy.renewMorning(since: data, at: .now, calendar: calendar)
@@ -140,6 +179,8 @@ final class AppModel {
 
     /// Called a few times a second while the app is open.
     func tick() {
+        unlock()
+        guard !isLocked else { return }
         let now = Date.now
         let day = calendar.startOfDay(for: now)
         if day != today { withAnimation(.smooth) { today = day } }
@@ -161,15 +202,39 @@ final class AppModel {
         var copy = data
         let hasNews = copy.refresh(now: now, calendar: calendar)
         guard copy.answerMorning(at: now, calendar: calendar) || hasNews else { return }
+        if copy.run?.index != data.run?.index || copy.run?.isResting != data.run?.isResting { lastStep = now }
         withAnimation(.smooth(duration: 0.5)) { data = copy }
         save()
         updateNotifications()
         updateCalendarSoon()
     }
 
+    /// Writes in the background, so a tap never waits for it. What changes meanwhile is written right after.
     private func save() {
         guard let file else { return }
-        do { try file.save(data) } catch { problem = "Your latest change could not be saved: \(error.localizedDescription)" }
+        needsSave = true
+        guard saveTask == nil else { return }
+        saveTask = Task {
+            while needsSave {
+                needsSave = false
+                let data = data
+                let failure = await Task.detached(priority: .userInitiated) { () -> String? in
+                    do { try file.save(data) } catch { return error.localizedDescription }
+                    return nil
+                }.value
+                if let failure { problem = "Your latest change could not be saved: \(failure)" }
+            }
+            saveTask = nil
+        }
+    }
+
+    /// Asks iOS for a little time to finish something when the app is left.
+    private func beforeSleep(_ work: @escaping @MainActor () async -> Void) {
+        let time = ExtraTime()
+        Task {
+            await work()
+            time.end()
+        }
     }
 
     // MARK: Routine
@@ -218,6 +283,12 @@ final class AppModel {
     func closed() {
         isJustOpened = true
         wasSentElsewhere = false
+        if saveTask != nil || syncTask != nil {
+            beforeSleep {
+                await self.saveTask?.value
+                await self.syncTask?.value
+            }
+        }
         finishVault()
         finishCalendar()
     }
@@ -225,13 +296,31 @@ final class AppModel {
     /// From a link in Calendar or a notification.
     func open(_ place: Page) {
         wasSentElsewhere = place == .todo
+        sheet = nil
         withAnimation(.smooth(duration: 0.4)) { page = place }
+    }
+
+    private func followPage() {
+        pageTimer?.cancel()
+        if let sheet { return openPage = sheet.id }
+        pageTimer = Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            if !Task.isCancelled { withAnimation(.smooth(duration: 0.4)) { openPage = nil } }
+        }
     }
 
     /// Someone opened a pack, here or in another app. Only shows it.
     func openPack(_ url: URL) {
         wasSentElsewhere = true
-        Task { sheet = .pack(OpenedPack(result: await PackFile.read(url))) }
+        Task {
+            let opened = OpenedPack(result: await PackFile.read(url))
+            // A page that fills the screen has to be gone before a sheet can come up.
+            if sheet?.hasOrigin == true {
+                sheet = nil
+                try? await Task.sleep(for: .milliseconds(700))
+            }
+            sheet = .pack(opened)
+        }
     }
 
     func add(_ pack: Pack, routines: Set<Int>, to target: PackTarget) {
@@ -261,20 +350,28 @@ final class AppModel {
         if let run, !run.isOver { return }
         let tasks = todaysTasks
         guard !tasks.isEmpty else { return }
+        lastStep = .now
         withAnimation(.smooth(duration: 0.5)) {
             change {
-                $0.run = RoutineRun(tasks: tasks, now: .now)
+                $0.run = RoutineRun(tasks: tasks, cooldown: $0.running.cooldown, now: .now)
                 $0.morning.lastStart = .now
             }
         }
         Task { await askForNotifications() }
     }
 
-    func finish(_ id: UUID) { change { $0.run?.markDone(id, at: .now) } }
-    func startNext(after id: UUID) { change { $0.run?.startNext(after: id, at: .now) } }
+    /// The next button comes where the last one was, so the second half of a double tap must not count as a tap on that one.
+    private func step(_ edit: (inout AppData) -> Void) {
+        guard Date.now.timeIntervalSince(lastStep) > 0.35 else { return }
+        lastStep = .now
+        change(edit)
+    }
+
+    func finish(_ id: UUID) { step { $0.run?.markDone(id, at: .now) } }
+    func startNext(after id: UUID) { step { $0.run?.startNext(after: id, at: .now) } }
     func addMinute(to id: UUID) { change { $0.run?.addMinute(to: id, at: .now) } }
-    func pauseRun() { change { $0.run?.pause(at: .now) } }
-    func resumeRun() { change { $0.run?.resume(at: .now) } }
+    func pauseRun() { step { $0.run?.pause(at: .now) } }
+    func resumeRun() { step { $0.run?.resume(at: .now) } }
     func closeRun() { change { $0.closeRun(at: .now, calendar: calendar) } }
 
     func saveTask(_ task: RoutineTask) {
@@ -300,7 +397,13 @@ final class AppModel {
         }
     }
 
-    func deleteTask(_ id: UUID) { withAnimation(Motion.behindSheet) { change { $0.tasks.removeAll { $0.id == id } } } }
+    /// From its editor: waits until the page is back in the task's row, so the row can be seen going.
+    func deleteTaskAfterClosing(_ id: UUID) {
+        Task {
+            try? await Task.sleep(for: .seconds(0.45))
+            withAnimation(.smooth(duration: 0.4)) { change { $0.tasks.removeAll { $0.id == id } } }
+        }
+    }
 
     // MARK: Water
 
@@ -317,16 +420,7 @@ final class AppModel {
     // MARK: To-do
 
     func saveTodo(_ item: TodoItem) {
-        change { data in
-            if let index = data.todos.firstIndex(where: { $0.id == item.id }) {
-                // It may have got its line in the vault while the editor was open.
-                let line = data.todos[index].vaultID
-                data.todos[index] = item
-                data.todos[index].vaultID = line
-            } else {
-                data.todos.append(item)
-            }
-        }
+        change { $0.save(item) }
         if item.reminds { Task { await askForNotifications() } }
     }
 
@@ -358,17 +452,7 @@ final class AppModel {
         }
     }
 
-    func saveList(_ list: TodoList) {
-        change { data in
-            if let index = data.lists.firstIndex(where: { $0.id == list.id }) {
-                let line = data.lists[index].vaultID
-                data.lists[index] = list
-                data.lists[index].vaultID = line
-            } else {
-                data.lists.append(list)
-            }
-        }
-    }
+    func saveList(_ list: TodoList) { change { $0.save(list) } }
 
     func toggle(_ entry: ListEntry, in list: TodoList) {
         change { data in
@@ -472,6 +556,17 @@ final class AppModel {
 
     // MARK: Calendar
 
+    /// Something changed in Calendar or Reminders. iCloud can say so many times in a row.
+    func storeChanged() {
+        storeTimer?.cancel()
+        storeTimer = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            Task { await syncReminders() }
+            Task { await refreshCalendar() }
+        }
+    }
+
     /// The calendar on this iPhone changed, or the app came to the front.
     func refreshCalendar() async {
         await updateCalendar(evenIfSame: true)
@@ -493,18 +588,21 @@ final class AppModel {
         data.events.isOn ? await eventSource.calendars().filter { $0.id != data.events.ownCalendar } : []
     }
 
-    func setAddsTasks(_ on: Bool) async {
-        if on {
+    func setAddsTasks(_ on: Bool) async { await setAdds(todos: on, routine: on) }
+
+    /// What goes into Dawnline's own calendar. With neither, the calendar goes too.
+    func setAdds(todos: Bool, routine: Bool) async {
+        if todos || routine {
             guard await eventSource.askForAccess() else {
                 eventsBlocked = true
                 return
             }
-            change { $0.events.addsTasks = true }
+            change { ($0.events.addsTodos, $0.events.addsRoutine) = (todos, routine) }
             await updateCalendar(evenIfSame: true)
         } else {
             let own = data.events.ownCalendar
             change {
-                $0.events.addsTasks = false
+                $0.events.stopAdding()
                 $0.events.ownCalendar = nil
             }
             // One that is still being written would put the events back.
@@ -559,11 +657,11 @@ final class AppModel {
                 change {
                     $0.events.ownCalendar = own
                     // Deleting the calendar is a clear no.
-                    if own == nil { $0.events.addsTasks = false }
+                    if own == nil { $0.events.stopAdding() }
                 }
             } catch {
                 writtenEvents = nil
-                if data.events.ownCalendar == nil { change { $0.events.addsTasks = false } }
+                if data.events.ownCalendar == nil { change { $0.events.stopAdding() } }
                 problem = "Your tasks could not be added to Calendar: \(error.localizedDescription)"
                 return
             }
@@ -590,7 +688,7 @@ final class AppModel {
         guard data.events.isOn || !events.isEmpty else { return }
         let left = data.events.isOn ? readEvents.left(at: now, calendar: calendar) : []
         if left != events { withAnimation(.smooth) { events = left } }
-        let next = left.firstClash(startingAt: now, minutes: todaysTasks.reduce(0) { $0 + $1.minutes })
+        let next = left.firstClash(startingAt: now, minutes: data.minutes(of: todaysTasks))
         if next != clash { withAnimation(.smooth) { clash = next } }
         if let eventsDay, eventsDay != calendar.startOfDay(for: now) {
             self.eventsDay = nil
@@ -666,8 +764,14 @@ final class AppModel {
                 let notes = found.notes, before = data
                 let isSame = notes.tasks == link.lastTasks && notes.routine == link.lastRoutine && notes.otherTasks.isEmpty && notes.otherRoutines.isEmpty
                 if !(isSame && before == vaultData) {
-                    var merged = before
-                    let new = VaultSync.merge(notes, into: &merged, now: .now, calendar: calendar)
+                    let calendar = calendar
+                    // Takes a moment with many to-dos, so not while the screen waits.
+                    let (new, merged) = await Task.detached(priority: .userInitiated) {
+                        var merged = before
+                        let new = VaultSync.merge(notes, into: &merged, now: .now, calendar: calendar)
+                        return (new, merged)
+                    }.value
+                    guard data.vault?.id == link.id else { return }
                     guard try await vault.write(new, replacing: notes, in: found.link) else { continue }
                     guard data.vault?.id == link.id else { return }
                     guard data == before else {
@@ -702,28 +806,20 @@ final class AppModel {
     /// When the app is left: writes the latest changes before iOS puts it to sleep.
     func finishCalendar() {
         guard data.events.addsTasks else { return }
-        let more = UIApplication.shared.beginBackgroundTask()
-        Task {
-            await updateCalendar()
-            UIApplication.shared.endBackgroundTask(more)
-        }
+        beforeSleep { await self.updateCalendar() }
     }
 
     /// The same for the vault.
     func finishVault() {
         guard data.vault != nil, data != vaultData else { return }
-        let more = UIApplication.shared.beginBackgroundTask()
-        Task {
-            await syncVault()
-            UIApplication.shared.endBackgroundTask(more)
-        }
+        beforeSleep { await self.syncVault() }
     }
 
     // MARK: Notifications
 
     func askForNotifications() async {
         guard !TestSupport.isSilent else { return }
-        notificationsBlocked = !(await Notifications.ask())
+        setBlocked(!(await Notifications.ask()))
         updateNotifications(force: true)
     }
 
@@ -732,27 +828,57 @@ final class AppModel {
         guard !TestSupport.isSilent else { return }
         // Something is waiting to be sent, but on a new iPhone nobody may have been asked yet.
         let isNeeded = data.hasSeenIntro && !NotificationPlan.make(for: data, now: .now, calendar: calendar).isEmpty
-        notificationsBlocked = isNeeded ? !(await Notifications.ask()) : await Notifications.isBlocked()
-        await Notifications.clearMornings()
+        setBlocked(isNeeded ? !(await Notifications.ask()) : await Notifications.isBlocked())
+        await Notifications.clearAnswered()
         updateNotifications(force: true)
     }
 
+    private func setBlocked(_ blocked: Bool) {
+        if blocked != notificationsBlocked { withAnimation(.smooth) { notificationsBlocked = blocked } }
+    }
+
+    /// Plans in the background, one at a time. `force` hands everything to iOS again, not only what is different.
     private func updateNotifications(force: Bool = false) {
         guard !TestSupport.isSilent else { return }
-        let plan = NotificationPlan.make(for: data, now: .now, calendar: calendar)
-        guard force || plan != lastPlan else { return }
-        lastPlan = plan
-        let previous = syncTask
+        needsPlan = true
+        if force { plansAll = true }
+        guard syncTask == nil else { return }
         syncTask = Task {
-            await previous?.value
-            guard plan == lastPlan else { return }
-            await Notifications.replace(with: plan)
+            while needsPlan {
+                needsPlan = false
+                let data = data, calendar = calendar
+                let plan = await Task.detached(priority: .userInitiated) { NotificationPlan.make(for: data, now: .now, calendar: calendar) }.value
+                // Something changed meanwhile: only the latest counts.
+                if needsPlan { continue }
+                let old = plansAll ? nil : lastPlan
+                plansAll = false
+                guard plan != old else { continue }
+                lastPlan = plan
+                await Notifications.replace(old, with: plan)
+            }
+            syncTask = nil
         }
     }
 
     func openNotification(_ id: String) {
         if id.hasPrefix(NotificationPlan.morningPrefix) { startRoutine() }
-        else if id.hasPrefix(NotificationPlan.runPrefix) { sheet = nil; open(.routine) }
-        else if id.hasPrefix(NotificationPlan.todoPrefix) { sheet = nil; open(.todo) }
+        else if id.hasPrefix(NotificationPlan.runPrefix) { open(.routine) }
+        else if id.hasPrefix(NotificationPlan.todoPrefix) { open(.todo) }
+    }
+}
+
+/// Time from iOS after the app is left. Given back when the work is done, or when iOS wants it back: keeping it would end the app.
+@MainActor
+private final class ExtraTime {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    init() {
+        id = UIApplication.shared.beginBackgroundTask { [weak self] in MainActor.assumeIsolated { self?.end() } }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }
