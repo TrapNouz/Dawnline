@@ -217,19 +217,41 @@ public struct TodoSections: Equatable, Sendable {
     /// Lists outside any folder.
     public var lists: [TodoList] = []
     public var folders: [FolderSection] = []
+    /// What was done today, the last one first, when it lies in the light.
+    public var finished: [TodoItem] = []
+    /// Lists outside any folder of which everything is ticked, when they lie in the light.
+    public var finishedLists: [TodoList] = []
+
+    /// How many are still to be done today, items in lists included.
+    public var openCount: Int {
+        today.count { !$0.isDone } + folders.reduce(0) { $0 + $1.leftCount } + lists.reduce(0) { $0 + $1.entries.count - $1.doneCount }
+    }
+    /// How many were done today, and lie in the light.
+    public var finishedCount: Int { finished.count + finishedLists.count }
+    /// Nothing is left for today, and something was done. Then all of the page is day.
+    public var isDay: Bool { finishedCount > 0 && openCount == 0 }
 
     /// To-dos for later days wait in the Upcoming of their folder, or on the page when they have none or all of them are gathered there.
     /// Those finished on an earlier day are done, wherever they were.
-    public init(_ data: AppData, now: Date, calendar: Calendar) {
+    /// With the dawn look, what was ticked today leaves its place for the light. `settling` were ticked or unticked a moment ago and are about to go.
+    public init(_ data: AppData, now: Date, calendar: Calendar, settling: Set<UUID> = []) {
+        let isDawn = data.look == .dawn
+        func isLit(_ id: UUID, _ isDone: Bool) -> Bool { isDawn && isDone != settling.contains(id) }
         let start = calendar.startOfDay(for: now)
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
         folders = data.folders.map { FolderSection(folder: $0, items: [], lists: [], dueCount: 0) }
         let places = Dictionary(data.folders.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
         for list in data.lists {
-            if let place = list.folderID.flatMap({ places[$0] }) { folders[place].lists.append(list) } else { lists.append(list) }
+            if let place = list.folderID.flatMap({ places[$0] }) { folders[place].lists.append(list) }
+            else if isLit(list.id, !list.entries.isEmpty && list.doneCount == list.entries.count) { finishedLists.append(list) }
+            else { lists.append(list) }
         }
         for item in data.todos {
             if let completed = item.completedAt, completed < start { done.append(item) }
+            else if isLit(item.id, item.isDone) {
+                finished.append(item)
+                if let place = item.folderID.flatMap({ places[$0] }) { folders[place].finished.append(item) }
+            }
             else if let place = item.folderID.flatMap({ places[$0] }) {
                 if let due = item.due, due >= tomorrow {
                     folders[place].upcoming.append(item)
@@ -248,6 +270,7 @@ public struct TodoSections: Equatable, Sendable {
         }
         today.sort(by: Self.order)
         upcoming.sort(by: Self.order)
+        finished.sort { ($0.completedAt ?? .distantPast, $0.title) > ($1.completedAt ?? .distantPast, $1.title) }
         done.sort { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
     }
 
