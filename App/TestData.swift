@@ -92,6 +92,11 @@ extension TestSupport {
                           RoutineTask(name: "Breakfast", symbol: "fork.knife", minutes: 2)]
             data.running.cooldown = 4
         }
+        // Two tasks of a minute and nothing in between, so that the light goes all the way in two minutes.
+        if arguments.contains("-quick") {
+            data.tasks = [RoutineTask(name: "Stretch", symbol: "figure.flexibility", minutes: 1), RoutineTask(name: "Breakfast", symbol: "fork.knife", minutes: 1)]
+            data.running.cooldown = 0
+        }
         // Three to-dos and nothing else.
         if arguments.contains("-few") {
             data.todos = Array(data.todos.prefix(2)) + [TodoItem(title: "Buy flowers", symbol: "camera.macro", tint: .pink)]

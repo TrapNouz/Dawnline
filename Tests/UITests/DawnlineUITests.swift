@@ -791,6 +791,32 @@ final class DawnlineUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 2)
     }
 
+    /// The light all the way up, for a film that runs faster than the clock.
+    func testMotionOfAWholeRoutine() {
+        launch("-motion", "-quick")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        for button in ["start", "done"] {
+            app.buttons[button].tap()
+            Thread.sleep(forTimeInterval: 50)
+        }
+        XCTAssertTrue(app.buttons["done"].exists, "the last task must still be running")
+        app.buttons["done"].tap()
+        shows("Routine complete")
+        Thread.sleep(forTimeInterval: 3)
+    }
+
+    /// A dark iPhone in the evening: what is ticked drops into lamplight.
+    func testMotionOfTheLamplight() {
+        launch("-motion", "-todo", "-few", "-dark", "-hour", "21")
+        XCTAssertTrue(done("Call the dentist").waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        for title in ["Return the parcel", "Call the dentist", "Buy flowers"] {
+            done(title).tap()
+            Thread.sleep(forTimeInterval: 2)
+        }
+    }
+
     func testMotionOfTheEvening() {
         launch("-motion", "-short", "-hour", "21")
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
