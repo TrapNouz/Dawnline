@@ -18,8 +18,10 @@ struct TaskDeckLayer: View {
         ZStack {
             if let open {
                 Rectangle()
-                    .fill(.ultraThinMaterial)
-                    .overlay { Color.black.opacity(0.22) }
+                    .fill(.regularMaterial)
+                    // Takes the dark buttons of the page away, which would be smudges behind the card.
+                    .overlay { Palette.page.opacity(0.35) }
+                    .overlay { Color.black.opacity(0.14) }
                     .ignoresSafeArea()
                     .onTapGesture(perform: close)
                     .accessibilityHidden(true)
@@ -58,14 +60,19 @@ private struct TaskDeck: View {
     let close: () -> Void
     /// Those it was opened with. A task that no longer belongs to today must not vanish while it is being changed.
     private let ids: [UUID]
-    @State private var current: UUID?
+    private let first: UUID
+    /// The card in the middle. Nil until the cards are laid out: iOS doesn't scroll to one before that.
+    @State private var scrolledTo: UUID?
     @State private var isTyping = false
+    @Namespace private var stripSpace
 
     init(start: OpenTask, close: @escaping () -> Void) {
         self.close = close
         ids = start.ids
-        _current = State(initialValue: start.id)
+        first = start.id
     }
+
+    private var current: UUID { scrolledTo ?? first }
 
     var body: some View {
         let byID = Dictionary(model.data.tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -80,6 +87,7 @@ private struct TaskDeck: View {
             .frame(maxWidth: .infinity)
         }
         .animation(.smooth(duration: 0.25), value: isTyping)
+        .task { if scrolledTo == nil { scrolledTo = first } }
         .sensoryFeedback(.selection, trigger: current)
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape, close)
@@ -87,7 +95,7 @@ private struct TaskDeck: View {
 
     private func cards(_ tasks: [RoutineTask], _ place: Int, room: CGFloat) -> some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 ForEach(Array(tasks.enumerated()), id: \.element.id) { index, task in
                     card(task, at: index, among: tasks, room: room, isNear: abs(index - place) <= 1)
                         .modifier(CardTilt())
@@ -96,9 +104,11 @@ private struct TaskDeck: View {
             }
             .scrollTargetLayout()
         }
-        .contentMargins(.horizontal, 26, for: .scrollContent)
+        .contentMargins(.horizontal, tasks.count > 1 ? 34 : 24, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
-        .scrollPosition(id: $current, anchor: .center)
+        // All cards are equally wide, so this is exactly the one that was tapped.
+        .defaultScrollAnchor(UnitPoint(x: tasks.count > 1 ? CGFloat(place) / CGFloat(tasks.count - 1) : 0.5, y: 0.5), for: .initialOffset)
+        .scrollPosition(id: $scrolledTo, anchor: .center)
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
         .scrollDisabled(tasks.count < 2)
@@ -112,7 +122,7 @@ private struct TaskDeck: View {
                 TaskCard(task: task, place: index + 1, count: tasks.count, room: room, isTyping: $isTyping) { delete(task, among: tasks) }
                     .allowsHitTesting(isFront)
                 // A tap on the edge of the next card brings it here, instead of changing something on it.
-                if !isFront { Color.clear.contentShape(.rect).onTapGesture { withAnimation(.smooth(duration: 0.4)) { current = task.id } } }
+                if !isFront { Color.clear.contentShape(.rect).onTapGesture { go(to: task.id) } }
             } else {
                 Color.clear.frame(height: 300)
             }
@@ -158,8 +168,14 @@ private struct TaskDeck: View {
         HStack(spacing: 2) {
             ForEach(tasks) { task in
                 let on = task.id == current
-                Button { withAnimation(.smooth(duration: 0.4)) { current = task.id } } label: {
-                    Badge(symbol: task.symbol, size: 46, scalloped: on, fill: on ? Palette.ink : .clear, ink: on ? Palette.onInk : Palette.ink).contentShape(.rect)
+                Button { go(to: task.id) } label: {
+                    Image(systemName: task.symbol)
+                        .font(.system(size: 19, weight: .medium))
+                        .foregroundStyle(on ? Palette.onInk : Palette.ink)
+                        .frame(width: 46, height: 46)
+                        // One badge that glides from task to task.
+                        .background { if on { ScallopShape(amount: 1).fill(Palette.ink).matchedGeometryEffect(id: "current", in: stripSpace) } }
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.press(0.88))
                 .accessibilityLabel(task.name)
@@ -169,14 +185,17 @@ private struct TaskDeck: View {
             }
         }
         .padding(7)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.32), value: current)
     }
+
+    private func go(to id: UUID) { withAnimation(.smooth(duration: 0.4)) { scrolledTo = id } }
 
     private func delete(_ task: RoutineTask, among tasks: [RoutineTask]) {
         let place = tasks.firstIndex { $0.id == task.id } ?? 0
         let next = place + 1 < tasks.count ? tasks[place + 1] : place > 0 ? tasks[place - 1] : nil
         if next == nil { close() }
         withAnimation(.smooth(duration: 0.35)) {
-            if let next { current = next.id }
+            if let next { scrolledTo = next.id }
             model.change { $0.tasks.removeAll { $0.id == task.id } }
         }
     }
@@ -191,7 +210,9 @@ private struct CardTilt: ViewModifier {
         content.scrollTransition(axis: .horizontal) { card, phase in
             let side = max(-1.0, min(1.0, phase.value)), away = abs(side)
             let size: CGFloat = isFlat ? 1 : 1 - 0.09 * away, turn: Double = isFlat ? 0 : -9 * side
-            return card.scaleEffect(size).rotation3DEffect(.degrees(turn), axis: (x: 0, y: 1, z: 0), perspective: 0.5).opacity(1 - 0.4 * away)
+            // Its near edge stays where it is, so that it can be seen beside the one in the middle.
+            let edge: UnitPoint = side > 0 ? .leading : .trailing
+            return card.scaleEffect(size, anchor: edge).rotation3DEffect(.degrees(turn), axis: (x: 0, y: 1, z: 0), anchor: edge, perspective: 0.5).opacity(1 - 0.35 * away)
         }
     }
 }
@@ -234,7 +255,7 @@ private struct TaskCard: View {
                 header
                 steps
                 CooldownChips(seconds: Binding(get: { model.data.cooldown(after: task) }, set: { new in model.change { $0.setCooldown(new, after: task.id) } }),
-                              note: place == count && count > 1 ? "Nothing comes after this one now, so it waits." : nil)
+                              note: place == count && count > 1 ? "This is your last task, so nothing waits after it for now." : nil)
                 // A task without a day would never come again, so the last one stays.
                 WeekdayPicker(weekdays: Binding(get: { task.weekdays }, set: { new in if !new.isEmpty { change { $0.weekdays = new } } }))
             }

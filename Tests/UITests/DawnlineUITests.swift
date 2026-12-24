@@ -266,6 +266,14 @@ final class DawnlineUITests: XCTestCase {
         task(name).tap()
         XCTAssertTrue(app.buttons["closeTasks"].waitForExistence(timeout: 5), "\(name) does not open")
         XCTAssertTrue(card(says: name))
+        isInTheMiddle(name)
+    }
+
+    /// The card with this name is really the one in front, not one beside the screen.
+    private func isInTheMiddle(_ name: String) {
+        let card = app.descendants(matching: .any)["cardName"].firstMatch
+        for _ in 0..<10 where abs(card.frame.midX - app.frame.midX) > 8 { Thread.sleep(forTimeInterval: 0.3) }
+        XCTAssertEqual(card.frame.midX, app.frame.midX, accuracy: 8, "\(name) is not in the middle")
     }
 
     private func closeCards() {
@@ -303,6 +311,7 @@ final class DawnlineUITests: XCTestCase {
         shot("G1 card of a water task")
         app.swipeLeft()
         XCTAssertTrue(card(says: "Stretch"), "a slide brings the next task")
+        isInTheMiddle("Stretch")
         XCTAssertTrue(cooldown("1 min").isSelected, "every task has its own cooldown")
         pick("5 min")
         shot("G2 card of a task")
@@ -316,6 +325,7 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["45 sec cooldown"].firstMatch.waitForExistence(timeout: 5))
         app.buttons["strip Breakfast"].firstMatch.tap()
         XCTAssertTrue(card(says: "Breakfast"))
+        isInTheMiddle("Breakfast")
         shot("G4 card of the last task")
         app.swipeRight()
         XCTAssertTrue(card(says: "Get dressed"))
@@ -529,6 +539,10 @@ final class DawnlineUITests: XCTestCase {
         app.swipeRight()
         Thread.sleep(forTimeInterval: 1.4)
         app.buttons["strip Drink water"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.6)
+        app.buttons["closeTasks"].tap()
+        Thread.sleep(forTimeInterval: 1.2)
+        task("Breakfast").tap()
         Thread.sleep(forTimeInterval: 1.6)
         app.buttons["closeTasks"].tap()
         Thread.sleep(forTimeInterval: 1.5)

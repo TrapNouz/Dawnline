@@ -461,3 +461,6 @@ extension View {
     public func containerRelativeFrame(_ a: Axis.Set, alignment: Alignment = .center) -> some View { AnyV() }
     public func scrollPosition<I: Hashable>(id: Binding<I?>, anchor: UnitPoint? = nil) -> some View { AnyV() }; public func scrollDisabled(_ b: Bool) -> some View { AnyV() }
 }
+public struct ScrollAnchorRole { public static let initialOffset = Self() }
+extension View { public func defaultScrollAnchor(_ a: UnitPoint?, for: ScrollAnchorRole) -> some View { AnyV() } }
+extension View { public func matchedGeometryEffect<I: Hashable>(id: I, in: Namespace.ID, isSource: Bool = true) -> some View { AnyV() } }

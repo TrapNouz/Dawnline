@@ -108,6 +108,7 @@ private struct EditPicture: View {
         .frame(width: Self.size.width, height: Self.size.height)
         .background(Palette.quiet)
         .clipShape(.rect(cornerRadius: 18, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.ink.opacity(0.12), lineWidth: 1) }
         .accessibilityHidden(true)
     }
 
