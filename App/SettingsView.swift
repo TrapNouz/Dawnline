@@ -50,7 +50,8 @@ struct SettingsView: View {
                 Spacer(minLength: 0)
                 if let value { value.foregroundStyle(Palette.soft).multilineTextAlignment(.trailing) }
             }
-            .padding(.vertical, 2)
+            // A little lower than iOS makes them, so that all of them fit on one screen.
+            .padding(.vertical, -4)
             .accessibilityElement(children: .combine)
         }
     }

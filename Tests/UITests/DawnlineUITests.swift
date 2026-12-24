@@ -941,6 +941,7 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         let last = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'About'")).firstMatch
         XCTAssertTrue(last.isHittable, "the list has to fit without scrolling")
+        XCTAssertLessThan(last.frame.maxY, app.frame.maxY - 20, "all of the last row has to be there")
         shot("13 settings")
         last.tap()
         XCTAssertTrue(app.navigationBars["About"].waitForExistence(timeout: 5))
@@ -1972,11 +1973,20 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Book the train"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Tomorrow"].exists)
         XCTAssertFalse(app.staticTexts["Pay rent"].exists, "that one waits in its folder")
-        // Ticked ahead of time, it stays for the day.
-        app.buttons["Mark Book the train done"].tap()
-        XCTAssertTrue(app.buttons["Mark Book the train not done"].waitForExistence(timeout: 5))
-        XCTAssertEqual(page.value as? String, "All done, open")
+        // Ticked ahead of time it drops into the light, and then nothing is left to wait for.
+        done("Book the train").tap()
+        XCTAssertTrue(undone("Book the train").waitForExistence(timeout: 5))
+        XCTAssertTrue(page.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(undone("Book the train").exists)
         shot("79 upcoming on the page")
+        // With the look of before it stays in there for the day.
+        launch("-todo", "-upcoming", "-dark", "-classic")
+        reach(page)
+        page.tap()
+        XCTAssertTrue(done("Book the train").waitForExistence(timeout: 5))
+        done("Book the train").tap()
+        XCTAssertTrue(undone("Book the train").waitForExistence(timeout: 5))
+        XCTAssertEqual(page.value as? String, "All done, open")
     }
 
     func testAllUpcomingInOnePlace() {
