@@ -73,6 +73,11 @@ extension TestSupport {
             data.morning.lastAnswer = now
         }
 
+        if let level {
+            let day = data.finishedForToday(at: now, calendar: calendar).day
+            data.journey = Journey(xp: (Journey.xp(toReach: level) + Journey.xp(toReach: level + 1)) / 2, streak: 6, day: day, paid: [.tasks: 24, .todos: 6, .streak: 10])
+        }
+
         if arguments.contains("-done") {
             data.routineResults = [data.finishedForToday(at: now, calendar: calendar)]
         }

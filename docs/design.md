@@ -125,6 +125,11 @@ Bottles can also be added outside the routine, from the start screen.
 - While the phone stays on, only the time that really went by counts, whatever the date was set to. That uses the time since the phone was switched on, which nobody can set. After a restart the date is believed again, so moving the date takes a restart for every single day, and the tasks still take their real time.
 - From level n to the next costs 20 + 17n, up to level 50 (21,805 XP): about a year for someone with five tasks on six days a week, and 219 days at the very fastest. After that every 1,900 XP adds a small crystal, and twelve of them make a sun.
 
+- The page shows the comet in its sky, the level, the way to the next one, days in a row and today's XP. The seven stages are in a row below; tapping one shows how it flies, also before it is reached.
+- The comet is drawn from simple shapes (`Core/CometArt.swift`). How it flies is in `Core/CometScene.swift`, how it jumps between the tabs in `Core/CometJump.swift`. The app only paints the shapes, so both can be tested and filmed without a Mac.
+- The jump takes the same time at every stage; only its strength grows. Dawn Crystal is calmer than Crystal and brings the light of dawn instead, because people switch tabs dozens of times a day.
+- The tab bar stands still between jumps, so it costs no battery. From Bright Comet on, a shine goes over the chosen tab every nine seconds.
+
 ## Structure
 
 - `Core/`: rules with no UI (run clock, repeats, water, reminder planning, saving). Tested on any machine with Swift.
@@ -135,4 +140,4 @@ Bottles can also be added outside the routine, from the start screen.
 
 ## Not in version 1
 
-Alarm sounds, streaks, widgets, Live Activities, syncing between devices, Android, Notion.
+Alarm sounds, widgets, Live Activities, syncing between devices, Android, Notion.

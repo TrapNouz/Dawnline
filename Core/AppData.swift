@@ -107,7 +107,7 @@ public struct AppData: Codable, Equatable, Sendable {
     /// Profiles chosen for one date, by day ("2027-05-27").
     public var profileDays: [String: UUID] = [:]
     /// XP and levels.
-    public internal(set) var journey = Journey()
+    public var journey = Journey()
 
     public init(tasks: [RoutineTask] = [], run: RoutineRun? = nil, water: [String: Int] = [:], todos: [TodoItem] = [],
                 lists: [TodoList] = [], morning: MorningSettings = MorningSettings()) {

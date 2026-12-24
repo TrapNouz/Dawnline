@@ -67,7 +67,14 @@ public struct Journey: Codable, Equatable, Sendable {
     private var clock: ClockReading?
     private var lastLook: Date?
 
-    public init(xp: Int = 0) { self.xp = max(0, xp) }
+    /// The rest is only for tests and samples.
+    public init(xp: Int = 0, streak: Int = 0, day: String? = nil, paid: [Source: Int] = [:]) {
+        self.xp = max(0, xp)
+        self.streak = streak
+        self.day = day
+        lastRoutineDay = day
+        self.paid = Dictionary(uniqueKeysWithValues: paid.map { ($0.key.rawValue, $0.value) })
+    }
 
     // MARK: Levels
 
@@ -97,8 +104,8 @@ public struct Journey: Codable, Equatable, Sendable {
     /// Finished crystals. They stay in the sky.
     public var suns: Int { raysEver / Self.raysForSun }
 
-    public func earned(_ source: Source) -> Int { paid[source.rawValue] ?? 0 }
-    public var earnedToday: Int { paid.values.reduce(0, +) }
+    /// What it paid on the last day that paid anything.
+    func earned(_ source: Source) -> Int { paid[source.rawValue] ?? 0 }
 
     // MARK: Paying
 
@@ -191,19 +198,21 @@ public struct Journey: Codable, Equatable, Sendable {
 
     private mutating func payStreak(_ new: AppData, at now: Date, calendar: Calendar) {
         guard earned(.tasks) >= 5, let day, lastRoutineDay != day else { return }
-        var isNext = false, date = now
-        for _ in 0..<14 {
-            guard let earlier = calendar.date(byAdding: .day, value: -1, to: date) else { break }
-            date = earlier
-            if AppData.dayKey(date, calendar: calendar) == lastRoutineDay {
-                isNext = true
-                break
-            }
-            if !new.tasks(on: date, calendar: calendar).isEmpty { break }
-        }
-        streak = isNext ? streak + 1 : 1
+        streak = rowGoesOn(new, at: now, calendar: calendar) ? streak + 1 : 1
         lastRoutineDay = day
         pay(.streak, 2 * min(5, streak))
+    }
+
+    /// No day with tasks was missed since the routine last paid.
+    func rowGoesOn(_ data: AppData, at now: Date, calendar: Calendar) -> Bool {
+        var date = now
+        for _ in 0..<14 {
+            guard let earlier = calendar.date(byAdding: .day, value: -1, to: date) else { return false }
+            date = earlier
+            if AppData.dayKey(date, calendar: calendar) == lastRoutineDay { return true }
+            if !data.tasks(on: date, calendar: calendar).isEmpty { return false }
+        }
+        return false
     }
 
     private mutating func payWater(_ old: AppData, _ new: AppData, at now: Date, date: Date, calendar: Calendar) {
@@ -226,6 +235,17 @@ public struct Journey: Codable, Equatable, Sendable {
 }
 
 extension AppData {
+    /// Nil is all of it together.
+    public func xpToday(from source: Journey.Source? = nil, at now: Date, calendar: Calendar) -> Int {
+        guard journey.day == Self.dayKey(now, calendar: calendar) else { return 0 }
+        return (source.map { [$0] } ?? Journey.Source.allCases).reduce(0) { $0 + journey.earned($1) }
+    }
+
+    public func daysInARow(at now: Date, calendar: Calendar) -> Int {
+        let isToday = journey.lastRoutineDay == Self.dayKey(now, calendar: calendar)
+        return isToday || journey.rowGoesOn(self, at: now, calendar: calendar) ? journey.streak : 0
+    }
+
     /// Pays XP for what changed since `old`. Called after every change, before it is kept.
     public mutating func earn(since old: AppData, clock: ClockReading, calendar: Calendar) {
         journey.update(from: old, to: self, clock: clock, calendar: calendar)

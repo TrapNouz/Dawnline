@@ -2,6 +2,10 @@
 
 ## 1.6.0
 
+- Journey, a third tab: your own comet, which gets brighter as you go and becomes a crystal. It has seven stages, and each one flies in its own way. Tap a stage to see it.
+- XP and levels. Routine tasks, to-dos, water and days in a row pay up to 100 XP a day. "How XP works" says what pays, and shows today.
+- XP pays for time that really went by. Tasks that are done at once, new to-dos, pauses and a changed clock pay nothing.
+- Your comet jumps from tab to tab and carries the highlight along, in the colour of your stage. The higher your level, the stronger it is. With Reduce Motion it only fades.
 - A new, simpler app icon: steps from night to morning, with the last one switched on. It is dark at first; Light, Automatic and Glass are there too.
 - Twelve more icons under Settings > App icon > Show more icons, the first one among them.
 - When a task's time runs out, its cooldown asks whether you did it. "I did it" counts it as finished. Before, only tasks that were done early counted.

@@ -4,10 +4,11 @@ import DawnlineCore
 /// The app's one source of truth. Every change goes through `change`, which saves it and updates the reminders.
 @MainActor @Observable
 final class AppModel {
-    enum Page { case routine, todo }
+    /// The tabs, from left to right.
+    enum Page: Int, CaseIterable { case routine, todo, journey }
 
     enum Sheet: Identifiable {
-        case newTask, editTask(RoutineTask), routine, profiles, newTodo(folder: UUID?), editTodo(TodoItem), editList(TodoList), editFolder(TodoFolder), bin, preset(RoutinePreset), pack(OpenedPack), settings, startTime
+        case newTask, editTask(RoutineTask), routine, profiles, newTodo(folder: UUID?), editTodo(TodoItem), editList(TodoList), editFolder(TodoFolder), bin, preset(RoutinePreset), pack(OpenedPack), settings, startTime, xp
         var id: String {
             switch self {
             case .newTask: "newTask"
@@ -23,6 +24,7 @@ final class AppModel {
             case .pack(let opened): opened.id.uuidString
             case .settings: "settings"
             case .startTime: "startTime"
+            case .xp: "xp"
             }
         }
         /// False for what opens from a menu or from another app: there is no button it could grow out of.
@@ -37,7 +39,9 @@ final class AppModel {
     static let shared = AppModel()
 
     private(set) var data: AppData
-    var page: Page = .routine
+    var page: Page = .routine { didSet { if page != oldValue { lastPage = oldValue } } }
+    /// Where the current page was opened from.
+    private(set) var lastPage: Page = .routine
     var sheet: Sheet? { didSet { followPage() } }
     /// The page that is open, or still on its way back into its button. What it came from stays until then.
     private(set) var openPage: String?

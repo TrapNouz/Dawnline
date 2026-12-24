@@ -640,6 +640,79 @@ final class DawnlineUITests: XCTestCase {
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: end)))
     }
 
+    // MARK: Journey
+
+    func testJourney() {
+        launch("-journey", "-level", "12")
+        shows("Comet")
+        XCTAssertEqual(app.staticTexts["level"].firstMatch.label, "Level 12")
+        XCTAssertTrue(app.descendants(matching: .any)["streak"].firstMatch.label.hasPrefix("6 days"))
+        XCTAssertTrue(app.descendants(matching: .any)["xpToday"].firstMatch.label.hasPrefix("+40 XP"))
+        shot("D1 journey")
+        // A look at a stage that is still far away, and back.
+        app.buttons["Crystal"].tap()
+        shows("From level 40")
+        XCTAssertTrue(app.buttons["Crystal"].isSelected)
+        shot("D2 a later stage")
+        app.buttons["Comet"].tap()
+        shows("Level 12")
+        app.buttons["How XP works"].tap()
+        XCTAssertTrue(app.navigationBars["How XP works"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Routine tasks' AND label CONTAINS '24 of 60'")).firstMatch.exists)
+        shot("D3 how xp works")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["addButton"].waitForExistence(timeout: 5))
+        app.buttons["addButton"].tap()
+        XCTAssertTrue(app.navigationBars["New task"].waitForExistence(timeout: 5), "the plus adds a routine task here")
+    }
+
+    /// Ticking a to-do pays, and Journey shows it.
+    func testXPComesIn() {
+        launch("-todo")
+        app.buttons["Journey"].tap()
+        shows("Stardust")
+        XCTAssertEqual(app.staticTexts["level"].firstMatch.label, "Level 1")
+        app.buttons["To-do"].tap()
+        app.buttons["Mark Return the parcel done"].tap()
+        app.buttons["Journey"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["xpToday"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["xpToday"].firstMatch.label.hasPrefix("+3 XP"))
+        shot("D4 first xp")
+    }
+
+    func testEveryStageOfJourney() {
+        for (index, level) in [1, 5, 10, 20, 30, 40, 50].enumerated() {
+            launch("-journey", "-level", "\(level)", index % 2 == 0 ? "-light" : "-dark")
+            XCTAssertTrue(app.staticTexts["level"].firstMatch.waitForExistence(timeout: 10))
+            shot("D5 stage \(index + 1)")
+            app.terminate()
+        }
+    }
+
+    func testMotionOfJourney() {
+        launch("-motion", "-journey", "-level", "12")
+        XCTAssertTrue(app.staticTexts["Comet"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 3)
+        for stage in ["Stardust", "Meteor", "Bright Comet", "Star Shard", "Crystal", "Dawn Crystal"] {
+            app.buttons[stage].tap()
+            Thread.sleep(forTimeInterval: 3.5)
+        }
+    }
+
+    /// The same way at four stages, to see that the comet gets stronger.
+    func testMotionOfTheTabs() {
+        for level in ["1", "12", "42", "50"] {
+            launch("-motion", "-level", level)
+            XCTAssertTrue(app.buttons["To-do"].waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 1.5)
+            for tab in ["To-do", "Journey", "Routine"] {
+                app.buttons[tab].tap()
+                Thread.sleep(forTimeInterval: 1.8)
+            }
+            app.terminate()
+        }
+    }
+
     func testAPackThatArrivesWhileSettingsIsOpen() {
         launch("-pack", "-later")
         XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 10))
