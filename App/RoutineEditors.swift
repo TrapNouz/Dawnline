@@ -61,7 +61,7 @@ struct TaskEditor: View {
                             .tile()
                             .confirmationDialog("Delete this task?", isPresented: $confirmsDelete, titleVisibility: .visible) {
                                 Button("Delete", role: .destructive) {
-                                    if let original { model.deleteTask(original.id) }
+                                    if let original { model.deleteTaskAfterClosing(original.id) }
                                     dismiss()
                                 }
                             }
