@@ -118,9 +118,12 @@ struct AppIconPage: View {
             VStack(spacing: 8) {
                 Image(icon.preview).resizable().scaledToFit().frame(width: 60, height: 60)
                     .clipShape(.rect(cornerRadius: 14, style: .continuous))
-                    .saturation(level == nil ? 1 : 0.25)
-                    .opacity(level == nil ? 1 : 0.55)
-                    .overlay { if level != nil { Image(systemName: "lock.fill").font(.title3).foregroundStyle(.white).shadow(color: .black.opacity(0.4), radius: 4) } }
+                    .overlay {
+                        if level != nil {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.black.opacity(0.38))
+                            Image(systemName: "lock.fill").font(.body.weight(.semibold)).foregroundStyle(.white)
+                        }
+                    }
                     .overlay { if changing == icon { ProgressView().tint(.white).frame(width: 60, height: 60).background(.black.opacity(0.35), in: .rect(cornerRadius: 14, style: .continuous)) } }
                     .padding(4)
                     .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.tick, lineWidth: on ? 2.5 : 0) }
@@ -129,7 +132,8 @@ struct AppIconPage: View {
             .frame(maxWidth: .infinity)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        // The plain style would fade the locked one until nobody can see it.
+        .buttonStyle(.press(0.95))
         .modifier(IconLabel(icon: icon, isOn: on, isChanging: changing == icon))
         .accessibilityHint(level.map { "Level \($0) unlocks it" } ?? "")
         .disabled(level != nil)

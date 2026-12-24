@@ -76,6 +76,8 @@ extension TestSupport {
         if let level {
             let day = data.finishedForToday(at: now, calendar: calendar).day
             data.journey = Journey(xp: (Journey.xp(toReach: level) + Journey.xp(toReach: level + 1)) / 2, streak: 6, day: day, paid: [.tasks: 24, .todos: 6, .streak: 10])
+            // Two XP before the next level.
+            if arguments.contains("-almost") { data.journey = Journey(xp: Journey.xp(toReach: level + 1) - 2, streak: 6, day: day, paid: [.tasks: 24]) }
             data.journey.sawDawn = !arguments.contains("-dawn")
             // Two finished crystals and five small ones.
             if arguments.contains("-suns") { data.journey = Journey(xp: Journey.xp(toReach: 50) + Journey.xpForRay * 29 + 700, streak: 6, day: day, paid: [.tasks: 60, .todos: 15]) }

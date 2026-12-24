@@ -113,6 +113,9 @@ public struct CometJump: Sendable {
     /// A shine over the chosen tab, for the higher stages.
     public mutating func shine() { if stage >= .brightComet, flight == nil { sweep = 0 } }
 
+    /// A new stage was reached: it lands once more, in its new form.
+    public mutating func celebrate() { if flight == nil { land(on: tab, isLast: true) } }
+
     public mutating func step(_ seconds: Double) {
         let seconds = limit(seconds, 0, 0.04)
         guard seconds > 0 else { return }

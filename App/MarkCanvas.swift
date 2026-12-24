@@ -5,9 +5,15 @@ import DawnlineCore
 struct MarkCanvas: View {
     let marks: [Mark]
     let width: Double
+    /// The sky of this stage is painted first. Light that adds can only make brighter what is in the same drawing.
+    var sky: Stage?
 
     var body: some View {
-        Canvas { context, size in
+        Canvas(opaque: sky != nil) { context, size in
+            if let sky {
+                let colours = Gradient(colors: [Color(sky.skyTop), Color(sky.skyBottom)])
+                context.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(colours, startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+            }
             context.scaleBy(x: size.width / width, y: size.width / width)
             context.paint(marks)
         }

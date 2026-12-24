@@ -752,6 +752,20 @@ final class DawnlineUITests: XCTestCase {
         }
     }
 
+    /// XP that comes in, and the step to a new stage.
+    func testMotionOfNewXP() {
+        launch("-motion", "-todo", "-level", "9")
+        app.buttons["Mark Return the parcel done"].tap()
+        Thread.sleep(forTimeInterval: 2.5)
+        app.terminate()
+        launch("-motion", "-todo", "-level", "9", "-almost")
+        app.buttons["Mark Return the parcel done"].tap()
+        Thread.sleep(forTimeInterval: 3.5)
+        app.buttons["Journey"].tap()
+        XCTAssertTrue(app.staticTexts["Comet"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 2.5)
+    }
+
     /// The same way at four stages, to see that the comet gets stronger.
     func testMotionOfTheTabs() {
         for level in ["1", "12", "42", "50"] {

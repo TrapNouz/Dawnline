@@ -95,10 +95,10 @@ jobs:
           PY
       - name: Compile the app and its tests
         run: |
-          # The simulator starts up in the background meanwhile.
+          # Optimised like the app people get, so the films show how smooth it really is. The simulator starts up in the background meanwhile.
           xcrun simctl boot "$SIMULATOR"
           xcodebuild build-for-testing -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
-            -derivedDataPath TestBuild CODE_SIGNING_ALLOWED=NO
+            -derivedDataPath TestBuild CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O
       - name: Run the app tests
         env:
           ONLY: ${{ inputs.only }}

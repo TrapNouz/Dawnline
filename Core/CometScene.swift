@@ -7,7 +7,7 @@ public struct CometScene: Sendable {
 
     public let stage: Stage
     /// For the last stage: which crystal it is, how far it has grown, and how many are finished.
-    private let crystal: Crystal, rays: Int, suns: Int
+    public let crystal: Crystal, rays: Int, suns: Int
     private var time = 0.0
     private var dice: Dice
     private var stars: [Star]
@@ -80,7 +80,6 @@ public struct CometScene: Sendable {
             if stars[index].x > Self.width + 4 { stars[index].x = -4 }
             if stars[index].y < -4 { stars[index].y = 330 }
         }
-        leaveTrail(from: before, to: spot, seconds)
         for index in trails.indices {
             for puff in trails[index].indices {
                 trails[index][puff].age += seconds
@@ -89,7 +88,7 @@ public struct CometScene: Sendable {
             }
             trails[index].removeAll { $0.age >= flight.trail }
         }
-        shed(at: spot, speed: speed, wind: flight.wind, seconds)
+        leaveTrail(from: before, to: spot, wind: flight.wind, seconds)
         for index in bits.indices {
             bits[index].age += seconds
             bits[index].x += bits[index].speedX * seconds
@@ -97,6 +96,7 @@ public struct CometScene: Sendable {
             bits[index].angle += bits[index].spin * seconds
         }
         bits.removeAll { $0.age >= $0.life }
+        shed(at: spot, speed: speed, wind: flight.wind, seconds)
         last = spot
     }
 
@@ -123,28 +123,29 @@ public struct CometScene: Sendable {
         return Spot(mix(flight.start.x, flight.home.x + away.x, arrived), mix(flight.start.y, flight.home.y + away.y, arrived))
     }
 
-    private mutating func leaveTrail(from before: Spot, to spot: Spot, _ seconds: Double) {
+    private mutating func leaveTrail(from before: Spot, to spot: Spot, wind: Spot, _ seconds: Double) {
         // 300 in every second, so it looks the same at 60 and at 120 pictures a second.
         owed += seconds * 300
         let count = Int(owed)
         owed -= Double(count)
         for index in 0..<count {
-            let part = Double(index + 1) / Double(count), moment = time - (1 - part) * seconds
-            let x = mix(before.x, spot.x, part), y = mix(before.y, spot.y, part)
+            // Each one is as old as it would be, and the wind had it for as long. So there are no gaps when pictures are dropped.
+            let part = Double(index + 1) / Double(count), age = (1 - part) * seconds, moment = time - age
+            let x = mix(before.x, spot.x, part) + wind.x * age, y = mix(before.y, spot.y, part) + wind.y * age
             switch stage {
             case .stardust: break
-            case .meteor, .comet, .starShard: trails[0].append(Puff(x: x, y: y))
+            case .meteor, .comet, .starShard: trails[0].append(Puff(x: x, y: y, age: age))
             case .brightComet:
                 let side = sin(moment * 8) * 9
-                trails[0].append(Puff(x: x + side * 0.7, y: y + side * 0.7))
-                trails[1].append(Puff(x: x - side * 0.7, y: y - side * 0.7))
+                trails[0].append(Puff(x: x + side * 0.7, y: y + side * 0.7, age: age))
+                trails[1].append(Puff(x: x - side * 0.7, y: y - side * 0.7, age: age))
             case .crystal:
                 let angle = moment * 2.1
-                trails[0].append(Puff(x: x + cos(angle) * 76, y: y + sin(angle) * 20 - 8, front: sin(angle) > 0))
+                trails[0].append(Puff(x: x + cos(angle) * 76, y: y + sin(angle) * 20 - 8, age: age, front: sin(angle) > 0))
             case .dawnCrystal:
                 for moon in 0..<3 {
                     let angle = moment * 1.25 + Double(moon) * turn / 3
-                    trails[moon].append(Puff(x: x + cos(angle) * 94, y: y + sin(angle) * 27 + 4, front: sin(angle) > 0))
+                    trails[moon].append(Puff(x: x + cos(angle) * 94, y: y + sin(angle) * 27 + 4, age: age, front: sin(angle) > 0))
                 }
             }
         }
@@ -156,7 +157,12 @@ public struct CometScene: Sendable {
             due[kind, default: 0] += rate * seconds
             while due[kind, default: 0] >= 1 {
                 due[kind, default: 0] -= 1
-                bits.append(make(&dice))
+                var bit = make(&dice)
+                // Some of them came earlier than this very moment.
+                bit.age = dice.roll() * seconds
+                bit.x += bit.speedX * bit.age
+                bit.y += bit.speedY * bit.age
+                bits.append(bit)
             }
         }
         /// Around the comet, with the wind and a little to the side.
@@ -336,17 +342,15 @@ public struct CometScene: Sendable {
         }
     }
 
-    /// Standing still in the middle of its sky, for Reduce Motion.
+    /// One picture from the middle of its flight, for Reduce Motion: nothing moves, but the trail is there.
     public static func still(_ stage: Stage, crystal: Crystal = Crystal(), rays: Int = 0, suns: Int = 0) -> [Mark] {
-        let spot = Spot(195, 185)
-        var marks = finished(suns, time: 0.5)
-        if rays > 0 { marks += crystal.around(spot, rays, time: 1.2) }
-        marks += body(stage, at: spot, size: rays > 0 ? 0.84 : 1, time: 1.2, crystal: crystal)
-        return marks
+        var scene = CometScene(stage: stage, crystal: crystal, rays: rays, suns: suns)
+        for _ in 0..<250 { scene.step(1 / 60) }
+        return scene.marks
     }
 
     /// Every finished crystal shines in the sky for good. There is room for eight: more than eight years.
-    private static func finished(_ suns: Int, time: Double) -> [Mark] {
+    static func finished(_ suns: Int, time: Double) -> [Mark] {
         // At the sides, clear of the small crystals and of the button at the top.
         let places = [Spot(350, 150), Spot(42, 100), Spot(28, 166), Spot(362, 214), Spot(46, 232), Spot(344, 276), Spot(30, 296), Spot(358, 330)]
         return places.prefix(suns).enumerated().flatMap { index, spot -> [Mark] in

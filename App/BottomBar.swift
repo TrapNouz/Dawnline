@@ -61,9 +61,15 @@ struct BottomBar: View {
         }
         .onChange(of: model.data.journey.xp) { old, new in
             guard new > old else { return }
-            let level = Journey.level(at: new), isLevel = level > Journey.level(at: old)
-            show(Gain(text: isLevel ? "Level \(level)" : "+\(new - old) XP", isLevel: isLevel))
+            let level = Journey.level(at: new), isLevel = level > Journey.level(at: old), now = Stage(level: level)
+            let title = now > Stage(level: Journey.level(at: old)) ? "Level \(level): \(now.name)" : "Level \(level)"
+            show(Gain(text: isLevel ? title : "+\(new - old) XP", isLevel: isLevel))
             if isLevel { AccessibilityNotification.Announcement("You reached level \(level)").post() }
+        }
+        .onChange(of: stage) {
+            guard !isCalm else { return }
+            flight.celebrate()
+            move()
         }
         .sensoryFeedback(.success, trigger: gain) { _, new in new?.isLevel ?? false }
     }
@@ -190,6 +196,10 @@ struct BottomBar: View {
     }
     func shine() {
         now?.shine()
+        last = .now
+    }
+    func celebrate() {
+        now?.celebrate()
         last = .now
     }
 

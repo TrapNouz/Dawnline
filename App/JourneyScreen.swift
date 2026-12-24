@@ -7,6 +7,8 @@ struct JourneyScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Another stage, tapped to have a look at it.
     @State private var looksAt: Stage?
+    /// Counts the stages that were looked at. Each one gets a sky of its own.
+    @State private var looks = 0
 
     private var journey: Journey { model.data.journey }
     private var shown: Stage { looksAt ?? journey.stage }
@@ -46,13 +48,15 @@ struct JourneyScreen: View {
             .coversStatusBar()
             .background(alignment: .top) {
                 ZStack(alignment: .top) {
-                    Palette.ground
-                    // Starts anew for every stage, so each one comes flying in.
+                    // Starts anew for every stage, so each one comes flying in. The new sky lies under the old one, which fades away.
                     CometSky(stage: shown, journey: journey, isCalm: reduceMotion || TestSupport.isCalm)
                         .frame(height: CometScene.height * scale)
-                        .id(shown)
-                        .transition(.opacity)
+                        .id(looks)
+                        .zIndex(Double(-looks))
+                        .transition(.asymmetric(insertion: .identity, removal: .opacity))
                 }
+                .frame(maxHeight: .infinity, alignment: .top)
+                .background(Palette.ground)
                 .ignoresSafeArea()
             }
         }
@@ -113,9 +117,9 @@ struct JourneyScreen: View {
     }
 
     private var wayToGo: String {
-        guard let looksAt else { return "\(journey.xpForLevel - journey.xpInLevel) XP to level \(journey.level + 1)" }
+        guard let looksAt else { return "\((journey.xpForLevel - journey.xpInLevel).formatted()) XP to level \(journey.level + 1)" }
         let left = Journey.xp(toReach: looksAt.firstLevel) - journey.xp
-        return left > 0 ? "\(left) XP to go" : "Reached"
+        return left > 0 ? "\(left.formatted()) XP to go" : "Reached"
     }
 
     // MARK: Today
@@ -166,7 +170,7 @@ struct JourneyScreen: View {
                 }
             }
             .padding(.horizontal, -4)
-            Text("Tap a stage to see it move").font(.subheadline).foregroundStyle(Palette.soft)
+            Text(journey.xp == 0 ? "Finish a task to get your first XP" : "Tap a stage to see it move").font(.subheadline).foregroundStyle(Palette.soft)
         }
         .sensoryFeedback(.selection, trigger: looksAt)
     }
@@ -181,8 +185,9 @@ struct JourneyScreen: View {
                     ForEach(max(0, journey.suns + 1 - Crystal.count)...journey.suns, id: \.self) { number in
                         let isChosen = number == journey.flying.number
                         Button { withAnimation(.smooth) { model.change { $0.journey.chosenCrystal = number == journey.suns ? nil : number } } } label: {
-                            MarkCanvas(marks: Crystal(number).small, width: 44)
-                                .frame(width: 40, height: 40)
+                            MarkCanvas(marks: Crystal(number).small, width: 44, sky: .dawnCrystal)
+                                .frame(width: 38, height: 38)
+                                .clipShape(.circle)
                                 .padding(4)
                                 .overlay { Circle().strokeBorder(Palette.line, lineWidth: 2.6).opacity(isChosen ? 1 : 0) }
                                 .contentShape(.rect)
@@ -193,7 +198,7 @@ struct JourneyScreen: View {
                     }
                 }
             }
-            Toggle("Show it on the Routine page", isOn: Binding(get: { !journey.hidesCrystal }, set: { shows in withAnimation(.smooth) { model.change { $0.journey.hidesCrystal = !shows } } }))
+            Toggle("Crystal on the Routine page", isOn: Binding(get: { !journey.hidesCrystal }, set: { shows in withAnimation(.smooth) { model.change { $0.journey.hidesCrystal = !shows } } }))
                 .foregroundStyle(Palette.ink)
                 .tint(Palette.tick)
                 .padding(.horizontal, 18)
@@ -204,7 +209,13 @@ struct JourneyScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func look(at stage: Stage) { withAnimation(.smooth(duration: 0.45)) { looksAt = stage == journey.stage ? nil : stage } }
+    private func look(at stage: Stage) {
+        guard stage != shown else { return }
+        withAnimation(.smooth(duration: 0.45)) {
+            looksAt = stage == journey.stage ? nil : stage
+            looks += 1
+        }
+    }
 }
 
 extension Stage {
@@ -268,17 +279,10 @@ struct CometSky: View {
     }
 
     var body: some View {
-        LinearGradient(colors: [Color(stage.skyTop), Color(stage.skyBottom)], startPoint: .top, endPoint: .bottom)
-            .overlay {
-                if isCalm {
-                    MarkCanvas(marks: CometScene.still(stage, crystal: journey.newest, rays: journey.rays, suns: journey.suns), width: CometScene.width)
-                } else {
-                    TimelineView(.animation(minimumInterval: 1.0 / 60)) { time in
-                        MarkCanvas(marks: flight.marks(at: time.date), width: CometScene.width)
-                    }
-                }
-            }
-            .accessibilityHidden(true)
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: isCalm)) { time in
+            MarkCanvas(marks: isCalm ? flight.still : flight.marks(at: time.date), width: CometScene.width, sky: stage)
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -286,6 +290,9 @@ struct CometSky: View {
 @MainActor private final class CometFlight {
     private var scene: CometScene
     private var last: Date?
+
+    /// For Reduce Motion.
+    private(set) lazy var still = CometScene.still(scene.stage, crystal: scene.crystal, rays: scene.rays, suns: scene.suns)
 
     init(_ stage: Stage, _ journey: Journey) { scene = CometScene(stage: stage, crystal: journey.newest, rays: journey.rays, suns: journey.suns) }
 
@@ -298,11 +305,12 @@ struct CometSky: View {
 }
 
 private struct StagePicture: View {
+    /// Worked out once, because the page shows all of them every time.
+    private static let all = Dictionary(uniqueKeysWithValues: Stage.allCases.map { ($0, CometScene.small($0)) })
     let stage: Stage
 
     var body: some View {
-        MarkCanvas(marks: CometScene.small(stage), width: 44)
-            .background(LinearGradient(colors: [Color(stage.skyTop), Color(stage.skyBottom)], startPoint: .top, endPoint: .bottom))
+        MarkCanvas(marks: Self.all[stage] ?? [], width: 44, sky: stage)
             .frame(width: 38, height: 38)
             .clipShape(.circle)
             .accessibilityHidden(true)
@@ -319,8 +327,8 @@ struct XPPage: View {
         NavigationStack {
             Form {
                 Section {
-                    row(.tasks, "Routine tasks", "2 XP a minute, up to 10 for each task", "sunrise.fill", .orange)
-                    row(.routine, "Whole routine", "All tasks done, with 3 or more", "checkmark", .green)
+                    row(.tasks, "Routine tasks", "2 XP a minute, 10 at most", "sunrise.fill", .orange)
+                    row(.routine, "Whole routine", "3 or more tasks, all done", "checkmark", .green)
                     row(.todos, "To-dos", "3 XP each, after 10 minutes on your list", "checklist", .violet)
                     row(.water, "Water", "When you reach your goal", "drop.fill", .blue)
                     row(.streak, "Days in a row", "2 XP more every day", "flame.fill", .pink)

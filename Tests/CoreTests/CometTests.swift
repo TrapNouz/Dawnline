@@ -42,6 +42,27 @@ private func areSound(_ marks: [Mark]) -> Bool {
         #expect(abs(Double(slow.marks.count) / Double(fast.marks.count) - 1) < 0.12)
     }
 
+    /// On a phone that is busy, the trail must not fall apart into separate dots.
+    @Test(arguments: [Stage.meteor, .comet, .brightComet, .starShard]) func theTrailHasNoGapsWhenPicturesAreDropped(stage: Stage) {
+        var scene = CometScene(stage: stage)
+        for _ in 0..<100 { scene.step(1 / 22) }
+        // Smaller ones are sparks, and this colour is the glow on the meteor itself.
+        let puffs = scene.marks.compactMap { mark -> Spot? in if case .light(let colour, let at, let radius, _, true) = mark, radius < 35, radius > 7, colour != RGB(0xFFB070) { at } else { nil } }
+        #expect(puffs.count > 60)
+        var gap = 0.0
+        for puff in puffs {
+            let nearest = puffs.filter { $0 != puff }.map { hypot($0.x - puff.x, $0.y - puff.y) }.min() ?? 0
+            gap = max(gap, nearest)
+        }
+        #expect(gap < 6, "\(gap) between two of them")
+    }
+
+    /// With Reduce Motion nothing moves, but it is still a comet and not a ball.
+    @Test func theStillPictureHasATrail() {
+        #expect(CometScene.still(.comet).count > CometScene.body(.comet, at: Spot(0, 0), size: 1, time: 0).count + 300)
+        #expect(CometScene.still(.comet) == CometScene.still(.comet))
+    }
+
     @Test func aLongGapIsAShortStep() {
         var scene = CometScene(stage: .dawnCrystal)
         scene.step(1 / 60)
@@ -55,10 +76,9 @@ private func areSound(_ marks: [Mark]) -> Bool {
 @Suite struct CrystalTests {
     /// They must not cover each other, whatever has grown.
     @Test func sunsStayClearOfTheSmallCrystals() {
-        let small = Crystal().around(Spot(195, 185), 12, time: 0), alone = CometScene.still(.dawnCrystal).count, all = CometScene.still(.dawnCrystal, rays: 12, suns: 8)
-        #expect(all.count > small.count + alone / 2)
+        let small = Crystal().around(Spot(195, 185), 12, time: 0)
         func corners(_ marks: [Mark]) -> [Spot] { marks.flatMap { mark -> [Spot] in if case .shape(let corners, _, _, _, _) = mark { corners } else { [] } } }
-        let stars = CometScene.still(.dawnCrystal, suns: 8).compactMap { mark -> Spot? in if case .star(_, let at, _, _, _, _) = mark { at } else { nil } }
+        let stars = CometScene.finished(8, time: 1).compactMap { mark -> Spot? in if case .star(_, let at, _, _, _, _) = mark { at } else { nil } }
         #expect(stars.count == 8)
         for star in stars { for corner in corners(small) { #expect(hypot(star.x - corner.x, star.y - corner.y) > 17) } }
     }
@@ -157,6 +177,19 @@ private func areSound(_ marks: [Mark]) -> Bool {
         // Except for the sparks of the last one: it is calm, and has the dawn instead.
         for (before, after) in zip(powers.dropLast(), powers.dropFirst().dropLast()) { #expect(after.launch > before.launch && after.landing > before.landing) }
         #expect(powers[6].landing < powers[5].landing)
+    }
+
+    @Test func aNewStageLandsOnceMore() {
+        var jump = CometJump(stage: .comet, tab: 1), time = 0.0
+        jump.celebrate()
+        #expect(jump.isMoving && jump.hasArrived)
+        jump.step(1 / 60)
+        #expect(!jump.front.isEmpty)
+        while jump.isMoving, time < 5 {
+            jump.step(1 / 60)
+            time += 1 / 60
+        }
+        #expect(time < 2 && jump.tab == 1)
     }
 
     @Test func onlyTheHigherStagesShine() {

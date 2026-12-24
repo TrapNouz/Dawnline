@@ -33,9 +33,11 @@ struct DawnView: View {
                     VStack {
                         Spacer()
                         Button("Good morning") {
-                            withAnimation(.easeInOut(duration: 0.5)) {
-                                model.change { $0.journey.sawDawn = true }
-                                model.page = .journey
+                            // Changes behind this one, and shows once it fades.
+                            model.page = .journey
+                            Task {
+                                try? await Task.sleep(for: .milliseconds(80))
+                                withAnimation(.easeInOut(duration: 0.5)) { model.change { $0.journey.sawDawn = true } }
                             }
                         }
                         .buttonStyle(MorphButtonStyle())
