@@ -7,7 +7,8 @@
 - Finish a task, and its sun jumps into the tick. A new sun comes up for the next one.
 - Every task has its mark at the right edge, at the height the light has when it is over, so you see the whole routine at a glance.
 - In the evening it is the other way round: the light goes out, until it is time to sleep.
-- To-do: what you tick drops below the line into the light. When everything is done, the whole page is day.
+- To-do: what you tick drops below the line into the light. When everything is done, the whole page is day and the sun stays in the sky.
+- The introduction shows it too: night at first, and the line climbs with every page.
 - Light, under Settings > Customize: Dawn line, or Classic for the look of before.
 - Smoother on iPhones with a 120 Hz screen.
 

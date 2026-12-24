@@ -204,6 +204,25 @@ private func tasks(_ minutes: [Int]) -> [RoutineTask] { minutes.enumerated().map
         }
     }
 
+    /// In the introduction the line goes from page to page. Sent on before it is there, it goes on from where it is.
+    @Test func theLineGlidesFromPageToPage() {
+        let low = DawnGlide.Place(top: 700, sun: 0.1), high = DawnGlide.Place(top: 300, sun: 0.9), top = DawnGlide.Place(top: -160, sun: 0.9)
+        #expect(DawnGlide(to: low).place(at: start) == low)
+        var glide = DawnGlide(from: low, to: high, since: start), last = glide.place(at: start), largest = 0.0
+        #expect(last == low)
+        for step in 1...240 {
+            let now = start + Double(step) / 60
+            if step == 40 { glide = DawnGlide(from: glide.place(at: now), to: top, since: now) }
+            let place = glide.place(at: now)
+            #expect(place.top <= last.top + 0.5)
+            largest = max(largest, last.top - place.top)
+            last = place
+        }
+        #expect(largest < 40, "\(largest)")
+        #expect(abs(last.top - top.top) < 0.5 && abs(last.sun - top.sun) < 0.001)
+        #expect(abs(glide.place(at: start + 40 / 60 + DawnGlide.length).top - top.top) < 1, "it has come to rest by then")
+    }
+
     /// Most of the time nothing happens for minutes. Then the page has to be drawn again only now and then, or it would eat the battery.
     @Test func mostPicturesAreTheSame() throws {
         let motion = DawnMotion(run: try #require(RoutineRun(tasks: tasks([10, 20]), now: start)))

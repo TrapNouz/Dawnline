@@ -136,6 +136,11 @@ The look that is Dawnline's own: what lies ahead is night, what is done is dayli
 - A list goes there when all of it is ticked. One that is in a folder stays in its folder. A to-do from a folder says in the light where it belongs.
 - When something was done today and nothing is left, the whole page is day. That also counts when finished to-dos go to the bin.
 
+- The line then leaves its sun in the sky, above "All done".
+
+**Introduction**
+- It begins at night with the line low. With every page the line climbs, and at the end the day takes the whole screen before the app is there.
+
 **Limits**
 - Very large text keeps the classic look, because those pages have to scroll. With Reduce Motion the line stands where it belongs and nothing flies.
 - On a dark iPhone the day is softer. On the to-do page it becomes warm lamplight from five in the evening, so that nothing glares in a dark room.

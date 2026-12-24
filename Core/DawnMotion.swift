@@ -43,6 +43,40 @@ public struct DawnFrame: Equatable, Sendable {
     public var arc: DawnArc { DawnArc(width: width) }
 }
 
+/// Takes the line and its sun from where they are to a new place.
+public struct DawnGlide: Equatable, Sendable {
+    /// After this long it stands still.
+    public static let length = 1.8
+
+    public struct Place: Equatable, Sendable {
+        /// The highest point of the line.
+        public var top: Double
+        /// Where the sun is on it, 0 to 1.
+        public var sun: Double
+
+        public init(top: Double, sun: Double) {
+            self.top = top
+            self.sun = sun
+        }
+    }
+
+    private let from: Place
+    private let to: Place
+    private let since: Date
+
+    /// Without a start it is there already.
+    public init(from: Place? = nil, to: Place, since: Date = .distantPast) {
+        self.from = from ?? to
+        self.to = to
+        self.since = since
+    }
+
+    public func place(at now: Date) -> Place {
+        let part = DawnMotion.settle(now.timeIntervalSince(since), over: 1.05)
+        return Place(top: mix(from.top, to.top, part), sun: mix(from.sun, to.sun, part))
+    }
+}
+
 /// Everything that moves on the page of a running routine. It is told what happened, and says how the page looks at any moment.
 public struct DawnMotion: Equatable, Sendable {
     /// After this long, everything that was set off has come to rest.
