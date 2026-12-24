@@ -6,6 +6,8 @@ public struct CometScene: Sendable {
     public static let width = 390.0, height = 400.0
 
     public let stage: Stage
+    /// For the last stage: which crystal it is, how far it has grown, and how many are finished.
+    private let crystal: Crystal, rays: Int, suns: Int
     private var time = 0.0
     private var dice: Dice
     private var stars: [Star]
@@ -51,8 +53,11 @@ public struct CometScene: Sendable {
         }
     }
 
-    public init(stage: Stage, seed: UInt64 = 7) {
+    public init(stage: Stage, crystal: Crystal = Crystal(), rays: Int = 0, suns: Int = 0, seed: UInt64 = 7) {
         self.stage = stage
+        self.crystal = crystal
+        self.rays = rays
+        self.suns = suns
         var dice = Dice(seed: seed)
         stars = (0..<75).map { _ in
             Star(x: dice.roll() * Self.width, y: dice.roll() * 330, size: 0.5 + dice.roll() * 1.1, light: 0.3 + dice.roll() * 0.7, depth: 0.25 + dice.roll() * 0.75, phase: dice.roll() * turn)
@@ -213,6 +218,7 @@ public struct CometScene: Sendable {
             guard long > 0 else { return .disc(.white, at: Spot(star.x, star.y), radius: star.size, opacity: light) }
             return .line(.white, from: Spot(star.x, star.y), to: Spot(star.x + 9 * long * star.depth, star.y - 8 * long * star.depth), width: star.size * 1.2, opacity: light)
         }
+        marks += Self.finished(suns, time: time)
         guard let spot = last else { return marks }
         for bit in bits where bit.kind == .smoke {
             let part = bit.age / bit.life
@@ -225,7 +231,7 @@ public struct CometScene: Sendable {
         case .starShard: marks += trail(0, RGB(0xA9B9FF), 26, 4, 0.17) + trail(0, .white, 12, 1, 0.12)
         default: break
         }
-        marks += company(front: false) + Self.body(stage, at: spot, size: 1, time: time) + company(front: true)
+        marks += company(front: false) + Self.body(stage, at: spot, size: rays > 0 ? 0.84 : 1, time: time, crystal: crystal) + company(front: true)
         if stage == .crystal, time.truncatingRemainder(dividingBy: 3.4) < 0.9 {
             let shine = 16 * sin(time.truncatingRemainder(dividingBy: 3.4) / 0.9 * .pi)
             marks.append(.star(.white, at: Spot(spot.x - 17, spot.y - 34), radius: shine, turn: 0, bend: 0.16, opacity: 1))
@@ -250,11 +256,13 @@ public struct CometScene: Sendable {
             if let newest = trails[0].last, newest.front == front { marks.append(.star(.white, at: Spot(newest.x, newest.y), radius: 9, turn: 0, bend: 0.16, opacity: 1)) }
             return marks
         case .dawnCrystal:
+            // Those that were earned take the place of the three that fly around it.
+            if rays > 0 { return front || last == nil ? [] : crystal.around(last ?? Spot(195, 185), rays, time: time) }
             return (0..<3).flatMap { moon -> [Mark] in
                 let marks = trail(moon, RGB(0xFFF4D6), 9, 2, 0.42, front: front)
                 guard let newest = trails[moon].last, newest.front == front else { return marks }
                 let near = (sin(time * 1.25 + Double(moon) * turn / 3) + 1) / 2
-                return marks + Solid.gem.marks(at: Spot(newest.x, newest.y), size: mix(9, 15, near), turned: time * 2 + Double(moon), leaning: 0.2, tilted: 0.2, .dawn, edge: 0.6)
+                return marks + Solid.gem.marks(at: Spot(newest.x, newest.y), size: mix(9, 15, near), turned: time * 2 + Double(moon), leaning: 0.2, tilted: 0.2, crystal.look, edge: 0.6)
             }
         default: return []
         }
@@ -278,7 +286,7 @@ public struct CometScene: Sendable {
     }
 
     /// The comet itself, without what follows it.
-    static func body(_ stage: Stage, at spot: Spot, size: Double, time: Double) -> [Mark] {
+    static func body(_ stage: Stage, at spot: Spot, size: Double, time: Double, crystal: Crystal = Crystal()) -> [Mark] {
         func light(_ colour: UInt32, _ radius: Double, _ opacity: Double, adds: Bool = false, x: Double = 0, y: Double = 0) -> Mark {
             .light(RGB(colour), at: Spot(spot.x + x * size, spot.y + y * size), radius: radius * size, opacity: opacity, adds: adds)
         }
@@ -312,12 +320,26 @@ public struct CometScene: Sendable {
                 .ray(at: spot, angle: Double(index) * turn / 16 + time * 0.13, length: ((index % 2 == 0 ? 124 : 96) + sin(time * 2 + Double(index) * 1.7) * 12) * size, width: 6.8 * size, opacity: 0.75)
             }
             return rays + [light(0xFFF6DF, 134 + sin(time * 1.8) * 8, 0.95)]
-                + Solid.gem.marks(at: spot, size: 79 * size, turned: time * 0.7, leaning: 0.2, tilted: sin(time * 0.7) * 0.04, .dawn, edge: 0.7)
+                + Solid.gem.marks(at: spot, size: 79 * size, turned: time * 0.7, leaning: 0.2, tilted: sin(time * 0.7) * 0.04, crystal.look, edge: 0.7)
         }
     }
 
     /// Standing still in the middle of its sky, for Reduce Motion.
-    public static func still(_ stage: Stage) -> [Mark] { body(stage, at: Spot(195, 185), size: 1, time: 1.2) }
+    public static func still(_ stage: Stage, crystal: Crystal = Crystal(), rays: Int = 0, suns: Int = 0) -> [Mark] {
+        let spot = Spot(195, 185)
+        return finished(suns, time: 0.5) + (rays > 0 ? crystal.around(spot, rays, time: 1.2) : []) + body(stage, at: spot, size: rays > 0 ? 0.84 : 1, time: 1.2, crystal: crystal)
+    }
+
+    /// Every finished crystal shines in the sky for good. There is room for eight: more than eight years.
+    private static func finished(_ suns: Int, time: Double) -> [Mark] {
+        // At the sides, clear of the small crystals and of the button at the top.
+        let places = [Spot(350, 150), Spot(42, 100), Spot(28, 166), Spot(362, 214), Spot(46, 232), Spot(344, 276), Spot(30, 296), Spot(358, 330)]
+        return places.prefix(suns).enumerated().flatMap { index, spot -> [Mark] in
+            let crystal = Crystal(index), light = 0.75 + 0.25 * sin(time * 1.6 + Double(index) * 2)
+            return [.light(crystal.shine, at: spot, radius: 34, opacity: light, adds: false), .star(.white, at: spot, radius: 17 * light, turn: 0, bend: 0.16, opacity: 0.95)]
+                + Solid.gem.marks(at: spot, size: 7, turned: time * 0.7, leaning: 0.2, tilted: 0, crystal.look, edge: 0.5)
+        }
+    }
 
     /// Small, for a round picture 44 wide.
     public static func small(_ stage: Stage) -> [Mark] {

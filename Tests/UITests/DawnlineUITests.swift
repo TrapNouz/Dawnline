@@ -689,6 +689,59 @@ final class DawnlineUITests: XCTestCase {
         }
     }
 
+    func testLevelFifty() {
+        launch("-level", "50", "-dawn")
+        shows("Dawn Crystal")
+        shows("Level 50. You reached the dawn.")
+        shot("D6 level 50")
+        app.buttons["goodMorning"].tap()
+        XCTAssertTrue(app.staticTexts["level"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["level"].firstMatch.label, "Level 50")
+        shot("D7 after level 50")
+        app.buttons["Routine"].tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        shot("D8 crystal in the sky")
+        XCTAssertFalse(app.buttons["goodMorning"].exists, "only once")
+        app.terminate()
+
+        launch("-journey", "-level", "50", "-suns", "-dark")
+        XCTAssertTrue(app.buttons["Crystal 2"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Crystal 3"].isSelected)
+        shot("D9 suns")
+        app.buttons["Crystal 2"].tap()
+        XCTAssertTrue(app.buttons["Crystal 2"].isSelected)
+        reach(toggle("showsCrystal"))
+        shot("E1 chosen crystal")
+    }
+
+    /// The icon of level 50 is there to see, but can't be picked before.
+    func testTheIconOfLevelFifty() {
+        for (level, isOpen) in [("12", false), ("50", true)] {
+            launch("-level", level)
+            openSettings("App icon")
+            app.buttons["moreIcons"].tap()
+            let icon = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dawn Crystal'")).firstMatch
+            XCTAssertTrue(icon.waitForExistence(timeout: 5))
+            for _ in 0..<4 where !icon.isHittable { app.swipeUp() }
+            XCTAssertEqual(icon.isEnabled, isOpen)
+            shot("E2 icon at level \(level)")
+            app.terminate()
+        }
+    }
+
+    func testMotionOfLevelFifty() {
+        launch("-motion", "-level", "50", "-dawn")
+        XCTAssertTrue(app.buttons["goodMorning"].waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 8)
+        app.buttons["goodMorning"].tap()
+        XCTAssertTrue(app.buttons["Routine"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 3)
+        app.buttons["Routine"].tap()
+        Thread.sleep(forTimeInterval: 3)
+        app.buttons["start"].tap()
+        Thread.sleep(forTimeInterval: 2)
+    }
+
     func testMotionOfJourney() {
         launch("-motion", "-journey", "-level", "12")
         XCTAssertTrue(app.staticTexts["Comet"].waitForExistence(timeout: 10))

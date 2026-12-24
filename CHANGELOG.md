@@ -6,6 +6,8 @@
 - XP and levels. Routine tasks, to-dos, water and days in a row pay up to 100 XP a day. "How XP works" says what pays, and shows today.
 - XP pays for time that really went by. Tasks that are done at once, new to-dos, pauses and a changed clock pay nothing.
 - Your comet jumps from tab to tab and carries the highlight along, in the colour of your stage. The higher your level, the stronger it is. With Reduce Motion it only fades.
+- Level 50 takes about a year. It has a moment of its own, a crystal in the sky of the Routine page, and an app icon that nothing else unlocks.
+- After level 50 the crystal goes on growing: small crystals come around it, and twelve of them make a sun that stays in your sky. Then a new crystal begins in another colour. You choose which one flies between the tabs.
 - A new, simpler app icon: steps from night to morning, with the last one switched on. It is dark at first; Light, Automatic and Glass are there too.
 - Twelve more icons under Settings > App icon > Show more icons, the first one among them.
 - When a task's time runs out, its cooldown asks whether you did it. "I did it" counts it as finished. Before, only tasks that were done early counted.

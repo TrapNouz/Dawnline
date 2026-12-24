@@ -4,7 +4,7 @@ import DawnlineCore
 /// The icons drawn by Tools/make_icons.py. The first one is the app's own.
 enum AppIcon: String, CaseIterable, Identifiable {
     case dark, light, automatic, glass
-    case sunTimer, dSwitch, dawnLines, newPage, halfSun, letterD, oneLine, firstLight, done, comet, reflection, sunrise
+    case sunTimer, dSwitch, dawnLines, newPage, halfSun, letterD, oneLine, firstLight, done, comet, reflection, sunrise, dawnCrystal
 
     /// The looks of the app's own icon, and the ones behind "Show more icons".
     static let main: [AppIcon] = [.dark, .light, .automatic, .glass]
@@ -34,8 +34,12 @@ enum AppIcon: String, CaseIterable, Identifiable {
         case .comet: "Comet"
         case .reflection: "Reflection"
         case .sunrise: "Sunrise"
+        case .dawnCrystal: "Dawn Crystal"
         }
     }
+
+    /// The level that unlocks it. Nil when everyone can pick it.
+    var level: Int? { self == .dawnCrystal ? 50 : nil }
 
     /// Nil when it is one from an earlier version, so that every icon here can be picked.
     @MainActor static var current: AppIcon? { allCases.first { $0.alternateName == UIApplication.shared.alternateIconName } }
@@ -43,6 +47,7 @@ enum AppIcon: String, CaseIterable, Identifiable {
 
 /// Lets someone choose the icon on their Home Screen.
 struct AppIconPage: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var current = AppIcon.current
@@ -108,21 +113,26 @@ struct AppIconPage: View {
     }
 
     private func smallChoice(_ icon: AppIcon) -> some View {
-        let on = icon == current
+        let on = icon == current, level = icon.level.flatMap { model.data.journey.level < $0 ? $0 : nil }
         return Button { pick(icon) } label: {
             VStack(spacing: 8) {
                 Image(icon.preview).resizable().scaledToFit().frame(width: 60, height: 60)
                     .clipShape(.rect(cornerRadius: 14, style: .continuous))
+                    .saturation(level == nil ? 1 : 0.25)
+                    .opacity(level == nil ? 1 : 0.55)
+                    .overlay { if level != nil { Image(systemName: "lock.fill").font(.title3).foregroundStyle(.white).shadow(color: .black.opacity(0.4), radius: 4) } }
                     .overlay { if changing == icon { ProgressView().tint(.white).frame(width: 60, height: 60).background(.black.opacity(0.35), in: .rect(cornerRadius: 14, style: .continuous)) } }
                     .padding(4)
                     .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.tick, lineWidth: on ? 2.5 : 0) }
-                Text(icon.title).font(.footnote.weight(on ? .semibold : .regular)).foregroundStyle(on ? Palette.ink : Palette.soft).multilineTextAlignment(.center)
+                Text(level.map { "Level \($0)" } ?? icon.title).font(.footnote.weight(on ? .semibold : .regular)).foregroundStyle(on ? Palette.ink : Palette.soft).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .modifier(IconLabel(icon: icon, isOn: on, isChanging: changing == icon))
+        .accessibilityHint(level.map { "Level \($0) unlocks it" } ?? "")
+        .disabled(level != nil)
     }
 
     private func choice(_ icon: AppIcon) -> some View {

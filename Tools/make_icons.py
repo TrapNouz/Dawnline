@@ -178,7 +178,44 @@ def comet():
                  f'<path d="{points([left, tip, right, head])}Z" fill="url(#tail)"/><circle cx="{head[0]}" cy="{head[1]}" r="{radius}" fill="#FFF1D6"/>', bottom="1F2450")
 
 
+def dawn_crystal():
+    """The crystal of level 50, as the app draws it (Core/CometArt.swift), over the hill at dawn."""
+    middle, size, turned, lean = (512, 492), 336, 0.52 + math.tau / 12, 0.16
+    corners = [(0, -1, 0), (0, 1.06, 0)] + [(math.cos(i * math.tau / 6) * r, y, math.sin(i * math.tau / 6) * r) for r, y in ((0.56, -0.36), (0.5, 0.4)) for i in range(6)]
+    sides = [side for i in range(6) for j in [(i + 1) % 6] for side in ((0, 2 + i, 2 + j), (2 + i, 2 + j, 8 + j, 8 + i), (1, 8 + i, 8 + j))]
+
+    def turn(corner):
+        x, y, z = corner
+        x, z = x * math.cos(turned) + z * math.sin(turned), z * math.cos(turned) - x * math.sin(turned)
+        return x, y * math.cos(lean) - z * math.sin(lean), y * math.sin(lean) + z * math.cos(lean)
+
+    def mixed(a, b, part):
+        return "#" + "".join(f"{round(int(a[k:k + 2], 16) * (1 - part) + int(b[k:k + 2], 16) * part):02x}" for k in (0, 2, 4))
+
+    points_, body = [turn(c) for c in corners], ""
+    for side in sides:
+        a, b, c = (points_[k] for k in side[:3])
+        u, w = [b[k] - a[k] for k in range(3)], [c[k] - a[k] for k in range(3)]
+        out = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]
+        if sum(out[k] * sum(points_[i][k] for i in side) for k in range(3)) < 0:
+            out = [-k for k in out]
+        if out[2] <= 0:
+            continue
+        lit = min(1, max(0, 0.36 + 0.6 * sum(o * s for o, s in zip(out, (-0.45, -0.62, 0.64))) / math.hypot(*out)))
+        paint = mixed("f0826e", "ffc094", lit / 0.55) if lit < 0.55 else mixed("ffc094", "fffaf2", (lit - 0.55) / 0.45)
+        place = " ".join(f"{middle[0] + points_[i][0] * size:.1f},{middle[1] + points_[i][1] * size:.1f}" for i in side)
+        body += f'<polygon points="{place}" fill="{paint}" stroke="{paint}" stroke-width="2" stroke-linejoin="round"/><polygon points="{place}" fill="none" stroke="#fff" stroke-opacity="0.75" stroke-width="5" stroke-linejoin="round"/>'
+    rays = "".join(f'<path d="M-20 0L0 {-377 if i % 2 else -500}L20 0Z" fill="url(#ray)" transform="translate({middle[0]} 500) rotate({i * 22.5})"/>' for i in range(16))
+    lights = ('<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#7fb2f3"/><stop offset="0.62" stop-color="#ffc9a0"/><stop offset="1" stop-color="#ffe6bd"/></linearGradient>'
+              '<linearGradient id="ray" x1="0" y1="0" x2="0" y2="-500" gradientUnits="userSpaceOnUse"><stop stop-color="#fff" stop-opacity="0.95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+              '<radialGradient id="glow"><stop stop-color="#fff6df" stop-opacity="0.95"/><stop offset="0.25" stop-color="#fff6df" stop-opacity="0.52"/><stop offset="0.6" stop-color="#fff6df" stop-opacity="0.12"/>'
+              '<stop offset="1" stop-color="#fff6df" stop-opacity="0"/></radialGradient>')
+    return svg(f'<defs>{lights}</defs><rect width="1024" height="1024" fill="url(#sky)"/>{rays}<circle cx="512" cy="500" r="614" fill="url(#glow)"/>{body}'
+               '<path d="M0 909Q512 762 1024 909V1024H0Z" fill="#fffaf3"/>')
+
+
 FLAT = {
+    "DawnCrystal": dawn_crystal(),
     "SunTimer": night("", f'<path d="{ring()}" fill="#{CREAM}"/>' + '<circle cx="{}" cy="{}" r="74" fill="#{}"/>'.format(*spot(PLACE, RING).split(), ORANGE)),
     "DSwitch": night(fill("sun", "FFC873", "F2762E"), '<path d="M298 236H500A276 276 0 0 1 500 788H298A46 46 0 0 1 252 742V282A46 46 0 0 1 298 236Z" fill="url(#sun)"/>'
                      f'<circle cx="548" cy="512" r="148" fill="#{CREAM}"/>'),

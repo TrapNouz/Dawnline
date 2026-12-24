@@ -8,7 +8,7 @@ import DawnlineCore
     /// A misspelled symbol name shows as an empty badge, so every one has to exist.
     @Test func everyIconExists() {
         let used = ["sun.horizon.fill", "plus", "minus", "checkmark", "xmark", "gearshape.fill", "chevron.right", "chevron.down", "minus.circle.fill", "ellipsis", "pencil", "trash", "arrow.up", "arrow.down",
-                    "folder.badge.minus", "arrow.uturn.backward", "link", "slider.horizontal.3", "person.fill", "chevron.left", "line.3.horizontal.decrease", "bell", "folder", "calendar", "checkmark.circle", "eye.slash", "arrow.down", "pause.fill", "play.fill", "square.and.arrow.up", Pack.symbol]
+                    "folder.badge.minus", "arrow.uturn.backward", "link", "slider.horizontal.3", "person.fill", "chevron.left", "line.3.horizontal.decrease", "bell", "folder", "calendar", "checkmark.circle", "eye.slash", "arrow.down", "pause.fill", "play.fill", "square.and.arrow.up", "questionmark", "lock.fill", "hourglass", "forward.end.fill", "flame.fill", "sunrise.fill", "drop.fill", "checklist", Pack.symbol]
         let defaults = [TodoItem(title: "").symbol, TodoList(name: "").symbol, TodoFolder(name: "").symbol]
         let missing = (IconCatalog.all.map(\.symbol) + RoutinePreset.all.map(\.symbol) + used + defaults).filter { UIImage(systemName: $0) == nil }
         #expect(missing.isEmpty)

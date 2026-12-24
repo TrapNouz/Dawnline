@@ -27,6 +27,7 @@ struct JourneyScreen: View {
                         heading
                         today
                         stages
+                        if journey.stage == .dawnCrystal { crystals }
                     }
                     .padding(.horizontal, 20)
                     .padding(.top, 14)
@@ -47,7 +48,7 @@ struct JourneyScreen: View {
                 ZStack(alignment: .top) {
                     Palette.ground
                     // Starts anew for every stage, so each one comes flying in.
-                    CometSky(stage: shown, isCalm: reduceMotion || TestSupport.isCalm)
+                    CometSky(stage: shown, journey: journey, isCalm: reduceMotion || TestSupport.isCalm)
                         .frame(height: CometScene.height * scale)
                         .id(shown)
                         .transition(.opacity)
@@ -92,7 +93,20 @@ struct JourneyScreen: View {
                 }
                 .accessibilityElement(children: .combine)
             } else {
-                Text("\(journey.xp) XP").font(.body).monospacedDigit().foregroundStyle(Palette.soft).contentTransition(.numericText())
+                // No more levels, but the crystal goes on growing.
+                VStack(spacing: 8) {
+                    LevelBar(part: journey.rayFraction)
+                    HStack {
+                        Text("\(journey.rays) of \(Journey.raysForSun) small crystals").contentTransition(.numericText())
+                        Spacer(minLength: 8)
+                        Text("\(journey.xpToRay) XP to go").contentTransition(.numericText()).multilineTextAlignment(.trailing)
+                    }
+                    .font(.subheadline)
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.soft)
+                    .padding(.horizontal, 6)
+                }
+                .accessibilityElement(children: .combine)
             }
         }
         .animation(.smooth(duration: 0.4), value: journey.xp)
@@ -157,6 +171,39 @@ struct JourneyScreen: View {
         .sensoryFeedback(.selection, trigger: looksAt)
     }
 
+    // MARK: After level 50
+
+    private var crystals: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if journey.suns > 0 {
+                Text("Flies between the tabs").sectionTitle()
+                HStack(spacing: 10) {
+                    ForEach(max(0, journey.suns + 1 - Crystal.count)...journey.suns, id: \.self) { number in
+                        let isChosen = number == journey.flying.number
+                        Button { withAnimation(.smooth) { model.change { $0.journey.chosenCrystal = number == journey.suns ? nil : number } } } label: {
+                            MarkCanvas(marks: Crystal(number).small, width: 44)
+                                .frame(width: 40, height: 40)
+                                .padding(4)
+                                .overlay { Circle().strokeBorder(Palette.line, lineWidth: 2.6).opacity(isChosen ? 1 : 0) }
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.press(0.9))
+                        .accessibilityLabel("Crystal \(number + 1)")
+                        .accessibilityAddTraits(isChosen ? .isSelected : [])
+                    }
+                }
+            }
+            Toggle("Show it on the Routine page", isOn: Binding(get: { !journey.hidesCrystal }, set: { shows in withAnimation(.smooth) { model.change { $0.journey.hidesCrystal = !shows } } }))
+                .foregroundStyle(Palette.ink)
+                .tint(Palette.tick)
+                .padding(.horizontal, 18)
+                .frame(minHeight: 56)
+                .background(Palette.quiet.opacity(0.6), in: .rect(cornerRadius: 22))
+                .accessibilityIdentifier("showsCrystal")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private func look(at stage: Stage) { withAnimation(.smooth(duration: 0.45)) { looksAt = stage == journey.stage ? nil : stage } }
 }
 
@@ -207,21 +254,24 @@ private struct Hill: Shape {
 /// The sky of a stage, with the comet flying in it.
 struct CometSky: View {
     let stage: Stage
+    /// For what has grown after level 50.
+    let journey: Journey
     /// Nothing moves.
     let isCalm: Bool
     @State private var flight: CometFlight
 
-    init(stage: Stage, isCalm: Bool) {
+    init(stage: Stage, journey: Journey, isCalm: Bool) {
         self.stage = stage
+        self.journey = journey
         self.isCalm = isCalm
-        _flight = State(initialValue: CometFlight(stage))
+        _flight = State(initialValue: CometFlight(stage, journey))
     }
 
     var body: some View {
         LinearGradient(colors: [Color(stage.skyTop), Color(stage.skyBottom)], startPoint: .top, endPoint: .bottom)
             .overlay {
                 if isCalm {
-                    MarkCanvas(marks: CometScene.still(stage), width: CometScene.width)
+                    MarkCanvas(marks: CometScene.still(stage, crystal: journey.newest, rays: journey.rays, suns: journey.suns), width: CometScene.width)
                 } else {
                     TimelineView(.animation(minimumInterval: 1.0 / 60)) { time in
                         MarkCanvas(marks: flight.marks(at: time.date), width: CometScene.width)
@@ -237,7 +287,7 @@ struct CometSky: View {
     private var scene: CometScene
     private var last: Date?
 
-    init(_ stage: Stage) { scene = CometScene(stage: stage) }
+    init(_ stage: Stage, _ journey: Journey) { scene = CometScene(stage: stage, crystal: journey.newest, rays: journey.rays, suns: journey.suns) }
 
     func marks(at date: Date) -> [Mark] {
         // The same moment twice changes nothing.

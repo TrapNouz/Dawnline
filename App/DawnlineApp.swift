@@ -41,6 +41,8 @@ struct RootView: View {
         .transition(.opacity)
         .tint(Palette.tick)
         .overlay { FlightLayer(trash: model.trash) }
+        .overlay { if model.showsDawn { DawnView().transition(.opacity) } }
+        .animation(.easeInOut(duration: 0.5), value: model.showsDawn)
         .environment(\.pageSpace, pageSpace)
         .sheet(item: sheet(growing: false)) { page($0) }
         .fullScreenCover(item: sheet(growing: true)) { page($0) }

@@ -411,6 +411,11 @@ final class AppModel {
         }
     }
 
+    // MARK: Journey
+
+    /// Level 50 is there and was not celebrated yet. That waits until nothing else is going on.
+    var showsDawn: Bool { data.journey.level >= Journey.topLevel && !data.journey.sawDawn && data.hasSeenIntro && sheet == nil && openPage == nil && (run?.isOver ?? true) }
+
     // MARK: Water
 
     var routineResult: RoutineResult? {

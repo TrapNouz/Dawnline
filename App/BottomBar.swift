@@ -22,6 +22,7 @@ struct BottomBar: View {
     static let margin: CGFloat = 20
     private var isCalm: Bool { reduceMotion || TestSupport.isCalm }
     private var stage: Stage { model.data.journey.stage }
+    private var crystal: Crystal { model.data.journey.flying }
 
     private var places: CometJump.Places {
         let tab = (tabsWidth - 8) / 3
@@ -30,7 +31,7 @@ struct BottomBar: View {
 
     var body: some View {
         TimelineView(.animation(paused: !isMoving)) { time in
-            bar(flight.jump(at: time.date, stage: stage, tab: model.page.rawValue, places: places))
+            bar(flight.jump(at: time.date, stage: stage, crystal: crystal, tab: model.page.rawValue, places: places))
         }
         .overlay(alignment: .topLeading) { gainBubble }
         .padding(.horizontal, Self.margin)
@@ -120,9 +121,9 @@ struct BottomBar: View {
         .accessibilityIdentifier("addButton")
     }
 
-    private func item(_ page: AppModel.Page, _ title: LocalizedStringKey, _ jump: CometJump, @ViewBuilder icon: () -> some View) -> some View {
+    private func item(_ page: AppModel.Page, _ title: LocalizedStringKey, _ jump: CometJump, @ViewBuilder symbol: () -> some View) -> some View {
         // The new tab gets its colour when the comet is there.
-        let on = model.page == page, isLit = on && (isCalm || jump.hasArrived), icon = icon()
+        let on = model.page == page, isLit = on && (isCalm || jump.hasArrived), icon = symbol()
         return Button {
             // Without a bounce: the page behind it slides along, and must not show an edge.
             withAnimation(.smooth(duration: 0.4)) { model.page = page }
@@ -131,10 +132,10 @@ struct BottomBar: View {
                 icon.font(.system(size: 20, weight: .medium)).frame(height: 24)
                 Text(title).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .foregroundStyle(isLit ? stage.tabInk : Palette.ink)
+            .foregroundStyle(isLit ? stage.tabInk(crystal) : Palette.ink)
             .offset(y: jump.lift(of: page.rawValue))
             .frame(maxWidth: 82, minHeight: 52, maxHeight: 52)
-            .background { if isCalm { Capsule().fill(stage.tabFill).opacity(on ? 1 : 0) } }
+            .background { if isCalm { Capsule().fill(stage.tabFill(crystal)).opacity(on ? 1 : 0) } }
             .contentShape(.rect)
         }
         .buttonStyle(.press(0.94))
@@ -152,11 +153,11 @@ struct BottomBar: View {
                     Text(gain.text)
                         .font(gain.isLevel ? .headline : .subheadline.weight(.bold))
                         .monospacedDigit()
-                        .foregroundStyle(stage.tabInk)
+                        .foregroundStyle(stage.tabInk(crystal))
                         .fixedSize()
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
-                        .background(stage.tabFill, in: .capsule)
+                        .background(stage.tabFill(crystal), in: .capsule)
                         .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
                         .id(gain.id)
                         .transition(reduceMotion ? .opacity : .asymmetric(insertion: .scale(scale: 0.5, anchor: .bottom).combined(with: .opacity).combined(with: .offset(y: 16)),
@@ -192,8 +193,8 @@ struct BottomBar: View {
         last = .now
     }
 
-    func jump(at date: Date, stage: Stage, tab: Int, places: CometJump.Places) -> CometJump {
-        var jump = now.flatMap { $0.stage == stage ? $0 : nil } ?? CometJump(stage: stage, tab: tab, places: places)
+    func jump(at date: Date, stage: Stage, crystal: Crystal, tab: Int, places: CometJump.Places) -> CometJump {
+        var jump = now.flatMap { $0.stage == stage && $0.crystal == crystal ? $0 : nil } ?? CometJump(stage: stage, crystal: crystal, tab: tab, places: places)
         jump.places = places
         if jump.isMoving, let last { jump.step(date.timeIntervalSince(last)) }
         last = date
@@ -203,8 +204,13 @@ struct BottomBar: View {
 }
 
 extension Stage {
-    var tabFill: Color { Palette.dynamic(highlight.hex, glow.darker.hex) }
-    var tabInk: Color { Palette.dynamic(text.hex, highlight.hex) }
+    /// The colours of the chosen tab. After level 50 they are those of the crystal.
+    func tabFill(_ crystal: Crystal) -> Color {
+        self == .dawnCrystal ? Palette.dynamic(crystal.highlight.hex, crystal.glow.darker.hex) : Palette.dynamic(highlight.hex, glow.darker.hex)
+    }
+    func tabInk(_ crystal: Crystal) -> Color {
+        self == .dawnCrystal ? Palette.dynamic(crystal.text.hex, crystal.highlight.hex) : Palette.dynamic(text.hex, highlight.hex)
+    }
 }
 
 /// Behind the chosen tab. It closes into the comet, and opens where the comet lands.
@@ -217,7 +223,7 @@ private struct TabHighlight: View {
             Capsule()
                 .fill(fill)
                 .overlay { shine.clipShape(.capsule) }
-                .shadow(color: Color(stage.glow).opacity(shown.glow > 0 ? shown.light : 0), radius: shown.glow / 2)
+                .shadow(color: Color(stage == .dawnCrystal ? jump.crystal.glow : stage.glow).opacity(shown.glow > 0 ? shown.light : 0), radius: shown.glow / 2)
                 .frame(width: max(1, shown.width), height: max(1, shown.height))
                 .opacity(shown.opacity)
                 // The places count from the edge of the bar, which is 4 further out.
@@ -229,7 +235,7 @@ private struct TabHighlight: View {
     }
 
     private var fill: AnyShapeStyle {
-        guard jump.stage == .dawnCrystal else { return AnyShapeStyle(jump.stage.tabFill) }
+        guard jump.stage == .dawnCrystal, jump.crystal.number % Crystal.count == 0 else { return AnyShapeStyle(jump.stage.tabFill(jump.crystal)) }
         let colours = [Palette.dynamic(0xFFE3AE, 0x6B4A1E), Palette.dynamic(0xFFDCCB, 0x6B3A28), Palette.dynamic(0xFFC9DA, 0x6B2F48), Palette.dynamic(0xD9DBFF, 0x3A3F78)]
         return AnyShapeStyle(LinearGradient(colors: colours, startPoint: .leading, endPoint: .trailing))
     }

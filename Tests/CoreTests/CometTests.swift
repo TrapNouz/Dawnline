@@ -52,6 +52,61 @@ private func areSound(_ marks: [Mark]) -> Bool {
     }
 }
 
+@Suite struct CrystalTests {
+    /// They must not cover each other, whatever has grown.
+    @Test func sunsStayClearOfTheSmallCrystals() {
+        let small = Crystal().around(Spot(195, 185), 12, time: 0), alone = CometScene.still(.dawnCrystal).count, all = CometScene.still(.dawnCrystal, rays: 12, suns: 8)
+        #expect(all.count > small.count + alone / 2)
+        func corners(_ marks: [Mark]) -> [Spot] { marks.flatMap { mark -> [Spot] in if case .shape(let corners, _, _, _, _) = mark { corners } else { [] } } }
+        let stars = CometScene.still(.dawnCrystal, suns: 8).compactMap { mark -> Spot? in if case .star(_, let at, _, _, _, _) = mark { at } else { nil } }
+        #expect(stars.count == 8)
+        for star in stars { for corner in corners(small) { #expect(hypot(star.x - corner.x, star.y - corner.y) > 17) } }
+    }
+
+    @Test func theColoursComeRoundAgain() {
+        #expect(Crystal(0).glow != Crystal(1).glow)
+        #expect(Crystal(Crystal.count).glow == Crystal(0).glow)
+        #expect(Set((0..<Crystal.count).map { Crystal($0).highlight }).count == Crystal.count)
+    }
+
+    @Test func aCrystalThatWasChosenStays() {
+        var journey = Journey(xp: Journey.xp(toReach: 50) + Journey.xpForRay * 24)
+        #expect(journey.suns == 2 && journey.flying == Crystal(2))
+        journey.chosenCrystal = 1
+        #expect(journey.flying == Crystal(1) && journey.newest == Crystal(2))
+        journey.chosenCrystal = 9
+        #expect(journey.flying == Crystal(2), "one that is not there yet")
+    }
+
+    @Test func theWayToTheNextSmallCrystal() {
+        let journey = Journey(xp: Journey.xp(toReach: 50) + 475)
+        #expect(journey.rayFraction == 0.25 && journey.xpToRay == 1425 && journey.rays == 0)
+    }
+}
+
+@Suite struct DawnMomentTests {
+    @Test(arguments: [667.0 / 375 * 390, 874.0 / 402 * 390, 956.0 / 440 * 390]) func itEndsWithTheButtonOnEveryPhone(height: Double) {
+        var moment = DawnMoment(height: height), time = 0.0, most = 0
+        #expect(moment.words == 0 && moment.button == 0)
+        while moment.button < 1, time < 20 {
+            moment.step(1 / 60)
+            time += 1 / 60
+            let marks = moment.behind + moment.front
+            most = max(most, marks.count)
+            #expect(areSound(marks))
+        }
+        #expect((4.5...6.5).contains(time), "\(time) seconds")
+        #expect(moment.words == 1)
+        #expect(most < 2000, "\(most) shapes are too many")
+    }
+
+    @Test func withReduceMotionItIsOverAtOnce() {
+        let moment = DawnMoment(height: 848, isOver: true)
+        #expect(moment.words == 1 && moment.button == 1)
+        #expect(areSound(moment.behind + moment.front) && moment.behind.count > 50)
+    }
+}
+
 @Suite struct CometJumpTests {
     @Test(arguments: Stage.allCases) func itLandsOnTheNewTabAndComesToRest(stage: Stage) {
         for (from, to) in [(0, 1), (1, 0), (0, 2), (2, 0), (1, 2)] {

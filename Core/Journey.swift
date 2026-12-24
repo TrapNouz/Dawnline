@@ -64,6 +64,14 @@ public struct Journey: Codable, Equatable, Sendable {
     private var current: UUID?
     private var currentSince: Date?
 
+    // What the person chose, after level 50.
+    /// Which crystal flies between the tabs. Nil is always the newest.
+    public var chosenCrystal: Int?
+    /// The crystal is not to be seen on the routine page.
+    public var hidesCrystal = false
+    /// The moment at level 50 was shown.
+    public var sawDawn = false
+
     private var clock: ClockReading?
     private var lastLook: Date?
 
@@ -103,6 +111,13 @@ public struct Journey: Codable, Equatable, Sendable {
     public var rays: Int { raysEver % Self.raysForSun }
     /// Finished crystals. They stay in the sky.
     public var suns: Int { raysEver / Self.raysForSun }
+    /// How far it is to the next small crystal, 0 to 1, and in XP.
+    public var rayFraction: Double { Double(max(0, xp - Self.xp(toReach: Self.topLevel)) % Self.xpForRay) / Double(Self.xpForRay) }
+    public var xpToRay: Int { Self.xpForRay - max(0, xp - Self.xp(toReach: Self.topLevel)) % Self.xpForRay }
+    /// The one that is growing.
+    public var newest: Crystal { Crystal(suns) }
+    /// The one that flies between the tabs.
+    public var flying: Crystal { Crystal(min(max(0, chosenCrystal ?? suns), suns)) }
 
     /// What it paid on the last day that paid anything.
     func earned(_ source: Source) -> Int { paid[source.rawValue] ?? 0 }

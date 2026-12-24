@@ -128,6 +128,8 @@ Bottles can also be added outside the routine, from the start screen.
 - The page shows the comet in its sky, the level, the way to the next one, days in a row and today's XP. The seven stages are in a row below; tapping one shows how it flies, also before it is reached.
 - The comet is drawn from simple shapes (`Core/CometArt.swift`). How it flies is in `Core/CometScene.swift`, how it jumps between the tabs in `Core/CometJump.swift`. The app only paints the shapes, so both can be tested and filmed without a Mac.
 - The jump takes the same time at every stage; only its strength grows. Dawn Crystal is calmer than Crystal and brings the light of dawn instead, because people switch tabs dozens of times a day.
+- Level 50 is celebrated once, for about five seconds, when no routine runs and no page is open (`Core/DawnMoment.swift`). From then on the crystal is in the sky of the Routine page, across from the sun, unless that is switched off on Journey. The Dawn Crystal app icon is the only one that has to be unlocked.
+- After level 50 there are no more levels, and nothing is taken away. The crystals have six colours that come round again (`Core/Crystals.swift`).
 - The tab bar stands still between jumps, so it costs no battery. From Bright Comet on, a shine goes over the chosen tab every nine seconds.
 
 ## Structure

@@ -16,6 +16,12 @@ struct RoutineScreen: View {
             }
         } line: {
             RoutineHorizon(run: going, sky: model.sky, isFull: run?.isOver ?? (model.routineResult != nil), isCalm: reduceMotion || TestSupport.isCalm)
+                .background {
+                    let journey = model.data.journey
+                    if journey.stage == .dawnCrystal, !journey.hidesCrystal {
+                        SkyCrystal(crystal: journey.newest, isUp: going == nil, isRight: model.sky.place < 0.5).transition(.opacity)
+                    }
+                }
         } bottom: {
             ZStack(alignment: .top) {
                 if let going { RunBottom(run: going).transition(.swap(reduceMotion)) }

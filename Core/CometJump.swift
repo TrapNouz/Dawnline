@@ -43,9 +43,10 @@ public struct CometJump: Sendable {
     }
 
     static let gather = 0.1, open = 0.42
-    static let dawn: [RGB] = [0xFFC46B, 0xFF9A78, 0xFF86A8, 0xC79BFF, 0x86B4FF].map { RGB($0) }
 
     public let stage: Stage
+    /// Which one, for the last stage.
+    public let crystal: Crystal
     public var places: Places
     public private(set) var tab: Int
     let power: Power
@@ -83,12 +84,15 @@ public struct CometJump: Sendable {
         var lift: Double { time > 0 && time < 0.8 ? strength * exp(-7 * time) * sin(time * 24) : 0 }
     }
 
-    public init(stage: Stage, tab: Int, places: Places = Places()) {
+    public init(stage: Stage, crystal: Crystal = Crystal(), tab: Int, places: Places = Places()) {
         self.stage = stage
+        self.crystal = crystal
         self.tab = tab
         self.places = places
         power = .of(stage)
     }
+
+    private var glowing: RGB { stage == .dawnCrystal ? crystal.glow : stage.glow }
 
     // MARK: Moving
 
@@ -165,7 +169,7 @@ public struct CometJump: Sendable {
             let spot = place(now)
             for _ in 0..<dice.count(power.embers, seconds) {
                 bits.append(Bit(x: spot.x + dice.roll(-4, 4), y: spot.y + dice.roll(-4, 4), speedX: -now.side * dice.roll(10, 60), speedY: dice.roll(-20, 40),
-                                life: dice.roll(0.25, 0.6), size: dice.roll(1, 1.8 + rank * 0.3), colour: stage == .dawnCrystal ? colour() : stage.glow, angle: dice.roll() * turn))
+                                life: dice.roll(0.25, 0.6), size: dice.roll(1, 1.8 + rank * 0.3), colour: stage == .dawnCrystal ? colour() : glowing, angle: dice.roll() * turn))
             }
         }
         flight = now.time > now.end + Self.open * 1.6 ? nil : now
@@ -185,15 +189,15 @@ public struct CometJump: Sendable {
         glow = power.glow > 0 ? 1 : 0
         wash = power.wash > 0 ? 1 : 0
         plusKick = Kick(time: -0.12, strength: -power.plus)
-        rings = power.rings.enumerated().map { Ring(radius: $1, colour: stage == .dawnCrystal ? Self.dawn[1] : stage.glow, time: -Double($0) * 0.09) }
+        rings = power.rings.enumerated().map { Ring(radius: $1, colour: stage == .dawnCrystal ? crystal.lights[1] : glowing, time: -Double($0) * 0.09) }
         if stage == .dawnCrystal { wave = 0 }
     }
 
     /// 0 for the first stage, 6 for the last.
     private var rank: Double { Double(Stage.allCases.firstIndex(of: stage) ?? 0) }
     private mutating func colour() -> RGB {
-        guard stage == .dawnCrystal else { return dice.roll() < 0.7 ? stage.glow : stage.shine }
-        return Self.dawn[min(4, Int(dice.roll() * 5))]
+        guard stage == .dawnCrystal else { return dice.roll() < 0.7 ? glowing : stage.shine }
+        return crystal.lights[min(4, Int(dice.roll() * 5))]
     }
 
     private mutating func spray(at spot: Spot, _ count: Int) {
@@ -249,9 +253,9 @@ public struct CometJump: Sendable {
         var marks: [Mark] = []
         if wash > 0 {
             let light = power.wash * wash * wash
-            marks.append(.light(stage.glow, at: Spot(x, -6), radius: 70 + rank * 17, opacity: light, adds: false))
+            marks.append(.light(glowing, at: Spot(x, -6), radius: 70 + rank * 17, opacity: light, adds: false))
             if stage == .dawnCrystal {
-                marks += [.light(Self.dawn[2], at: Spot(x + 60, 0), radius: 130, opacity: light * 0.6, adds: false), .light(Self.dawn[4], at: Spot(x - 60, 0), radius: 130, opacity: light * 0.45, adds: false),
+                marks += [.light(crystal.lights[2], at: Spot(x + 60, 0), radius: 130, opacity: light * 0.6, adds: false), .light(crystal.lights[4], at: Spot(x - 60, 0), radius: 130, opacity: light * 0.45, adds: false),
                           .light(RGB(0xFFE2A6), at: Spot(x, -10), radius: 110, opacity: light, adds: false)]
             }
         }
@@ -262,7 +266,7 @@ public struct CometJump: Sendable {
         }
         if let (away, strength) = waveNow {
             for side in [-1.0, 1.0] {
-                for (index, colour) in Self.dawn.enumerated() {
+                for (index, colour) in crystal.lights.enumerated() {
                     marks.append(.light(colour, at: Spot(x + side * (away - Double(index) * 24), -4), radius: 74 - Double(index) * 4, opacity: strength * 0.5, adds: false))
                 }
             }
@@ -284,7 +288,7 @@ public struct CometJump: Sendable {
     }
     public var bands: [Band] {
         guard let (away, strength) = waveNow, places.tabs.indices.contains(tab) else { return [] }
-        let looks: [(Double, RGB, Double)] = [(0, Self.dawn[4], 0), (0.22, Self.dawn[3], 0.18), (0.45, Self.dawn[2], 0.34), (0.66, Self.dawn[1], 0.5), (0.84, Self.dawn[0], 0.55), (1, RGB(0xFFF6DF), 0)]
+        let looks: [(Double, RGB, Double)] = [(0, crystal.lights[4], 0), (0.22, crystal.lights[3], 0.18), (0.45, crystal.lights[2], 0.34), (0.66, crystal.lights[1], 0.5), (0.84, crystal.lights[0], 0.55), (1, RGB(0xFFF6DF), 0)]
         return [-1.0, 1.0].map { side in
             let front = places.tabs[tab] + side * away
             return Band(from: front - side * 110, to: front + side * 34, colours: looks.map { (place: $0.0, colour: $0.1, opacity: $0.2 * strength) })
@@ -294,7 +298,7 @@ public struct CometJump: Sendable {
     /// What flies above the bar.
     public var front: [Mark] {
         var marks: [Mark] = []
-        func hue(_ left: Double) -> RGB { stage == .dawnCrystal ? Self.dawn[min(4, max(0, Int((1 - left) * 5)))] : stage.glow }
+        func hue(_ left: Double) -> RGB { stage == .dawnCrystal ? crystal.lights[min(4, max(0, Int((1 - left) * 5)))] : glowing }
         for strand in stage == .brightComet ? [-1.0, 1.0] : [0] {
             let puffs = trail.map { puff in (left: 1 - (clock - puff.born) / power.trail, spot: Spot(puff.x, puff.y + strand * sin(puff.born * 38) * 7)) }
             let thin = strand == 0 ? 1 : 0.75
@@ -307,15 +311,15 @@ public struct CometJump: Sendable {
             marks.append(stage >= .brightComet && bit.size > 1.8 ? .star(bit.colour, at: Spot(bit.x, bit.y), radius: bit.size * 1.9, turn: bit.angle * 0.3, bend: 0, opacity: left)
                          : .disc(bit.colour, at: Spot(bit.x, bit.y), radius: bit.size * left + 0.4, opacity: left))
         }
-        if let flight, flight.time >= Self.gather, flight.time < flight.end { marks += Self.body(stage, at: place(flight), size: power.size, time: flight.time * 9) }
+        if let flight, flight.time >= Self.gather, flight.time < flight.end { marks += Self.body(stage, at: place(flight), size: power.size, time: flight.time * 9, crystal: crystal) }
         return marks
     }
 
     /// The comet, small and in colours that also show on white.
-    static func body(_ stage: Stage, at spot: Spot, size: Double, time: Double) -> [Mark] {
+    static func body(_ stage: Stage, at spot: Spot, size: Double, time: Double, crystal: Crystal) -> [Mark] {
         let rank = Double(Stage.allCases.firstIndex(of: stage) ?? 0)
         var marks: [Mark] = []
-        if stage > .stardust { marks.append(.light(stage.glow, at: spot, radius: (24 + rank * 3) * size, opacity: 0.3 + rank * 0.07, adds: false)) }
+        if stage > .stardust { marks.append(.light(stage == .dawnCrystal ? crystal.glow : stage.glow, at: spot, radius: (24 + rank * 3) * size, opacity: 0.3 + rank * 0.07, adds: false)) }
         if stage >= .crystal { marks.append(.light(.white, at: spot, radius: 26 * size, opacity: 0.8, adds: false)) }
         func gem(_ look: Solid.Look, lean: Double = 0.2, tilt: Double, spin: Double, edge: Double) -> [Mark] {
             Solid.gem.marks(at: spot, size: 19 * size, turned: time * spin, leaning: lean, tilted: tilt, look, edge: edge)
@@ -333,11 +337,11 @@ public struct CometJump: Sendable {
             for index in 0..<8 {
                 marks.append(.ray(at: spot, angle: Double(index + 1) * turn / 8, length: (25 + Double(index % 2) * 6) * size, width: 3.2 * size, opacity: 0.55))
             }
-            marks += gem(.dawn, tilt: 0.2, spin: 1.2, edge: 0.7)
+            marks += gem(crystal.look, tilt: 0.2, spin: 1.2, edge: 0.7)
             for index in 0..<3 {
                 let angle = time * 1.7 + Double(index) * turn / 3
                 marks += Solid.gem.marks(at: Spot(spot.x + cos(angle) * 31 * size, spot.y + sin(angle) * 13 * size), size: 6.5 * size, turned: time * 3 + Double(index), leaning: 0.2, tilted: 0.2,
-                                         index % 2 == 1 ? .ice : .dawn, edge: 0.5)
+                                         index % 2 == 1 ? .ice : crystal.look, edge: 0.5)
             }
         }
         return marks
