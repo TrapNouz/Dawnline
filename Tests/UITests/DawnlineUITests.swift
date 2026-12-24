@@ -454,9 +454,10 @@ final class DawnlineUITests: XCTestCase {
         tasks.tap()
         XCTAssertTrue(grip("Wash face").waitForExistence(timeout: 5))
         shot("I6 routine of a profile")
-        grip("Wash face").press(forDuration: 0.2, thenDragTo: grip("Drink water"))
-        XCTAssertTrue(waits(for: grip("Wash face"), toSay: "1 of 4"))
-        openCard("Brush teeth")
+        // The page behind stays there for the test, with a "Drink water" of its own. These two are only in this routine.
+        grip("Brush teeth").press(forDuration: 0.2, thenDragTo: grip("Wash face"))
+        XCTAssertTrue(waits(for: grip("Brush teeth"), toSay: "2 of 4"))
+        openCard("Wash face")
         app.swipeLeft()
         XCTAssertTrue(card(says: "Get dressed"))
         shot("I7 card over a profile")
