@@ -42,9 +42,11 @@ struct Badge: View {
 
 /// Rows that belong together: large corners outside, small ones between. A ticked row rounds off on its own.
 struct TileShape {
-    static func make(index: Int, count: Int, single: Bool = false) -> UnevenRoundedRectangle {
-        let top: CGFloat = index == 0 || single ? 26 : 8
-        let bottom: CGFloat = index == count - 1 || single ? 26 : 8
+    /// `inside` is for rows that lie in a tile themselves. Their corners follow its corners.
+    static func make(index: Int, count: Int, single: Bool = false, inside: Bool = false) -> UnevenRoundedRectangle {
+        let large: CGFloat = inside ? 18 : 26, small: CGFloat = inside ? 6 : 8
+        let top = index == 0 || single ? large : small
+        let bottom = index == count - 1 || single ? large : small
         return UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: top, style: .continuous)
     }
 }
@@ -63,9 +65,9 @@ extension View {
         if let space { navigationTransition(.zoom(sourceID: id, in: space)) } else { self }
     }
 
-    func tile(_ index: Int = 0, of count: Int = 1, single: Bool = false) -> some View {
+    func tile(_ index: Int = 0, of count: Int = 1, single: Bool = false, inside: Bool = false) -> some View {
         frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.tile, in: TileShape.make(index: index, count: count, single: single))
+            .background(inside ? Palette.quiet : Palette.tile, in: TileShape.make(index: index, count: count, single: single, inside: inside))
     }
 
     func sectionTitle() -> some View {

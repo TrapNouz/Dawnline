@@ -1,36 +1,112 @@
 import SwiftUI
 import DawnlineCore
 
-/// To-dos for later days, by day. Closed until someone wants to look ahead.
-struct UpcomingSection: View {
+/// To-dos for later days, as a folder of their own: in the folder they belong to, or on the page when they have none.
+/// Closed until someone wants to look ahead.
+struct UpcomingFolder: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let items: [TodoItem]
+    /// The folder it is in.
+    var folder: TodoFolder?
+    /// Its place among the rows of that folder.
+    var index = 0
+    var count = 1
+
+    private var isOpen: Bool { folder?.opensUpcoming ?? model.data.todoView.opensUpcoming }
+    /// What is still to do. One that is ticked ahead of time stays until tomorrow.
+    private var left: [TodoItem] { items.filter { !$0.isDone } }
+    private var next: Date { (left.first ?? items.first)?.due ?? model.today }
 
     var body: some View {
-        let isOpen = model.data.todoView.opensUpcoming
-        VStack(alignment: .leading, spacing: 10) {
-            FoldingTitle(title: "Upcoming", count: items.count { !$0.isDone }, isOpen: isOpen) { model.change { $0.todoView.opensUpcoming.toggle() } }
-                .zIndex(1)
+        let groups = UpcomingGroup.make(items, now: model.today, calendar: model.calendar)
+        VStack(alignment: .leading, spacing: 0) {
+            header.background(Palette.tile).zIndex(1)
             if isOpen {
-                VStack(alignment: .leading, spacing: 18) {
-                    ForEach(Array(UpcomingGroup.make(items, now: .now, calendar: model.calendar).enumerated()), id: \.element.id) { place, group in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(title(group.when)).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.soft).padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
-                            VStack(spacing: 3) {
-                                ForEach(Array(group.items.enumerated()), id: \.element.id) { index, item in
-                                    TodoRow(item: item, index: index, count: group.items.count,
-                                            folder: item.folderID.flatMap { id in model.data.folders.first { $0.id == id } }, namesDay: !isOneDay(group.when))
-                                        .transition(.settle(reduceMotion))
-                                }
-                            }
-                        }
+                // Each of them stands here itself, or they would only fade in together.
+                ForEach(Array(groups.enumerated()), id: \.element.id) { place, group in
+                    section(group)
+                        .padding(.top, place == 0 ? 3 : 14)
+                        .padding(.bottom, place == groups.count - 1 ? 8 : 0)
                         .transition(.unfold(place, reduceMotion: reduceMotion))
-                    }
                 }
             }
         }
+        .tile(index, of: count)
+        .clipShape(TileShape.make(index: index, count: count))
         .sensoryFeedback(.selection, trigger: isOpen)
+    }
+
+    private var header: some View {
+        Button { withAnimation(.spring(duration: 0.45, bounce: 0.18)) { model.toggleUpcoming(in: folder?.id) } } label: {
+            HStack(spacing: 14) {
+                CalendarPage(top: sheetTop, day: next.formatted(.dateTime.day()), tint: folder?.tint ?? .orange)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Upcoming").font(.title3.weight(.semibold)).foregroundStyle(Palette.ink)
+                    Text(detail).font(.subheadline).foregroundStyle(Palette.soft).contentTransition(.numericText())
+                }
+                Spacer(minLength: 4)
+                // Above the ticks of the rows.
+                Image(systemName: "chevron.down")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(Palette.quietInk)
+                    .rotationEffect(.degrees(isOpen ? 180 : 0))
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                    .frame(width: 52)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.leading, 14)
+            .padding(.trailing, 4)
+            .padding(.vertical, 9)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.press(0.98))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(folder.map { "Upcoming in \($0.name)" } ?? "Upcoming")
+        .accessibilityValue("\(detail), \(isOpen ? "open" : "closed")")
+        .accessibilityHint(isOpen ? "Closes it" : "Shows what comes later")
+        .accessibilityAddTraits([.isButton, .isHeader])
+        .accessibilityIdentifier(folder.map { "upcoming \($0.name)" } ?? "upcoming")
+    }
+
+    private func section(_ group: UpcomingGroup) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(title(group.when)).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.soft).padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
+            VStack(spacing: 3) {
+                ForEach(Array(group.items.enumerated()), id: \.element.id) { index, item in
+                    TodoRow(item: item, index: index, count: group.items.count, folder: home(of: item), namesDay: !isOneDay(group.when), isInside: true)
+                        .transition(.settle(reduceMotion))
+                }
+            }
+        }
+        .padding(.horizontal, 8)
+    }
+
+    /// Where it goes on its day. Inside a folder that goes without saying.
+    private func home(of item: TodoItem) -> TodoFolder? {
+        guard folder == nil, let id = item.folderID else { return nil }
+        return model.data.folders.first { $0.id == id }
+    }
+
+    private var name: UpcomingGroup.DayName { UpcomingGroup.name(of: next, now: model.today, calendar: model.calendar) }
+
+    /// How many there are and when the next one is. Not which one, because it isn't for today.
+    private var detail: String {
+        guard !left.isEmpty else { return "All done" }
+        let day = switch name {
+        case .tomorrow: "tomorrow"
+        case .weekday: "on \(next.formatted(.dateTime.weekday(.wide)))"
+        case .date: "on \(next.formatted(.dateTime.month(.abbreviated).day()))"
+        case .dateWithYear: "on \(next.formatted(.dateTime.month(.abbreviated).day().year()))"
+        }
+        return left.count == 1 ? "1 task, \(day)" : "\(left.count) tasks, next \(day)"
+    }
+
+    private var sheetTop: String {
+        switch name {
+        case .tomorrow, .weekday: next.formatted(.dateTime.weekday(.abbreviated))
+        case .date, .dateWithYear: next.formatted(.dateTime.month(.abbreviated))
+        }
     }
 
     private func isOneDay(_ when: UpcomingGroup.When) -> Bool {
@@ -49,6 +125,38 @@ struct UpcomingSection: View {
         case .month(let month):
             model.calendar.isDate(month, equalTo: model.today, toGranularity: .year) ? month.formatted(.dateTime.month(.wide)) : month.formatted(.dateTime.month(.wide).year())
         }
+    }
+}
+
+/// A small calendar page with the day that comes next, so Upcoming never looks like a folder someone made.
+private struct CalendarPage: View {
+    let top: String
+    let day: String
+    let tint: Tint
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(top.uppercased())
+                .font(.system(size: 9.5, weight: .bold))
+                .foregroundStyle(tint.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(.horizontal, 3)
+                .frame(maxWidth: .infinity)
+                .frame(height: 15)
+                .background(tint.fill)
+            Text(day)
+                .font(.system(size: 19, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(Palette.ink)
+                .contentTransition(.numericText())
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(width: 44, height: 44)
+        .background(Palette.sheet)
+        .clipShape(.rect(cornerRadius: 12, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.ink.opacity(0.12), lineWidth: 1) }
+        .accessibilityHidden(true)
     }
 }
 
@@ -94,6 +202,14 @@ struct SectionMenu: View {
                 }
             }
             .menuActionDismissBehavior(.disabled)
+            // For planning ahead across folders. Without folders they are all in one place anyway.
+            if !model.data.folders.isEmpty, model.data.todoView.shows(.upcoming) {
+                Section {
+                    Toggle(isOn: Binding(get: { model.data.todoView.gathersUpcoming }, set: { on in
+                        withAnimation(.smooth) { model.change { $0.todoView.gathersUpcoming = on } }
+                    })) { Label("All upcoming in one place", systemImage: "calendar.badge.clock") }
+                }
+            }
         } label: {
             Image(systemName: "line.3.horizontal.decrease")
                 .font(.system(size: 17, weight: .semibold))

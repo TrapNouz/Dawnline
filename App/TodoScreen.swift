@@ -14,50 +14,37 @@ struct TodoScreen: View {
         // Reading the day makes the page sort itself again at midnight.
         let today = model.today
         let sections = TodoSections(model.data, now: .now, calendar: model.calendar)
-        ScrollViewReader { scroller in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Today").font(.largeTitle.weight(.bold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
-                            Text(today.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.body).foregroundStyle(Palette.soft)
-                        }
-                        .padding(.leading, 16)
-                        .padding(.top, 12)
-                        Spacer(minLength: 8)
-                        if !isEmpty { SectionMenu().transition(.pop(reduceMotion)) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 26) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Today").font(.largeTitle.weight(.bold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
+                        Text(today.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.body).foregroundStyle(Palette.soft)
                     }
-                    .padding(.trailing, 4)
-                    .padding(.top, 8)
-
-                    if isEmpty {
-                        ContentUnavailableView {
-                            Label("Nothing to do yet", systemImage: "checklist")
-                        } description: {
-                            Text("Add a reminder, a to-do, a list or a folder.")
-                        } actions: {
-                            Button("Add a to-do") { model.sheet = .newTodo(folder: nil) }.buttonStyle(MorphButtonStyle(kind: .tonal, height: 52)).frame(width: 200)
-                        }
-                        .padding(.top, 60)
-                        .transition(.settle(reduceMotion))
-                    } else {
-                        content(sections) {
-                            withAnimation(.smooth) {
-                                model.change {
-                                    $0.todoView.show(.upcoming, true)
-                                    $0.todoView.opensUpcoming = true
-                                }
-                            }
-                            Task {
-                                try? await Task.sleep(for: .milliseconds(80))
-                                withAnimation(.smooth(duration: 0.5)) { scroller.scrollTo(TodoPart.upcoming, anchor: .top) }
-                            }
-                        }
-                    }
+                    .padding(.leading, 16)
+                    .padding(.top, 12)
+                    Spacer(minLength: 8)
+                    if !isEmpty { SectionMenu().transition(.pop(reduceMotion)) }
                 }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 24)
+                .padding(.trailing, 4)
+                .padding(.top, 8)
+
+                if isEmpty {
+                    ContentUnavailableView {
+                        Label("Nothing to do yet", systemImage: "checklist")
+                    } description: {
+                        Text("Add a reminder, a to-do, a list or a folder.")
+                    } actions: {
+                        Button("Add a to-do") { model.sheet = .newTodo(folder: nil) }.buttonStyle(MorphButtonStyle(kind: .tonal, height: 52)).frame(width: 200)
+                    }
+                    .padding(.top, 60)
+                    .transition(.settle(reduceMotion))
+                } else {
+                    content(sections)
+                }
             }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
         }
         .scrollPosition($position)
         .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in model.todoScroll = y }
@@ -72,7 +59,7 @@ struct TodoScreen: View {
 
     private var isEmpty: Bool { model.data.todos.isEmpty && model.data.lists.isEmpty && model.data.folders.isEmpty }
 
-    @ViewBuilder private func content(_ sections: TodoSections, openUpcoming: @escaping () -> Void) -> some View {
+    @ViewBuilder private func content(_ sections: TodoSections) -> some View {
         let view = model.data.todoView
         let shown = TodoPart.allCases.filter { view.shows($0) && sections.has($0) }
         if shown.isEmpty {
@@ -99,11 +86,11 @@ struct TodoScreen: View {
             .transition(.settle(reduceMotion))
         }
         if shown.contains(.folders) {
-            VStack(spacing: 10) { ForEach(sections.folders) { FolderGroup(section: $0, openUpcoming: openUpcoming).transition(.settle(reduceMotion)) } }
+            VStack(spacing: 10) { ForEach(sections.folders) { FolderGroup(section: $0).transition(.settle(reduceMotion)) } }
                 .transition(.settle(reduceMotion))
         }
         if shown.contains(.lists) { ForEach(sections.lists) { list in ListGroup(list: list).transition(.settle(reduceMotion)) } }
-        if shown.contains(.upcoming) { UpcomingSection(items: sections.upcoming).id(TodoPart.upcoming).transition(.settle(reduceMotion)) }
+        if shown.contains(.upcoming) { UpcomingFolder(items: sections.upcoming).transition(.settle(reduceMotion)) }
         if shown.contains(.done) {
             VStack(alignment: .leading, spacing: 10) {
                 FoldingTitle(title: "Done", count: sections.done.count, isOpen: model.showsDone) { model.showsDone.toggle() }.zIndex(1)
@@ -144,6 +131,8 @@ struct TodoRow: View {
     var folder: TodoFolder?
     /// False under a heading that already names the day.
     var namesDay = true
+    /// True in Upcoming, where rows lie in a tile themselves.
+    var isInside = false
 
     var body: some View {
         HStack(spacing: 14) {
@@ -182,8 +171,8 @@ struct TodoRow: View {
         .padding(.leading, 14)
         .padding(.trailing, 4)
         .padding(.vertical, 9)
-        .tile(index, of: count, single: item.isDone)
-        .opensPage(item.id.uuidString, fill: Palette.tile)
+        .tile(index, of: count, single: item.isDone, inside: isInside)
+        .opensPage(item.id.uuidString, radius: isInside ? 18 : 26, fill: isInside ? Palette.quiet : Palette.tile)
         .tracksPlace(of: item.id, in: model.trash)
         .sensoryFeedback(.success, trigger: item.isDone) { _, done in done }
         .contextMenu {

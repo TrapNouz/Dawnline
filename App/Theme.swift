@@ -15,6 +15,7 @@ enum Palette {
     static let page = dynamic(0xF2F2F7, 0x0B0B0D)
     static let tile = dynamic(0xFFFFFF, 0x1D1D20)
     static let quiet = dynamic(0xF0F0F4, 0x2A2A2E)
+    static let sheet = dynamic(0xFFFFFF, 0x2A2A2E)
     static let quietInk = dynamic(0x6E6E75, 0xA2A2AA)
     static let tone = dynamic(0xFFE3CB, 0x54321A)
     static let toneInk = dynamic(0x5A2700, 0xFFDCC0)

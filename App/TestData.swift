@@ -38,8 +38,7 @@ extension TestSupport {
         }
         if arguments.contains("-upcoming") {
             let personal = TodoFolder(name: "Personal", symbol: "person.fill", tint: .blue)
-            var trip = TodoFolder(name: "Vacation", symbol: "suitcase.fill", tint: .green)
-            trip.keepsUpcoming = true
+            let trip = TodoFolder(name: "Vacation", symbol: "suitcase.fill", tint: .green)
             data.folders = [personal, trip]
             func add(_ title: String, _ symbol: String, _ tint: Tint, in folder: TodoFolder?, after days: Int?) {
                 var item = TodoItem(title: title, symbol: symbol, tint: tint, due: days.flatMap { calendar.date(byAdding: .day, value: $0, to: today) })
@@ -50,6 +49,19 @@ extension TestSupport {
             add("Renew the passport", "person.text.rectangle.fill", .violet, in: personal, after: 45)
             add("Pack the bags", "suitcase.fill", .green, in: trip, after: 3)
             add("Find the passport", "magnifyingglass", .orange, in: trip, after: nil)
+        }
+        // Someone who plans a lot: ten folders, sixty to-dos for later.
+        if arguments.contains("-busy") {
+            let symbols = ["person.fill", "briefcase.fill", "suitcase.fill", "house.fill", "heart.fill", "book.fill", "car.fill", "gift.fill", "leaf.fill", "music.note"]
+            for (place, symbol) in symbols.enumerated() {
+                let folder = TodoFolder(name: "Folder \(place + 1)", symbol: symbol, tint: Tint.allCases[place % Tint.allCases.count], isOpen: place < 2)
+                data.folders.append(folder)
+                for step in 0..<6 {
+                    var item = TodoItem(title: "Plan \(step + 1)", symbol: symbol, tint: folder.tint, due: calendar.date(byAdding: .day, value: 2 + place + step * step * 3, to: today))
+                    item.folderID = folder.id
+                    data.todos.append(item)
+                }
+            }
         }
         if arguments.contains("-bin") {
             data.todos += [TodoItem(title: "Old receipt", symbol: "receipt.fill"), TodoItem(title: "Cancel the gym", symbol: "dumbbell.fill", tint: .pink)]

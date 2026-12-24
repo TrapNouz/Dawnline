@@ -55,7 +55,6 @@ struct TodoEditor: View {
     @State private var icon: AutoIcon
     @State private var tint: Tint
     @State private var folderID: UUID?
-    @State private var keepsUpcoming: Bool
     @State private var removesDone: Bool
     @State private var notes: String
     @State private var hasDate: Bool
@@ -78,7 +77,6 @@ struct TodoEditor: View {
         _icon = State(initialValue: AutoIcon(symbol: item?.symbol ?? list?.symbol ?? folder?.symbol, name: name, fallback: kind.fallback))
         _tint = State(initialValue: item?.tint ?? list?.tint ?? folder?.tint ?? .orange)
         _removesDone = State(initialValue: list?.removesDone ?? false)
-        _keepsUpcoming = State(initialValue: folder?.keepsUpcoming ?? false)
         _folderID = State(initialValue: item?.folderID ?? list?.folderID ?? folderID)
         _notes = State(initialValue: item?.notes ?? "")
         _hasDate = State(initialValue: item?.due != nil)
@@ -127,7 +125,7 @@ struct TodoEditor: View {
                             doneChoice
                         }
                         .transition(.swap(reduceMotion))
-                    case .folder: upcomingChoice.transition(.swap(reduceMotion))
+                    case .folder: EmptyView()
                     }
                     if kind != .folder, !model.data.folders.isEmpty { folderRow.transition(.settle(reduceMotion)) }
                     if item != nil || list != nil { deleteButton }
@@ -137,7 +135,6 @@ struct TodoEditor: View {
                 .animation(.smooth(duration: 0.3), value: hasTime)
                 .animation(.smooth(duration: 0.35), value: kind)
                 .animation(.smooth(duration: 0.3), value: removesDone)
-                .animation(.smooth(duration: 0.3), value: keepsUpcoming)
             }
             .editorPage(title: isNew ? kind.newTitle : kind.editTitle,
                         top: Palette.skyTop, canSave: !trimmed.isEmpty, save: save)
@@ -234,17 +231,6 @@ struct TodoEditor: View {
         }
     }
 
-    private var upcomingChoice: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Toggle("Show upcoming tasks in this folder", isOn: $keepsUpcoming).editorRow().tile().accessibilityIdentifier("keepsUpcoming")
-            Text(keepsUpcoming ? "Later tasks are at the bottom of this folder." : "Later tasks wait in Upcoming and show here on their day.")
-                .font(.footnote)
-                .foregroundStyle(Palette.soft)
-                .contentTransition(.opacity)
-                .padding(.horizontal, 18)
-        }
-    }
-
     private var folderRow: some View {
         HStack {
             Text("Folder")
@@ -314,7 +300,6 @@ struct TodoEditor: View {
             saved.name = trimmed
             saved.symbol = icon.symbol
             saved.tint = tint
-            saved.keepsUpcoming = keepsUpcoming
             withAnimation(Motion.behindSheet) { model.saveFolder(saved) }
         }
         dismiss()

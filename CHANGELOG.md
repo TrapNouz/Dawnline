@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.1
+
+- Upcoming is now a folder inside each folder. It opens and closes where you tap it, and a small calendar page shows the day of the next task. Before, later tasks seemed to be in two places, and the row in the folder could open Upcoming but not close it.
+- Later tasks without a folder have the same Upcoming at the bottom of the page. When there are none, it is gone.
+- All upcoming in one place: a switch in the menu at the top of To-do, for planning ahead across folders. It takes the place of the switch in each folder's settings.
+
 ## 1.6.0
 
 - Journey, a third tab: your own comet, which gets brighter as you go and becomes a crystal. It has seven stages, and each one flies in its own way. Tap a stage to see it.

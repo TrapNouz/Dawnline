@@ -489,6 +489,13 @@ final class AppModel {
         }
     }
 
+    /// The Upcoming in a folder, or the one on the page.
+    func toggleUpcoming(in folder: UUID?) {
+        change { data in
+            if let index = data.folders.firstIndex(where: { $0.id == folder }) { data.folders[index].opensUpcoming.toggle() } else { data.todoView.opensUpcoming.toggle() }
+        }
+    }
+
     func removeFolder(_ id: UUID, throwingAwayContents: Bool) {
         let before = Set(data.bin.map(\.id)), places = trash.rows
         change { $0.removeFolder(id, throwingAwayContents: throwingAwayContents, at: .now) }

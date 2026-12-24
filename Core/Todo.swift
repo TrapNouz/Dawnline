@@ -218,7 +218,7 @@ public struct TodoSections: Equatable, Sendable {
     public var lists: [TodoList] = []
     public var folders: [FolderSection] = []
 
-    /// To-dos for later days wait in Upcoming and show in their folder on the day, unless the folder keeps them.
+    /// To-dos for later days wait in the Upcoming of their folder, or on the page when they have none or all of them are gathered there.
     /// Those finished on an earlier day are done, wherever they were.
     public init(_ data: AppData, now: Date, calendar: Calendar) {
         let start = calendar.startOfDay(for: now)
@@ -233,7 +233,7 @@ public struct TodoSections: Equatable, Sendable {
             else if let place = item.folderID.flatMap({ places[$0] }) {
                 if let due = item.due, due >= tomorrow {
                     folders[place].upcoming.append(item)
-                    if !folders[place].folder.keepsUpcoming { upcoming.append(item) }
+                    if data.todoView.gathersUpcoming { upcoming.append(item) }
                 } else {
                     folders[place].items.append(item)
                     if !item.isDone, item.due != nil { folders[place].dueCount += 1 }
