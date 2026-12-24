@@ -40,7 +40,7 @@ struct UpcomingFolder: View {
     private var header: some View {
         Button { withAnimation(.spring(duration: 0.45, bounce: 0.18)) { model.toggleUpcoming(in: folder?.id) } } label: {
             HStack(spacing: 14) {
-                CalendarPage(top: sheetTop, day: next.formatted(.dateTime.day()), tint: folder?.tint ?? .orange)
+                DaySheet(top: sheetTop, day: next.formatted(.dateTime.day()), tint: folder?.tint ?? .orange)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Upcoming").font(.title3.weight(.semibold)).foregroundStyle(Palette.ink)
                     Text(detail).font(.subheadline).foregroundStyle(Palette.soft).contentTransition(.numericText())
@@ -129,7 +129,7 @@ struct UpcomingFolder: View {
 }
 
 /// A small calendar page with the day that comes next, so Upcoming never looks like a folder someone made.
-private struct CalendarPage: View {
+private struct DaySheet: View {
     let top: String
     let day: String
     let tint: Tint
