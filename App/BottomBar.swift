@@ -25,8 +25,8 @@ struct BottomBar: View {
     private var crystal: Crystal { model.data.journey.flying }
 
     private var places: CometJump.Places {
-        let tab = (tabsWidth - 8) / 3
-        return CometJump.Places(tabs: (0..<3).map { 4 + tab * (Double($0) + 0.5) }, tabWidth: tab, bar: 0...tabsWidth, plus: (barWidth - 62)...barWidth)
+        let tabs = Double(tabsWidth), bar = Double(barWidth), tab = (tabs - 8) / 3
+        return CometJump.Places(tabs: [0.5, 1.5, 2.5].map { 4 + tab * $0 }, tabWidth: tab, bar: 0...tabs, plus: (bar - 62)...bar)
     }
 
     var body: some View {
@@ -277,8 +277,9 @@ private struct DawnWave: View {
     var body: some View {
         Canvas { context, size in
             guard !bands.isEmpty else { return }
-            var shape = Path(roundedRect: CGRect(x: 0, y: size.height / 2 - 30 + lifts.bar, width: tabs, height: 60), cornerRadius: 30)
-            shape.addRoundedRect(in: CGRect(x: size.width - 62, y: size.height / 2 - 31 + lifts.plus, width: 62, height: 62), cornerSize: CGSize(width: 22, height: 22), style: .continuous)
+            let middle = size.height / 2, bar = middle + CGFloat(lifts.bar), plus = middle + CGFloat(lifts.plus)
+            var shape = Path(roundedRect: CGRect(x: 0, y: bar - 30, width: tabs, height: 60), cornerRadius: 30)
+            shape.addRoundedRect(in: CGRect(x: size.width - 62, y: plus - 31, width: 62, height: 62), cornerSize: CGSize(width: 22, height: 22), style: .continuous)
             for band in bands {
                 let stops = band.colours.map { Gradient.Stop(color: Color($0.colour).opacity($0.opacity), location: $0.place) }
                 context.fill(shape, with: .linearGradient(Gradient(stops: stops), startPoint: CGPoint(x: band.from, y: 0), endPoint: CGPoint(x: band.to, y: 0)))
