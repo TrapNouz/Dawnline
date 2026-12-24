@@ -46,6 +46,14 @@ final class DawnlineUITests: XCTestCase {
         name.typeText(text)
     }
 
+    /// Taps a button in a message from iOS. A tap while the message is still coming in is lost, so this goes on until it has gone.
+    private func answer(_ button: XCUIElement) {
+        for _ in 0..<4 where button.exists {
+            button.tap()
+            if button.waitForNonExistence(timeout: 5) { return }
+        }
+    }
+
     /// Opens Settings and the page behind one of its rows, scrolling down to it when needed.
     private func openSettings(_ rows: String...) {
         app.buttons["Settings"].tap()
@@ -393,7 +401,7 @@ final class DawnlineUITests: XCTestCase {
         turnOn("startTime")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = springboard.buttons["Allow"]
-        if allow.waitForExistence(timeout: 10) { allow.tap() }
+        if allow.waitForExistence(timeout: 10) { answer(allow) }
         shot("A8 start time on")
         XCUIDevice.shared.press(.home)
         let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Your routine is starting'")).firstMatch
@@ -432,7 +440,7 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["save"].tap()
         app.buttons["start"].tap()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.waitForExistence(timeout: 10) { allow.tap() }
+        if allow.waitForExistence(timeout: 10) { answer(allow) }
         app.buttons["Bottle 2 of 4"].tap()
         shows("1.0 of 2.0 L today")
         app.terminate()
@@ -1271,10 +1279,10 @@ final class DawnlineUITests: XCTestCase {
                 shot("C1 more app icons")
             }
             app.buttons["icon \(name)"].tap()
-            let message = springboard.alerts.firstMatch
+            let ok = springboard.alerts.firstMatch.buttons.firstMatch
             // The first change can take iOS a while.
-            XCTAssertTrue(message.waitForExistence(timeout: 40), "iOS did not say that it changed the icon")
-            message.buttons.firstMatch.tap()
+            XCTAssertTrue(ok.waitForExistence(timeout: 40), "iOS did not say that it changed the icon")
+            answer(ok)
             for _ in 0..<10 where !app.buttons["icon \(name)"].isSelected { Thread.sleep(forTimeInterval: 0.5) }
             XCTAssertTrue(app.buttons["icon \(name)"].isSelected, "\(name) was not taken")
             XCUIDevice.shared.press(.home)
