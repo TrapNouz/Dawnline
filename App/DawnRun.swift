@@ -253,7 +253,7 @@ struct DawnScene: View {
                 land.opacity = here
                 land.fill(arc.side(top: top, isBelow: true, height: height), with: .linearGradient(Gradient(stops: stops), startPoint: CGPoint(x: 0, y: start), endPoint: CGPoint(x: 0, y: start + (isEvening ? 420 : 300))))
             }
-            if top > -70, top < height + 40 { context.paintLine(arc.path(top: top), width: width, sun: sun?.x ?? 0, up: up, flash: flash) }
+            if top > -70, top < height + 40 { context.paintLine(arc, top: top, sun: sun?.x ?? 0, up: up, flash: flash) }
         }
         .accessibilityHidden(true)
     }

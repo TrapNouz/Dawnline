@@ -136,15 +136,20 @@ enum NightStars {
              with: .radialGradient(Gradient(stops: stops), center: CGPoint(x: spot.x, y: spot.y), startRadius: 4, endRadius: radius))
     }
 
-    /// The line itself, brightest where the sun is. `up` is how much of the sun is there.
-    func paintLine(_ path: Path, width: Double, sun: Double, up: Double, flash: Double) {
+    /// The line itself with the light around it, brightest where the sun is. `up` is how much of the sun is there.
+    func paintLine(_ arc: DawnArc, top: Double, sun: Double, up: Double, flash: Double) {
+        let width = arc.width, path = arc.path(top: top), warm = Color(RGB(0xFFAA60))
+        // It is part of a circle, so one round gradient makes all of its glow. A blur looks the same and takes much longer.
+        let reach = (11 + 17 * max(0, flash)) * min(1, width / 402), low = arc.y(at: 0, top: top)
+        let glow: [Gradient.Stop] = [.init(color: warm.opacity(0), location: 0), .init(color: warm.opacity(0.1), location: 0.25), .init(color: warm.opacity(0.4 + 0.25 * max(0, flash)), location: 0.5),
+                                     .init(color: warm.opacity(0.1), location: 0.75), .init(color: warm.opacity(0), location: 1)]
+        let around = CGRect(x: 0, y: top - reach, width: width, height: low - top + reach * 2)
+        fill(Path(around), with: .radialGradient(Gradient(stops: glow), center: CGPoint(x: width / 2, y: top + arc.radius), startRadius: arc.radius - reach, endRadius: arc.radius + reach))
         func across(_ list: [(UInt32, Double, Double)]) -> Shading {
             .linearGradient(Gradient(stops: list.map { .init(color: Color(RGB($0.0)).opacity($0.1), location: $0.2) }), startPoint: .zero, endPoint: CGPoint(x: width, y: 0))
         }
         let line = 2.4 + 2 * flash, place = min(0.86, max(0.14, sun / width)), up = min(1, max(0, up))
-        var soft = self
-        soft.addFilter(.shadow(color: Color(RGB(0xFFAA60)).opacity(0.9), radius: 7 + 12 * flash))
-        soft.stroke(path, with: across([(0xFFB068, 0.7, 0), (0xFFCB94, 0.95, 0.5), (0xFFB068, 0.6, 1)]), lineWidth: line)
+        stroke(path, with: across([(0xFFB068, 0.7, 0), (0xFFCB94, 0.95, 0.5), (0xFFB068, 0.6, 1)]), lineWidth: line)
         if up > 0 { stroke(path, with: across([(0xFFFBF0, 0, 0), (0xFFFBF0, 0, place - 0.13), (0xFFFBF0, up, place), (0xFFFBF0, 0, place + 0.13), (0xFFFBF0, 0, 1)]), lineWidth: line) }
     }
 }
@@ -218,7 +223,7 @@ private struct EdgePicture: View {
             sky.paintSun(at: sun, radius: SunLeap.size)
             context.fill(arc.side(top: top, isBelow: true, height: Self.height),
                          with: .linearGradient(Gradient(stops: land.stops), startPoint: CGPoint(x: 0, y: top - 4), endPoint: CGPoint(x: 0, y: top + 300)))
-            context.paintLine(arc.path(top: top), width: width, sun: width / 2, up: 1, flash: flash)
+            context.paintLine(arc, top: top, sun: width / 2, up: 1, flash: flash)
         }
     }
 }
