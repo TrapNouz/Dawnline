@@ -102,10 +102,21 @@ Bottles can also be added outside the routine, from the start screen.
 - A "Start routine" action for Shortcuts, so an automation can open the app at a set time. The app shows how to set it up.
 - No alarm. iOS may refuse to open an app while the phone is locked; the notification covers that.
 
+**Cooldowns**
+- Each belongs to the task before it. A task without one of its own has the usual one, which Settings sets. A new task goes along with the others in its routine.
+- The one after the last task is remembered but never runs, so moving tasks loses nothing.
+- They show between the tasks as a thin line with a cup, on the start page and on the Edit page. Only the Edit page has a plus where there is none, so that the start page stays calm.
+- Choosing one also counts for a routine that is running, from its next cooldown on.
+
+**Corners**
+- Six styles, named after how they look and not after a company. The rules are in `Core/Corners.swift`; `CornerShape` draws them.
+- In Smooth, Crisp and Cut, rows that belong together lie on one card with thin lines between them. In Stacked, Round and Leaf each has a card of its own.
+- Lists in Settings are iOS's own and keep its look.
+
 ## Look
 
 - From Apple: open space, light numerals, soft sky, glass navigation, system font and SF Symbols.
-- From Google: scalloped badges, a rippling progress line, tinted buttons that change shape when pressed, lists as connected tiles.
+- From Google: scalloped badges, a rippling progress line, tinted buttons that change shape when pressed.
 - The sun moves along the horizon as the timer, and the sky brightens through the morning.
 - Follows light and dark mode, text size and Reduce Motion.
 - Motion: the routine is one page all along. Its words and buttons change in place, and the sun glides to where it belongs next. The two pages lie side by side. What changes behind a page waits until the page is out of the way. Rows, cards and sections settle in and out, and what a switch turns on comes out from behind it. A page grows out of the button or row that opened it, fills the screen, and goes back in there when it is closed or pulled down. What it came from stays until then, even if the page made it needless. What opens from a menu or from another app slides up as a sheet. Pages that grow are never sheets: iOS lets those jump up when they are let go. iOS also hides what a page grows out of, and has had bugs where it stays hidden, so that is a barely visible copy behind the button, never the button itself. iOS doesn't find a copy that is quite clear. With Reduce Motion nothing grows: pages slide up, and the rest only fades.

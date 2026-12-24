@@ -18,7 +18,7 @@ struct CornerPage: View {
                         ForEach(start..<min(start + columns, styles.count), id: \.self) { place in choice(styles[place], place: place) }
                     }
                 }
-                Text("Cards, rows and buttons change everywhere in Dawnline.")
+                Text("Changes the cards, rows and buttons on your pages. Settings keep the look of iOS.")
                     .font(.subheadline)
                     .foregroundStyle(Palette.soft)
                     .multilineTextAlignment(.center)

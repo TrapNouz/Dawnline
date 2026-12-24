@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.7.0
+
+- A cooldown of its own between any two tasks. Tap Edit on the Routine page: a plus adds one, and a tap on a cooldown changes or removes it. From 10 seconds to 30 minutes.
+- Your routine shows its cooldowns between the tasks, and a tap there changes them too.
+- All cooldowns sets every one in a routine at once. In Settings the same row sets them for all routines.
+- Corners, under Settings > Customize: six styles for cards, rows and buttons. Smooth bends in slowly like the widgets of an iPhone and comes first. Stacked, Round, Crisp, Leaf and Cut are the others. Each draws its outline once, then shows itself.
+- The Edit page has the same cards as the rest of the app.
+- Water is one row on the Routine page, so your tasks come sooner.
+- The page fades out behind the tab bar. Before, half letters stuck out beside it.
+- Packs take the cooldowns along.
+- Fixed: a faint patch showed around Edit, the folder menu and the names of lists.
+- Fixed: some rows in Settings wrapped onto a second line.
+
 ## 1.6.1
 
 - Upcoming is now a folder inside each folder. It opens and closes where you tap it, and a small calendar page shows the day of the next task. Before, later tasks seemed to be in two places, and the row in the folder could open Upcoming but not close it.

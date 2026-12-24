@@ -1,0 +1,25 @@
+// Stand-ins for the parts of the app and of Apple's frameworks that the check leaves out. Names and types only.
+import SwiftUI
+import DawnlineCore
+extension String { init(localized s: String) { self = s } }
+extension ClockReading { static var now: ClockReading { ClockReading(date: Date(), uptime: 0, boot: nil) } }
+enum Notifications { static func ask() async -> Bool { false }; static func isBlocked() async -> Bool { false }; static func clearAnswered() async {}; static func replace(_ old: [PlannedNotification]?, with plan: [PlannedNotification]) async {} }
+actor AppleCalendar: EventSource { func hasAccess() -> Bool { false }; func askForAccess() async -> Bool { false }; func calendars() -> [CalendarInfo] { [] }; func events(in days: DateInterval, hiding hidden: Set<String>) -> [DayEvent] { [] }
+    func write(_ events: [OwnEvent], to id: String?, within days: DateInterval) throws -> String? { nil }; func removeOwn(_ id: String, within days: DateInterval) throws {} }
+actor AppleReminders: ReminderSource { func hasAccess() -> Bool { false }; func askForAccess() async -> Bool { false }; func lists() -> [ReminderListInfo] { [] }; func reminders(hiding lists: Set<String>, known: [String]) async -> [RemoteReminder]? { nil }; func apply(_ change: ReminderChange) throws {} }
+actor VaultFiles { enum Choice: Equatable, Sendable { case vault(VaultLink), unsure, several }; struct Contents: Sendable { var notes: VaultSync.Notes; var link: VaultLink }
+    func examine(_ folder: URL, evenIfUnsure: Bool) throws -> Choice { .unsure }; func read(_ link: VaultLink) async throws -> Contents { fatalError() }; func write(_ new: VaultSync.Notes, replacing old: VaultSync.Notes, in link: VaultLink) async throws -> Bool { false } }
+extension URL { static var applicationSupportDirectory: URL { URL(fileURLWithPath: "/") } }
+final class NotificationDelegate {}
+final class UNUserNotificationCenter: @unchecked Sendable { static func current() -> UNUserNotificationCenter { fatalError() }; var delegate: NotificationDelegate? }
+struct FakePublisher { func receive(on q: DispatchQueue) -> FakePublisher { self } }
+extension NotificationCenter { func publisher(for n: Notification.Name) -> FakePublisher { FakePublisher() } }
+extension Notification.Name { static let EKEventStoreChanged = Notification.Name("x") }
+extension View { func onReceive(_ p: FakePublisher, perform: @escaping (Int) -> Void) -> some View { EmptyView() } }
+extension Array { var withoutActuallyArray: CFArray { CFArray() } }
+extension URL { func startAccessingSecurityScopedResource() -> Bool { false }; func stopAccessingSecurityScopedResource() {} }
+final class NSFileCoordinator { init(filePresenter: Int?) {}; init() {}; struct ReadingOptions { static let withoutChanges = Self() }; func coordinate(readingItemAt: URL, options: [ReadingOptions], error: UnsafeMutablePointer<NSError?>?, byAccessor: (URL) -> Void) {}; func coordinate(readingItemAt: URL, error: UnsafeMutablePointer<NSError?>?, byAccessor: (URL) -> Void) {} }
+extension URL { static var documentsDirectory: URL { URL(fileURLWithPath: "/") }; static var temporaryDirectory: URL { URL(fileURLWithPath: "/") } }
+struct ShortcutsLink: View { init() {}; init(action: @escaping () -> Void) {}; var body: some View { EmptyView() } }
+enum ShortcutsLinkStyle { case automatic }
+extension View { func shortcutsLinkStyle(_ s: ShortcutsLinkStyle) -> some View { EmptyView() } }
