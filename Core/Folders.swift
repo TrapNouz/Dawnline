@@ -9,8 +9,8 @@ public struct TodoFolder: Identifiable, Codable, Equatable, Sendable {
     public var isOpen: Bool
     /// Made for a list in Apple's Reminders, and removed again once nothing is left in it.
     public var isFromReminders: Bool
-    /// Its to-dos for later days show in it too, instead of waiting in Upcoming.
-    public var keepsUpcoming = false
+    /// Whether the Upcoming in it is open.
+    public var opensUpcoming = false
 
     public init(id: UUID = UUID(), name: String, symbol: String = "folder.fill", tint: Tint = .blue, isOpen: Bool = true, isFromReminders: Bool = false) {
         self.id = id
@@ -30,8 +30,12 @@ public struct TodoFolder: Identifiable, Codable, Equatable, Sendable {
         tint = try values.decode(Tint.self, forKey: .tint)
         isOpen = try values.decode(Bool.self, forKey: .isOpen)
         isFromReminders = try values.decode(Bool.self, forKey: .isFromReminders)
-        keepsUpcoming = try values.decodeIfPresent(Bool.self, forKey: .keepsUpcoming) ?? false
+        // Until 1.6.0 a folder could be set to show its later to-dos all the time. Those stay in sight.
+        let showedLater = try decoder.container(keyedBy: OldKeys.self).decodeIfPresent(Bool.self, forKey: .keepsUpcoming)
+        opensUpcoming = try values.decodeIfPresent(Bool.self, forKey: .opensUpcoming) ?? showedLater ?? false
     }
+
+    private enum OldKeys: String, CodingKey { case keepsUpcoming }
 }
 
 /// A folder with what is in it, ready to show.
@@ -39,7 +43,7 @@ public struct FolderSection: Equatable, Identifiable, Sendable {
     public let folder: TodoFolder
     /// For today, late, or without a date.
     public var items: [TodoItem]
-    /// For later days. They show here or in Upcoming, whichever the folder is set to.
+    /// For later days. They wait in the folder's own Upcoming, unless all of them are in one place.
     public var upcoming: [TodoItem] = []
     public var lists: [TodoList]
     /// Open to-dos that are for today or late.

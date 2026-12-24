@@ -29,8 +29,9 @@ Bottles can also be added outside the routine, from the start screen.
 - Lists (such as groceries) have an icon and items to tick off.
 - Repeating to-dos come back on their next date the day after they are ticked.
 - The page is called Today, so it shows what is for today, late or without a date.
-- Later to-dos wait in Upcoming: closed at first, with a count, then by day for a week, next week, and by month. It is a view, not a folder: a to-do keeps its folder all along and shows there on its day, at midnight if the app is open.
-- Folders are sections. The folder says how much is left and how much is for today, or that only later ones are left, with a row that leads to them. A folder can also be set to keep its later to-dos.
+- A later to-do has one place: the Upcoming in its folder, or the one on the page when it has no folder. Upcoming looks like a folder with a calendar page instead of an icon, which shows the day that comes next. It is closed at first and says how many there are and when the next one is, but not which. Open, they are sorted by day for a week, next week, and by month. On its day a to-do moves up into its folder, at midnight if the app is open.
+- For planning ahead across folders, the menu at the top can gather all later to-dos in one Upcoming on the page. The folders then only say how many wait.
+- Folders are sections. The folder says how much is left and how much is for today. Closed, it also says how many are upcoming.
 - A list can remove its ticked items. They leave after 2 seconds, so a tick on the wrong one can be taken back, and do not go to the bin: a week of groceries would bury everything else in it.
 - The button at the top hides sections. Nothing in them changes, and their notifications still come. The button is orange while something is hidden.
 - Deleting puts things in the bin, with no question first, because they can be put back. The bin's place in the bottom bar is fixed, so the row can fly into it. A shorter time that would delete something at once asks first.
