@@ -126,7 +126,7 @@ private struct LookPicture: View {
                 light.paintGlow(0xFFD9A0, at: spot, radius: 46, opacity: 0.8)
                 light.paintSun(at: spot, radius: 7)
                 context.fill(arc.side(top: top, isBelow: true, height: height), with: .linearGradient(Gradient(stops: DawnColors.day), startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: top + 70)))
-                context.paintLine(arc.path(top: top), width: width, sun: sun.x, flash: -0.35)
+                context.paintLine(arc.path(top: top), width: width, sun: sun.x, up: 1, flash: -0.35)
             case .classic:
                 let colours = Sky.Phase.morning.colors
                 context.fill(all, with: .linearGradient(Gradient(colors: colours), startPoint: .zero, endPoint: end))

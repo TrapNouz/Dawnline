@@ -169,6 +169,30 @@ private func tasks(_ minutes: [Int]) -> [RoutineTask] { minutes.enumerated().map
         }
     }
 
+    /// Two pages of words on top of each other can't be read. The old ones are gone before the next page shows.
+    @Test func oldWordsGoFirst() throws {
+        var motion = DawnMotion(run: nil), run = RoutineRun(tasks: tasks([4]), now: start)
+        motion.follow(run, in: frame, at: start)
+        for step in 0...120 {
+            let time = Double(step) / 60, pose = motion.pose(at: start + time, in: frame)
+            #expect(pose.words == 1, "they come with the night")
+            // The page below has until then to clear away its own.
+            if time < 0.45 { #expect(pose.here == 0) }
+        }
+        motion.rest()
+        #expect(motion.pose(at: start + 5, in: frame).words == 1)
+        run?.markDone(tasks([4])[0].id, at: start + 60)
+        motion.follow(nil, isDone: true, in: frame, at: start + 60)
+        var last = 1.0
+        for step in 0...120 {
+            let pose = motion.pose(at: start + 60 + Double(step) / 60, in: frame)
+            #expect(pose.words <= last && last - pose.words < 0.12)
+            if pose.words > 0.15 { #expect(pose.here > 0.93, "nothing shows through yet") }
+            last = pose.words
+        }
+        #expect(last == 0)
+    }
+
     /// The marks at the side never cover each other or the buttons, on small phones either.
     @Test func thereIsRoomForTheMarks() {
         for frame in [frame, DawnFrame(width: 375, height: 667, above: 20, below: 62), DawnFrame(width: 440, height: 956, above: 62, below: 96)] {

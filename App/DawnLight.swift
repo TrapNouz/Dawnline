@@ -107,14 +107,16 @@ enum NightStars {
              with: .radialGradient(Gradient(stops: stops), center: CGPoint(x: spot.x, y: spot.y), startRadius: 4, endRadius: radius))
     }
 
-    /// The line itself, brightest where the sun is.
-    func paintLine(_ path: Path, width: Double, sun: Double?, flash: Double) {
-        let place = min(0.88, max(0.12, (sun ?? width / 2) / width)), edge = Color(RGB(0xFFB068)), bright = Color(RGB(sun == nil ? 0xFFD9AE : 0xFFFBF0))
-        let stops: [Gradient.Stop] = [.init(color: edge.opacity(0.8), location: 0), .init(color: Color(RGB(0xFFC482)), location: place - 0.12), .init(color: bright, location: place),
-                                      .init(color: Color(RGB(0xFFCEA0)).opacity(0.85), location: place + 0.12), .init(color: edge.opacity(0.5), location: 1)]
+    /// The line itself, brightest where the sun is. `up` is how much of the sun is there.
+    func paintLine(_ path: Path, width: Double, sun: Double, up: Double, flash: Double) {
+        func across(_ list: [(UInt32, Double, Double)]) -> Shading {
+            .linearGradient(Gradient(stops: list.map { .init(color: Color(RGB($0.0)).opacity($0.1), location: $0.2) }), startPoint: .zero, endPoint: CGPoint(x: width, y: 0))
+        }
+        let line = 2.4 + 2 * flash, place = min(0.86, max(0.14, sun / width)), up = min(1, max(0, up))
         var soft = self
         soft.addFilter(.shadow(color: Color(RGB(0xFFAA60)).opacity(0.9), radius: 7 + 12 * flash))
-        soft.stroke(path, with: .linearGradient(Gradient(stops: stops), startPoint: .zero, endPoint: CGPoint(x: width, y: 0)), lineWidth: 2.4 + 2 * flash)
+        soft.stroke(path, with: across([(0xFFB068, 0.7, 0), (0xFFCB94, 0.95, 0.5), (0xFFB068, 0.6, 1)]), lineWidth: line)
+        if up > 0 { stroke(path, with: across([(0xFFFBF0, 0, 0), (0xFFFBF0, 0, place - 0.13), (0xFFFBF0, up, place), (0xFFFBF0, 0, place + 0.13), (0xFFFBF0, 0, 1)]), lineWidth: line) }
     }
 }
 
@@ -188,7 +190,7 @@ private struct EdgePicture: View {
             sky.paintSun(at: sun, radius: SunLeap.size)
             context.fill(arc.side(top: top, isBelow: true, height: Self.height),
                          with: .linearGradient(Gradient(stops: isSoft ? DawnColors.softLand : DawnColors.land), startPoint: CGPoint(x: 0, y: top - 4), endPoint: CGPoint(x: 0, y: top + 300)))
-            context.paintLine(arc.path(top: top), width: width, sun: width / 2, flash: flash)
+            context.paintLine(arc.path(top: top), width: width, sun: width / 2, up: 1, flash: flash)
         }
     }
 }

@@ -72,6 +72,8 @@ public struct DawnMotion: Equatable, Sendable {
         public var top: Double
         /// How much of the page is there, 0 to 1. The line comes before it and goes after it.
         public var here: Double
+        /// How much of its words is there. At the end they go first, so that they never lie over those of the next page.
+        public var words: Double
         public var sun: Sun?
         /// How strong the light behind the line is, and what is added to it for a moment.
         public var glow: Double
@@ -96,6 +98,7 @@ public struct DawnMotion: Equatable, Sendable {
         let kind: Kind
         let light: Double
         let here: Double
+        let words: Double
         let since: Date
     }
 
@@ -141,14 +144,14 @@ public struct DawnMotion: Equatable, Sendable {
             // From above the screen, or from where the last one is just leaving it.
             let light = light(at: now, in: frame).light
             self = DawnMotion(run: new)
-            move = Move(kind: .arrives, light: light, here: before.here, since: now)
+            move = Move(kind: .arrives, light: light, here: before.here, words: 1, since: now)
             risesAt = now + 0.85
             (flashedAt, movedAt) = (now, now)
             return
         }
         let line = old.dawnLine(least: frame.least), start = light(at: now, in: frame), sun = isUp(at: now) ? before.sun : nil
         guard let new else {
-            move = Move(kind: .leaves, light: start.light, here: start.here, since: now)
+            move = Move(kind: .leaves, light: start.light, here: start.here, words: start.words, since: now)
             if let sun {
                 // The last one was done: its sun jumps up into the badge of the page that comes.
                 if isDone { leaps.append(Leap(task: nil, from: sun.spot, to: Spot(frame.width / 2, frame.height * 0.28), since: now)) } else { dip = Place(x: sun.spot.x, since: now) }
@@ -182,7 +185,7 @@ public struct DawnMotion: Equatable, Sendable {
             // One after the other: the new sun waits until the last one has landed or set.
             risesAt = now + (sun == nil ? 0.05 : finished.isEmpty ? 0.42 : SunLeap.landing + 0.02)
         }
-        move = Move(kind: .climbs, light: start.light, here: start.here, since: now)
+        move = Move(kind: .climbs, light: start.light, here: start.here, words: 1, since: now)
         movedAt = now
         if isNext { flashedAt = now }
     }
@@ -197,7 +200,7 @@ public struct DawnMotion: Equatable, Sendable {
         let height = light(at: now, in: frame)
         // The light creeps for minutes. While nothing else moves, it goes from pixel to pixel, so that most of the page needs no new picture.
         func pixel(_ value: Double) -> Double { movedAt == nil ? (value * 3).rounded() / 3 : value }
-        var pose = Pose(top: pixel(frame.y(height.light)), here: height.here, glow: glow(at: now), flash: 0, promise: 0, flights: [], rays: [])
+        var pose = Pose(top: pixel(frame.y(height.light)), here: height.here, words: height.words, glow: glow(at: now), flash: 0, promise: 0, flights: [], rays: [])
         guard let run else { return pose }
         func sun(at x: Double, _ up: Double) -> Sun {
             // It lies on the line, a little less than half of it behind.
@@ -236,18 +239,18 @@ public struct DawnMotion: Equatable, Sendable {
         return 1 - exp(-calm * speed * time) * (cos(sway * time) + calm * speed / sway * sin(sway * time))
     }
 
-    private func light(at now: Date, in frame: DawnFrame) -> (light: Double, here: Double) {
-        guard let run else { return (Self.gone, 0) }
+    private func light(at now: Date, in frame: DawnFrame) -> (light: Double, here: Double, words: Double) {
+        guard let run else { return (Self.gone, 0, 0) }
         let goal = isLeaving ? Self.gone : run.light(at: now, on: run.dawnLine(least: frame.least))
-        guard let move else { return (goal, isLeaving ? 0 : 1) }
+        guard let move else { return (goal, isLeaving ? 0 : 1, isLeaving ? 0 : 1) }
         let time = now.timeIntervalSince(move.since)
         func height(_ length: Double) -> Double { mix(move.light, goal, Self.settle(time, over: length)) }
         switch move.kind {
         // The night falls over the page it was started from. Its own things come when most of that is covered.
-        case .arrives: return (height(0.95), max(limit(move.here - time / 0.3), easeBoth((time - 0.45) / 0.4)))
-        case .climbs: return (height(0.8), max(move.here, easeBoth(time / 0.3)))
+        case .arrives: return (height(0.95), max(limit(move.here - time / 0.3), easeBoth((time - 0.45) / 0.4)), move.words)
+        case .climbs: return (height(0.8), max(move.here, easeBoth(time / 0.3)), move.words)
         // The day goes over all of it first. Then the next page shows.
-        case .leaves: return (height(1.2), move.here * (1 - easeBoth((time - 0.28) / 0.34)))
+        case .leaves: return (height(1.2), move.here * (1 - easeBoth((time - 0.28) / 0.34)), move.words * (1 - easeBoth((time - 0.05) / 0.28)))
         }
     }
 

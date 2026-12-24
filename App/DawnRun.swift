@@ -87,6 +87,7 @@ struct DawnRunPage: View {
                     }
                     .environment(\.colorScheme, ahead)
                     .mask { DawnCut(top: cut, isBelow: false).still() }
+                    .shows(pose.words)
                     ZStack(alignment: .topLeading) {
                         DawnLand(top: pose.top, isEvening: isEvening, isSoft: scheme == .dark).fills(frame)
                         if isEvening { stars }
@@ -96,17 +97,18 @@ struct DawnRunPage: View {
                         }
                         .environment(\.colorScheme, done)
                         .mask { DawnCut(top: cut, isBelow: true, sun: isEvening ? nil : sun).still() }
+                        .shows(pose.words)
                     }
                     .shows(pose.here)
                     .accessibilityHidden(true)
-                    DawnRim(top: pose.top, sun: pose.sun.flatMap { $0.up > 0.5 ? $0.spot.x : nil }, flash: pose.flash, rays: pose.rays, flights: pose.flights).fills(frame).allowsHitTesting(false).accessibilityHidden(true)
-                    water.environment(\.colorScheme, pose.top < waterY ? done : ahead).shows(pose.here)
+                    DawnRim(top: pose.top, sun: pose.sun?.spot.x ?? 0, up: pose.sun?.up ?? 0, flash: pose.flash, rays: pose.rays, flights: pose.flights).fills(frame).allowsHitTesting(false).accessibilityHidden(true)
+                    water.environment(\.colorScheme, pose.top < waterY ? done : ahead).shows(min(pose.here, pose.words))
                     VStack {
                         Spacer()
                         RunButtons(run: run).padding(.horizontal, 20).padding(.bottom, 20)
                     }
                     .environment(\.colorScheme, done)
-                    .shows(pose.here)
+                    .shows(min(pose.here, pose.words))
                 }
             }
             .frame(width: CGFloat(frame.width), height: CGFloat(frame.height - frame.above - frame.below), alignment: .topLeading)
@@ -298,7 +300,8 @@ private struct DawnLand: View {
 /// The line itself, and whatever the sun does on top of everything else.
 private struct DawnRim: View {
     let top: Double
-    let sun: Double?
+    let sun: Double
+    let up: Double
     let flash: Double
     let rays: [Mark]
     let flights: [DawnMotion.Flight]
@@ -306,7 +309,7 @@ private struct DawnRim: View {
     var body: some View {
         Canvas { context, size in
             let width = Double(size.width), height = Double(size.height), arc = DawnArc(width: width)
-            if top > -70, top < height + 40 { context.paintLine(arc.path(top: top), width: width, sun: sun, flash: flash) }
+            if top > -70, top < height + 40 { context.paintLine(arc.path(top: top), width: width, sun: sun, up: up, flash: flash) }
             if !rays.isEmpty {
                 var sky = context
                 sky.clip(to: arc.side(top: top, isBelow: false, height: height))

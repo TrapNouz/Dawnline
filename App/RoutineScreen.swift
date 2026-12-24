@@ -36,6 +36,8 @@ struct RoutineScreen: View {
                 else if let over { SummaryTop(run: over).transition(.swap(reduceMotion)) }
                 else { StartTop().transition(.swap(reduceMotion)) }
             }
+            // Its words make room for those that come with the night.
+            .opacity(isCovered ? 0 : 1)
         } line: {
             RoutineHorizon(run: going, sky: model.sky, isFull: over != nil || run == nil && model.routineResult != nil, isCalm: reduceMotion || TestSupport.isCalm)
                 .background { if !isCovered { crystal(isUp: going == nil) } }
@@ -45,6 +47,7 @@ struct RoutineScreen: View {
                 else if let over { SummaryBottom(run: over).transition(.swap(reduceMotion)) }
                 else { StartBottom().transition(.swap(reduceMotion)) }
             }
+            .opacity(isCovered ? 0 : 1)
         }
     }
 
