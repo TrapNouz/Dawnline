@@ -26,11 +26,12 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts[text].firstMatch.waitForExistence(timeout: 5), "\(text) is not shown", file: file, line: line)
     }
 
-    /// Scrolls until the middle of it can be tapped. A sliver of it beside the keyboard counts as hittable too.
+    /// Scrolls until it can be tapped. What is behind the floating bar, or a sliver beside the keyboard, counts as hittable too.
     private func reach(_ element: XCUIElement) {
+        let bar = app.buttons["addButton"], keyboard = app.keyboards.firstMatch
         for _ in 0..<5 {
-            let keyboard = app.keyboards.firstMatch
-            if element.isHittable, !keyboard.exists || element.frame.midY < keyboard.frame.minY - 50 { return }
+            let end = keyboard.exists ? keyboard.frame.minY - 50 : bar.exists && bar.isHittable ? bar.frame.minY : .infinity
+            if element.exists, element.isHittable, element.frame.maxY < end { return }
             app.swipeUp()
         }
     }
@@ -1118,12 +1119,6 @@ final class DawnlineUITests: XCTestCase {
     // MARK: Upcoming
 
     private var upcoming: XCUIElement { app.buttons["Upcoming"].firstMatch }
-
-    /// Scrolls until it can be tapped. A row behind the floating bar counts as hittable, but the bar takes the tap.
-    private func reach(_ element: XCUIElement) {
-        let bar = app.buttons["addButton"].frame.minY
-        for _ in 0..<5 where !(element.exists && element.isHittable && element.frame.maxY < bar) { app.swipeUp() }
-    }
 
     func testLaterTasksWaitInUpcoming() {
         launch("-todo", "-upcoming")
