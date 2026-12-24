@@ -4,6 +4,7 @@
 
 - A new, simpler app icon: steps from night to morning, with the last one switched on. It is dark at first; Light, Automatic and Glass are there too.
 - Twelve more icons under Settings > App icon > Show more icons, the first one among them.
+- When a task's time runs out, its cooldown asks whether you did it. "I did it" counts it as finished. Before, only tasks that were done early counted.
 
 ## 1.5.0
 

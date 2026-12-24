@@ -106,6 +106,8 @@ public struct AppData: Codable, Equatable, Sendable {
     public var currentProfile: UUID?
     /// Profiles chosen for one date, by day ("2027-05-27").
     public var profileDays: [String: UUID] = [:]
+    /// XP and levels.
+    public internal(set) var journey = Journey()
 
     public init(tasks: [RoutineTask] = [], run: RoutineRun? = nil, water: [String: Int] = [:], todos: [TodoItem] = [],
                 lists: [TodoList] = [], morning: MorningSettings = MorningSettings()) {
@@ -143,6 +145,7 @@ public struct AppData: Codable, Equatable, Sendable {
         profiles = try values.decodeIfPresent([RoutineProfile].self, forKey: .profiles) ?? []
         currentProfile = try values.decodeIfPresent(UUID.self, forKey: .currentProfile)
         profileDays = try values.decodeIfPresent([String: UUID].self, forKey: .profileDays) ?? [:]
+        journey = try values.decodeIfPresent(Journey.self, forKey: .journey) ?? Journey()
     }
 
     public func tasks(on date: Date, calendar: Calendar) -> [RoutineTask] {

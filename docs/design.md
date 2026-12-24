@@ -11,7 +11,7 @@ Get moving in the morning without having to decide what comes next.
 
 **Routine**
 - Tasks run in order. Each has a set time, and the screen counts it down.
-- Between two tasks there is a cooldown: 1 minute at first, 30 seconds to 30 minutes, or none. It starts when a task is done or its time is up, and then the next task starts by itself. A task that was not marked done stays unfinished.
+- Between two tasks there is a cooldown: 1 minute at first, 30 seconds to 30 minutes, or none. It starts when a task is done or its time is up, and then the next task starts by itself. A task that was not marked done stays unfinished. One whose time ran out can still be confirmed during its cooldown, or on the last page, with "I did it".
 - Done early: the time that was left is gone. During a cooldown a minute can be added, or the next task started right away.
 - A new cooldown length counts from the next cooldown on. Totals, the end in Calendar and the clash warning include the cooldowns.
 - "+1 min" pushes everything after it back. "Skip" starts the next task now, without a cooldown.
@@ -114,6 +114,16 @@ Bottles can also be added outside the routine, from the start screen.
 1. **Native SwiftUI (chosen).** Smoothest motion, real glass, SF Symbols, Shortcuts support.
 2. React Native or Flutter. Would also cover Android, but glass and Shortcuts need native code anyway.
 3. Web app. Quickest, but has no reliable local notifications and no Shortcuts action.
+
+**Journey** is XP and levels. The rules are in `Core/Journey.swift`, and each way to cheat has a test in `JourneyTests`.
+- At most 100 XP a day: routine tasks 60, the whole routine 10, to-dos 15, water 5, days in a row 10.
+- A task pays 2 XP for every planned minute, 10 at most, in full once half of its time really went by. Pauses don't count. Only a task marked done pays, once a day.
+- The whole routine pays when it has 3 or more tasks and all of them paid in full.
+- A to-do pays 3, five a day at most, once it was on the list for 10 minutes. One that repeats pays once a day, any other once ever. Items in a list pay nothing.
+- Days in a row pay 2 more each day, up to 10. Days without tasks don't break the row.
+- XP never goes down, and is never read from a pack, the vault or Reminders.
+- While the phone stays on, only the time that really went by counts, whatever the date was set to. That uses the time since the phone was switched on, which nobody can set. After a restart the date is believed again, so moving the date takes a restart for every single day, and the tasks still take their real time.
+- From level n to the next costs 20 + 17n, up to level 50 (21,805 XP): about a year for someone with five tasks on six days a week, and 219 days at the very fastest. After that every 1,900 XP adds a small crystal, and twelve of them make a sun.
 
 ## Structure
 

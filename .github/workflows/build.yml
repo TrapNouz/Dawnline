@@ -11,7 +11,7 @@ on:
         default: false
         type: boolean
       only:
-        description: Run only these app tests (names with spaces between), and build no app
+        description: Run only these screen tests (names with spaces between; DawnlineTests is all app tests), and build no app
         default: ''
         type: string
 permissions:
@@ -106,7 +106,7 @@ jobs:
           CHOSEN=()
           for name in $ONLY; do
             [[ "$name" =~ ^[A-Za-z0-9]+$ ]] || { echo "Not a test name: $name"; exit 1; }
-            CHOSEN+=("-only-testing:DawnlineUITests/DawnlineUITests/$name")
+            if [ "$name" = DawnlineTests ]; then CHOSEN+=("-only-testing:DawnlineTests"); else CHOSEN+=("-only-testing:DawnlineUITests/DawnlineUITests/$name"); fi
           done
           xcrun simctl bootstatus "$SIMULATOR" -b
           xcrun simctl status_bar "$SIMULATOR" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100

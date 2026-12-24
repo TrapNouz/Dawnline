@@ -204,6 +204,29 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(timer.waitForExistence(timeout: 5) && timer.label.hasSuffix("until your cooldown, then Get dressed"), timer.label)
     }
 
+    /// Someone who used all of the time did the task too.
+    func testATaskWhoseTimeRanOutCanBeConfirmed() {
+        launch("-timeUp")
+        shows("Cooldown")
+        let timer = app.descendants(matching: .any)["timer"].firstMatch
+        XCTAssertTrue(timer.label.hasSuffix("Time's up for Drink water. Next: Stretch"), timer.label)
+        shot("C1 time is up")
+        app.buttons["confirm"].tap()
+        XCTAssertTrue(app.buttons["Add 1 minute"].waitForExistence(timeout: 5))
+        XCTAssertTrue(timer.label.hasSuffix("until Stretch starts"), timer.label)
+        XCTAssertFalse(app.buttons["confirm"].exists)
+        shot("C2 confirmed")
+        app.terminate()
+
+        launch("-timeUp", "-last")
+        shows("0 of 1")
+        shot("C3 last one ran out")
+        app.buttons["confirm"].tap()
+        shows("1 of 1")
+        shows("Routine complete")
+        XCTAssertTrue(app.buttons["Start again"].waitForExistence(timeout: 5))
+    }
+
     func testChoosingTheCooldown() {
         launch("-dark")
         openSettings("Routine")

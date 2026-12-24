@@ -161,6 +161,7 @@ final class AppModel {
         edit(&copy)
         copy.renewMorning(since: data, at: .now, calendar: calendar)
         guard copy != data else { return }
+        copy.earn(since: data, clock: .now, calendar: calendar)
         let news = fromReminders ? [] : copy.reminderChanges(since: data)
         data = copy
         save()
@@ -202,6 +203,7 @@ final class AppModel {
         var copy = data
         let hasNews = copy.refresh(now: now, calendar: calendar)
         guard copy.answerMorning(at: now, calendar: calendar) || hasNews else { return }
+        copy.earn(since: data, clock: .now, calendar: calendar)
         if copy.run?.index != data.run?.index || copy.run?.isResting != data.run?.isResting { lastStep = now }
         withAnimation(.smooth(duration: 0.5)) { data = copy }
         save()
@@ -779,7 +781,7 @@ final class AppModel {
                         continue
                     }
                     withAnimation(.smooth) { change(fromVault: true) { $0 = merged } }
-                    vaultData = merged
+                    vaultData = data
                 }
                 vaultProblem = nil
                 lastVaultSync = .now

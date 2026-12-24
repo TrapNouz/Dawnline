@@ -103,6 +103,7 @@ private struct RunTop: View {
 
     private var caption: String {
         guard let next = run.next else { return "until your routine ends" }
+        if run.timeUp != nil { return "Time's up for \(task.name). Next: \(next.name)" }
         return run.isResting || run.cooldown == 0 ? "until \(next.name) starts" : "until your cooldown, then \(next.name)"
     }
 
@@ -202,9 +203,15 @@ private struct RunBottom: View {
                 .transition(.swap(reduceMotion))
         } else if run.isResting {
             HStack(spacing: 8) {
-                addMinute
+                ZStack {
+                    if run.timeUp == nil {
+                        addMinute.transition(.swap(reduceMotion))
+                    } else {
+                        ConfirmButton(task: task).transition(.swap(reduceMotion))
+                    }
+                }
                 Button("Start now") { withAnimation(.smooth) { model.startNext(after: task.id) } }
-                    .buttonStyle(MorphButtonStyle())
+                    .buttonStyle(MorphButtonStyle(kind: run.timeUp == nil ? .main : .tonal))
                     .accessibilityLabel("Start \(run.next?.name ?? "") now")
                     .accessibilityIdentifier("startNext")
             }
@@ -230,6 +237,19 @@ private extension RunBottom {
             .buttonStyle(MorphButtonStyle(kind: .tonal))
             .accessibilityLabel("Add 1 minute")
             .frame(maxWidth: 104)
+    }
+}
+
+/// For a task whose time ran out: nobody but the person knows whether it was done.
+private struct ConfirmButton: View {
+    @Environment(AppModel.self) private var model
+    let task: RoutineTask
+
+    var body: some View {
+        Button("I did it") { withAnimation(.smooth) { model.finish(task.id) } }
+            .buttonStyle(MorphButtonStyle())
+            .accessibilityLabel("I did it: \(task.name)")
+            .accessibilityIdentifier("confirm")
     }
 }
 
@@ -289,8 +309,8 @@ private struct SummaryTop: View {
             Spacer(minLength: 24)
             DoneBadge()
             Text(title).font(.title.weight(.semibold)).foregroundStyle(Palette.ink).padding(.top, 8).accessibilityAddTraits(.isHeader)
-            BigNumber(text: "\(run.finished.count) of \(run.tasks.count)", size: 84)
-            Text("tasks finished").foregroundStyle(Palette.ink.opacity(0.8))
+            BigNumber(text: "\(run.finished.count) of \(run.tasks.count)", size: 84).animation(.snappy(duration: 0.3), value: run.finished.count)
+            Text(run.timeUp == nil ? "tasks finished" : "Time's up for \(run.current.name)").foregroundStyle(Palette.ink.opacity(0.8))
             Spacer(minLength: 96)
         }
     }
@@ -298,20 +318,28 @@ private struct SummaryTop: View {
 
 private struct SummaryBottom: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let run: RoutineRun
 
     var body: some View {
         VStack(spacing: 24) {
             TaskDots(run: run)
             HStack(spacing: 8) {
-                Button("Start again") {
-                    withAnimation(.smooth(duration: 0.5)) {
-                        model.closeRun()
-                        model.startRoutine()
+                ZStack {
+                    if run.timeUp == nil {
+                        Button("Start again") {
+                            withAnimation(.smooth(duration: 0.5)) {
+                                model.closeRun()
+                                model.startRoutine()
+                            }
+                        }
+                        .buttonStyle(MorphButtonStyle(kind: .tonal))
+                        .transition(.swap(reduceMotion))
+                    } else {
+                        ConfirmButton(task: run.current).transition(.swap(reduceMotion))
                     }
                 }
-                .buttonStyle(MorphButtonStyle(kind: .tonal))
-                Button("Close") { withAnimation(.smooth(duration: 0.5)) { model.closeRun() } }.buttonStyle(MorphButtonStyle())
+                Button("Close") { withAnimation(.smooth(duration: 0.5)) { model.closeRun() } }.buttonStyle(MorphButtonStyle(kind: run.timeUp == nil ? .main : .tonal))
             }
         }
     }

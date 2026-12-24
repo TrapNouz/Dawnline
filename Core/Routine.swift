@@ -61,6 +61,10 @@ public struct RoutineRun: Codable, Equatable, Sendable {
     public private(set) var startedAt: Date
     public private(set) var endsAt: Date
     public private(set) var finished: Set<UUID>
+    /// How long each task went on, without pauses. Only for those that were done or ran out of time.
+    public private(set) var ran: [UUID: TimeInterval] = [:]
+    /// The task that just ran out of time. Until the next one starts, it can still be marked done.
+    public private(set) var timeUp: UUID?
     /// The current task is over, and the cooldown before the next one is running.
     public private(set) var isResting: Bool
     /// Seconds between two tasks.
@@ -88,6 +92,8 @@ public struct RoutineRun: Codable, Equatable, Sendable {
         startedAt = try values.decode(Date.self, forKey: .startedAt)
         endsAt = try values.decode(Date.self, forKey: .endsAt)
         finished = try values.decode(Set<UUID>.self, forKey: .finished)
+        ran = try values.decodeIfPresent([UUID: TimeInterval].self, forKey: .ran) ?? [:]
+        timeUp = try values.decodeIfPresent(UUID.self, forKey: .timeUp)
         isResting = try values.decode(Bool.self, forKey: .isResting)
         cooldown = try values.decodeIfPresent(Int.self, forKey: .cooldown) ?? RunSettings().cooldown
         endedAt = try values.decodeIfPresent(Date.self, forKey: .endedAt)
@@ -98,6 +104,12 @@ public struct RoutineRun: Codable, Equatable, Sendable {
     public var isPaused: Bool { pausedAt != nil }
     public var current: RoutineTask { tasks[index] }
     public var next: RoutineTask? { index + 1 < tasks.count ? tasks[index + 1] : nil }
+
+    /// When the current task started. Nil once it was done or skipped.
+    var taskStart: Date? {
+        if let timeUp { return (endedAt ?? startedAt).addingTimeInterval(-(ran[timeUp] ?? 0)) }
+        return isOver || isResting ? nil : startedAt
+    }
 
     public func remaining(at now: Date) -> TimeInterval { isOver ? 0 : max(0, endsAt.timeIntervalSince(pausedAt ?? now)) }
 
@@ -117,7 +129,13 @@ public struct RoutineRun: Codable, Equatable, Sendable {
     public mutating func catchUp(to now: Date) -> Bool {
         var changed = false
         while !isOver, !isPaused, now >= endsAt {
-            if isResting { advance(at: endsAt) } else { leave(at: endsAt) }
+            if isResting {
+                advance(at: endsAt)
+            } else {
+                timeUp = current.id
+                ran[current.id] = endsAt.timeIntervalSince(startedAt)
+                leave(at: endsAt)
+            }
             changed = true
         }
         return changed
@@ -139,12 +157,18 @@ public struct RoutineRun: Codable, Equatable, Sendable {
         endsAt = endsAt.addingTimeInterval(length)
     }
 
-    /// Marks a task done. What is left of its time is gone; the cooldown starts now.
+    /// Marks a task done. What is left of its time is gone; the cooldown starts now. If its time just ran out, the cooldown goes on.
     /// The id guards against a tap that lands just after the next task started.
     public mutating func markDone(_ id: UUID, at now: Date) {
         catchUp(to: now)
+        if timeUp == id {
+            finished.insert(id)
+            timeUp = nil
+            return
+        }
         guard !isOver, !isPaused, !isResting, current.id == id else { return }
         finished.insert(id)
+        ran[id] = max(0, now.timeIntervalSince(startedAt))
         leave(at: now)
     }
 
@@ -186,7 +210,11 @@ public struct RoutineRun: Codable, Equatable, Sendable {
 
     /// The current task is over: on to the cooldown, or straight on when there is none.
     private mutating func leave(at time: Date) {
-        guard next != nil, cooldown > 0 else { return advance(at: time) }
+        guard next != nil, cooldown > 0 else {
+            // The next task starts at once, so there is no moment to confirm this one.
+            if next != nil { timeUp = nil }
+            return advance(at: time)
+        }
         isResting = true
         startedAt = time
         endsAt = time.addingTimeInterval(TimeInterval(cooldown))
@@ -198,6 +226,7 @@ public struct RoutineRun: Codable, Equatable, Sendable {
             endedAt = time
             return
         }
+        timeUp = nil
         index += 1
         startedAt = time
         endsAt = time.addingTimeInterval(following.duration)
