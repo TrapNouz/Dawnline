@@ -133,7 +133,7 @@ The look that is Dawnline's own: what lies ahead is night, what is done is dayli
 **To-do**
 - What is open lies in the night, what was ticked today in the light below the line, the last one first. What was done before is folded up below that.
 - A ticked row turns to day from its tick outwards, waits long enough to take it back (0.4 seconds), and drops into the light. Unticked, it goes back.
-- A list goes there when all of it is ticked. A list or an item in a folder says where it belongs.
+- A list goes there when all of it is ticked. One that is in a folder stays in its folder. A to-do from a folder says in the light where it belongs.
 - When something was done today and nothing is left, the whole page is day. That also counts when finished to-dos go to the bin.
 
 **Limits**
