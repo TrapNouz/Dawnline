@@ -168,6 +168,63 @@ struct CardHeader<Detail: View, Options: View>: View {
     }
 }
 
+/// A small button on a card.
+struct CardChip: View {
+    @Environment(\.corners) private var corners
+    @Environment(\.cardGround) private var ground
+    let title: LocalizedStringKey
+    var symbol: String?
+    /// As wide as there is room, where several of them share a row.
+    var fills = false
+    /// For the last of a row, which opens the rest.
+    var isQuiet = false
+    /// The page that grows out of it.
+    var page: String?
+
+    var body: some View {
+        let shape = corners.button(height: 38)
+        HStack(spacing: 6) {
+            if let symbol { Image(systemName: symbol).font(.footnote.weight(.bold)) }
+            Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .foregroundStyle(isQuiet ? Palette.soft : Palette.tick)
+        .padding(.leading, fills ? 4 : 13)
+        .padding(.trailing, fills ? 4 : 16)
+        .frame(maxWidth: fills ? .infinity : nil, minHeight: 38)
+        .background(Palette.card(Palette.quiet, on: ground), in: CornerShape(shape))
+        .background { if let page { Color.clear.opensPage(page, radius: CGFloat(shape.radiusBehind), fill: Palette.quiet) } }
+        // As high as a finger needs.
+        .padding(.vertical, 3)
+        .contentShape(.rect)
+    }
+}
+
+/// Something to set up, with the page or the settings for it behind it.
+struct HintCard: View {
+    let title: String
+    let text: String
+    var fill = Palette.card
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Badge(symbol: "bell.fill", fill: Tint.orange.fill, ink: Tint.orange.ink)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.body.weight(.medium)).foregroundStyle(Palette.ink)
+                    Text(text).font(.subheadline).foregroundStyle(Palette.soft)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.quietInk).accessibilityHidden(true)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(14)
+            .onCard(fill)
+        }
+        .buttonStyle(.press)
+    }
+}
+
 /// Opens the options of a folder or a list.
 struct OptionsDots: View {
     var body: some View {
@@ -184,13 +241,24 @@ struct StepRow: View {
     @Binding var amount: Int
     let range: ClosedRange<Int>
     var step = 1
+    /// Takes the place of the title where a long value leaves no room for it.
+    var short: LocalizedStringKey?
 
     var body: some View {
         // Very large text needs a line of its own.
         let isLarge = typeSize.isAccessibilitySize, layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
         layout {
             // On a narrow card with a long number it gets a little smaller, and stays on one line.
-            Text(title).foregroundStyle(Palette.ink).lineLimit(isLarge ? nil : 1).minimumScaleFactor(0.8)
+            if let short, !isLarge {
+                ViewThatFits(in: .horizontal) {
+                    Text(title)
+                    Text(short)
+                }
+                .foregroundStyle(Palette.ink)
+                .lineLimit(1)
+            } else {
+                Text(title).foregroundStyle(Palette.ink).lineLimit(isLarge ? nil : 1).minimumScaleFactor(0.8)
+            }
             if !isLarge { Spacer(minLength: 0) }
             HStack(spacing: 10) {
                 Text(value).fontWeight(.semibold).monospacedDigit().foregroundStyle(Palette.ink).contentTransition(.numericText()).fixedSize()
@@ -225,6 +293,17 @@ struct StepRow: View {
         }
         .buttonStyle(.press(0.9))
         .buttonRepeatBehavior(.enabled)
+    }
+}
+
+/// How long a task takes. Plus and minus go to whole minutes, also from a time that was tracked.
+struct LengthRow: View {
+    /// In seconds.
+    @Binding var length: Int
+
+    var body: some View {
+        StepRow(title: "Time to finish", value: RunSettings.text(length),
+                amount: Binding(get: { length }, set: { length = RoutineTask.wholeMinute(from: length, up: $0 > length) }), range: 60...RoutineTask.longest, step: 60, short: "Time")
     }
 }
 
@@ -398,11 +477,20 @@ struct TintPicker: View {
     }
 }
 
+/// At the end of the row of a task.
+struct LengthText: View {
+    /// In seconds.
+    let length: Int
+    // A tracked time is longer. It stays on its line, and the name beside it takes another one if it has to.
+    var body: some View { Text(RunSettings.text(length)).foregroundStyle(Palette.soft).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1) }
+}
+
 /// A task of a routine that is only looked at, such as one in a pack.
 struct TaskPreview: View {
     let name: String
     let symbol: String
-    let minutes: Int
+    /// In seconds.
+    let length: Int
     var isWater = false
     var detail: String?
 
@@ -415,7 +503,7 @@ struct TaskPreview: View {
                 if let detail { Text(detail).font(.subheadline).foregroundStyle(Palette.soft) }
             }
             Spacer(minLength: 8)
-            Text("\(minutes) min").foregroundStyle(Palette.soft).monospacedDigit()
+            LengthText(length: length)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)

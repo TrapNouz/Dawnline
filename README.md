@@ -4,11 +4,13 @@ An iPhone app that walks you through your morning one task at a time, with a to-
 
 - **Night turns into day:** what lies ahead is night, what is done is daylight, and a glowing line climbs between them. Finish a task, and its sun jumps into the tick. In the evening the light goes out instead.
 - **Routine:** each task has a set time. When you finish it, or the time is up, a cooldown runs and then the next task starts. Slide the tasks into the order you want. A tap opens one as a card, and you slide on to the next; each has its own cooldown. Pause any time; a reminder comes every 5 minutes until you go on.
+- **Track my time:** do a task while the clock runs, and your routine can use exactly the time it took.
 - **Profiles:** separate routines for work, home or anything else. Switch by hand, by weekday, or for one date.
 - **Water:** a routine task that counts bottles towards a daily goal.
 - **Ready-made routines:** ten to choose from in Settings. They are only suggested on the start screen if you switch that on.
 - **Packs:** your routines in a file, to share with anyone who has Dawnline. You see what is in a pack before anything is added.
 - **To-do:** tasks, folders and lists, each in a section of its own. A folder holds its tasks and lists on one card. What comes later waits in Upcoming, day by day, until its day. You choose which sections show.
+- **Quick:** a task for a few minutes. One tap starts it, a ring shows the time, and it is gone when the time is up.
 - **Apple's Reminders:** connect it, and each of its lists becomes a folder. Changes go both ways. Or copy your reminders once and use only Dawnline.
 - **Apple's Calendar:** today's events under your routine, with a word when the two would overlap, and your to-dos and mornings in a Dawnline calendar. Google and Outlook calendars on the iPhone work too.
 - **Obsidian:** connect your vault, and your to-dos and routine live in two notes there. Tick or edit them in either app.

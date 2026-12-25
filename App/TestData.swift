@@ -63,6 +63,13 @@ extension TestSupport {
             data.todos.append(TodoItem(title: "Water the plants", symbol: "leaf.fill", tint: .green, due: today))
             data.todos.append(TodoItem(title: "Book the train", symbol: "tram.fill", tint: .violet, due: calendar.date(byAdding: .day, value: 1, to: today)))
         }
+        // Three quick tasks on their way, or one that is just about to end.
+        if arguments.contains("-timers") {
+            data.quick = [QuickTask(name: "Turn the pizza", symbol: "fork.knife", end: now.addingTimeInterval(48), now: now.addingTimeInterval(-312)),
+                          QuickTask(name: "Call Mia back", end: now.addingTimeInterval(380), now: now.addingTimeInterval(-220)),
+                          QuickTask(name: "Take out the laundry", end: now.addingTimeInterval(1661), reminders: [10, 20], now: now.addingTimeInterval(-139))]
+        }
+        if arguments.contains("-ending") { data.quick = [QuickTask(name: "Turn the pizza", symbol: "fork.knife", end: now.addingTimeInterval(24), now: now.addingTimeInterval(-276))] }
         // Someone who plans a lot: ten folders, sixty to-dos for later.
         if arguments.contains("-busy") {
             let symbols = ["person.fill", "briefcase.fill", "suitcase.fill", "house.fill", "heart.fill", "book.fill", "car.fill", "gift.fill", "leaf.fill", "music.note"]
@@ -140,6 +147,13 @@ extension TestSupport {
             }
         }
         if arguments.contains("-onePage") { data.editStyle = .page }
+        // Seven and a half minutes into a task of ten, or that was how long it took.
+        if arguments.contains("-tracking") || arguments.contains("-tracked") {
+            let skincare = RoutineTask(name: "Skincare", symbol: IconCatalog.match("Skincare") ?? "sun.max.fill", minutes: 10)
+            data.tasks.insert(skincare, at: 1)
+            data.startTrack(of: skincare.id, now: now.addingTimeInterval(-448))
+            if arguments.contains("-tracked") { data.finishTrack(now: now.addingTimeInterval(4)) }
+        }
         // "-corners leaf" starts in that style.
         if let place = arguments.firstIndex(of: "-corners"), let style = arguments.dropFirst(place + 1).first.flatMap(CornerStyle.init) { data.corners = style }
 

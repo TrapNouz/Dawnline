@@ -12,19 +12,23 @@ public struct PlannedNotification: Equatable, Sendable {
 }
 
 /// Decides which notifications should be waiting. iOS keeps at most 64 per app, so the routine comes first,
-/// then mornings, then the soonest to-dos.
+/// then quick tasks, then mornings, then the soonest to-dos.
 public enum NotificationPlan {
     public static let limit = 64
     public static let runPrefix = "run."
     public static let pausedPrefix = "run.paused."
     public static let morningPrefix = "morning."
     public static let todoPrefix = "todo."
+    public static let quickPrefix = "quick."
+    public static let trackPrefix = "track."
     public static let repeatMinutes = 2
     public static let pausedMinutes = 5
     /// Two hours' worth. After that the routine was probably forgotten on purpose.
     static let pausedCount = 24
     /// The most a routine that is going plans ahead. More follow whenever the app is open.
     static let runCount = 30
+    /// The next ones of all quick tasks together.
+    static let quickCount = 16
     private static let title = "Your routine is starting"
     /// An hour's worth. iOS has no "until opened", so each one is planned ahead.
     static let repeatCount = 30
@@ -49,6 +53,11 @@ public enum NotificationPlan {
             } else {
                 plan += steps(of: run, now: now, hearing: hearing).prefix(runCount)
             }
+        }
+
+        plan += quick(for: data, now: now)
+        if let track = data.track, let task = data.tasks.first(where: { $0.id == track.task }), let date = track.reminder(for: task), date > now {
+            plan.append(.init(id: trackPrefix + "still", title: "Still doing \(task.name)?", body: "Its time is being tracked. Tap when you are done.", trigger: .at(date)))
         }
 
         let reminders = data.todos
@@ -78,13 +87,28 @@ public enum NotificationPlan {
                 plan.append(.init(id: runPrefix + last.id.uuidString + ".over", title: "\(last.name): time is up",
                                   body: "\(task.name) starts in \(RunSettings.text(rest)).", trigger: .at(end)))
             }
-            var body = "\(task.minutes) min, starting now."
+            var body = "\(task.lengthText), starting now."
             if let sign = task.soundSign, hearing != .never, hearing != .ready(task.id) { body += " Open Dawnline so it can hear \(sign.name)." }
             plan.append(.init(id: runPrefix + task.id.uuidString, title: task.name, body: body, trigger: .at(start)))
             (last, end) = (task, start.addingTimeInterval(task.duration))
         }
         plan.append(.init(id: runPrefix + "end", title: "Routine finished", body: "That was the last task.", trigger: .at(run.expectedEnd)))
         return plan.filter { if case .at(let date) = $0.trigger { date > now } else { true } }
+    }
+
+    /// The next ones first, on the way and at the end.
+    private static func quick(for data: AppData, now: Date) -> [PlannedNotification] {
+        data.quick.flatMap { task in task.rings(after: now).map { (task: task, date: $0) } }.sorted { $0.date < $1.date }.prefix(quickCount).map { task, date in
+            let left = Int((task.end.timeIntervalSince(date) / 60).rounded(.up))
+            return .init(id: "\(quickPrefix)\(task.id.uuidString).\(left > 0 ? String(Int(date.timeIntervalSince(task.start) / 60)) : "end")", title: task.name,
+                         body: left > 0 ? "\(QuickTask.text(left)) left." : "Time is up.", trigger: .at(date))
+        }
+    }
+
+    /// The quick task a notification is about.
+    public static func quickTask(in id: String) -> UUID? {
+        guard id.hasPrefix(quickPrefix) else { return nil }
+        return UUID(uuidString: String(id.dropFirst(quickPrefix.count).prefix(36)))
     }
 
     /// Every five minutes until the routine goes on.
