@@ -63,7 +63,7 @@ class XCUIScreenshot { var pngRepresentation: Data { Data() } }
 }
 @MainActor class XCUIScreen { static let main = XCUIScreen(); func screenshot() -> XCUIScreenshot { fatalError() } }
 @MainActor class XCUISystem { func open(_ url: URL) {} }
-@MainActor class XCUIDevice { enum Button { case home }; enum Appearance { case dark, light, unspecified }; static let shared = XCUIDevice(); func press(_ b: Button) {}; var orientation = 0; var appearance = Appearance.light; var system: XCUISystem { fatalError() } }
+@MainActor class XCUIDevice { @discardableResult func perform(_ s: Selector) -> AnyObject? { nil }; enum Button { case home }; enum Appearance { case dark, light, unspecified }; static let shared = XCUIDevice(); func press(_ b: Button) {}; var orientation = 0; var appearance = Appearance.light; var system: XCUISystem { fatalError() } }
 class XCTAttachment { enum Lifetime { case keepAlways, deleteOnSuccess }; var name: String?; var lifetime = Lifetime.keepAlways; init(screenshot: XCUIScreenshot) {}; init(string: String) {}; init(image: Data) {} }
 protocol XCTActivity { func add(_ a: XCTAttachment) }
 class XCTContext { @MainActor static func runActivity<R>(named: String, block: (any XCTActivity) throws -> R) rethrows -> R { fatalError() } }
@@ -77,3 +77,7 @@ struct IntentDefinitions: Sendable { init(bundleIdentifier: String) {}; var inte
 struct AppIntentDefinition: Sendable { var makeIntent: Maker { Maker() }; @dynamicCallable struct Maker: Sendable { func dynamicallyCall(withKeywordArguments values: KeyValuePairs<String, Any>) -> AnyAppIntent { AnyAppIntent() } } }
 struct AnyAppIntent { func run() async throws -> ResolvedIntentResult { ResolvedIntentResult() } }
 struct ResolvedIntentResult {}
+
+// Only a Mac has these.
+struct Selector {}
+func NSSelectorFromString(_ name: String) -> Selector { Selector() }

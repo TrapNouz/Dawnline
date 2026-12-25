@@ -2504,6 +2504,126 @@ final class DawnlineUITests: XCTestCase {
         shot("77 folders hidden")
     }
 
+    // MARK: Dynamic Island and Lock Screen
+
+    private var board: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.springboard") }
+
+    /// All of the screen, with what iOS shows on top of the app.
+    private func screen(_ name: String) {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
+    private func openIsland() {
+        board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.2)
+        Thread.sleep(forTimeInterval: 1.2)
+    }
+
+    /// Off, and on again: then the Lock Screen is there.
+    private func lock() {
+        let button = NSSelectorFromString("pressLockButton")
+        XCUIDevice.shared.perform(button)
+        Thread.sleep(forTimeInterval: 2)
+        XCUIDevice.shared.perform(button)
+        Thread.sleep(forTimeInterval: 2)
+    }
+
+    /// iOS asks once, under the first card. It needs a while to draw that one.
+    private func allowIsland() {
+        let allow = board.buttons["Allow"].firstMatch
+        if allow.waitForExistence(timeout: 60) { allow.tap() }
+        Thread.sleep(forTimeInterval: 2)
+    }
+
+    /// Someone leaves the app in the middle of the routine, and goes on without opening it.
+    func testTheRoutineInTheDynamicIsland() {
+        // For every tap iOS starts a helper of its own first. An iPhone does that at once, a Mac in up to a minute and a half. The app answers right after it.
+        let patience = 150.0
+        launch("-island", "-running", "-patient", "-dark")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 15))
+        XCUIDevice.shared.press(.home)
+        lock()
+        allowIsland()
+        let pause = board.buttons["Pause"].firstMatch, goOn = board.buttons["Go on"].firstMatch, done = board.buttons["Done"].firstMatch
+        XCTAssertTrue(pause.waitForExistence(timeout: 30))
+        screen("X1 locked")
+        pause.tap()
+        let isPaused = goOn.waitForExistence(timeout: patience)
+        screen("X2 paused")
+        if !isPaused {
+            // Did the app never hear of it, or did the card not follow?
+            app.activate()
+            Thread.sleep(forTimeInterval: 3)
+            shot("X2b in the app")
+        }
+        XCTAssertTrue(isPaused, "paused without opening the app")
+        goOn.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: patience))
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 4)
+        screen("X3 beside the camera")
+        openIsland()
+        XCTAssertTrue(done.waitForExistence(timeout: 15))
+        screen("X4 opened")
+        done.tap()
+        // It closes by itself after a while.
+        let next = board.buttons["Start now"].firstMatch
+        for _ in 0..<3 where !next.waitForExistence(timeout: patience / 3) { openIsland() }
+        XCTAssertTrue(next.waitForExistence(timeout: 15), "the cooldown has begun")
+        screen("X5 cooldown")
+        app.activate()
+        shows("Cooldown")
+    }
+
+    /// What else can be there: a quick task, the time someone takes, and what is left today. That one only for those who switch it on.
+    func testOtherThingsInTheIsland() {
+        func leave(until text: String, _ name: String) {
+            XCUIDevice.shared.press(.home)
+            lock()
+            allowIsland()
+            XCTAssertTrue(board.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.waitForExistence(timeout: 60), "\(text) is not on the Lock Screen")
+            screen(name)
+        }
+        launch("-island", "-quickPage", "-dark", "-corners", "round")
+        XCTAssertTrue(app.buttons["quick 15"].waitForExistence(timeout: 15))
+        app.buttons["quick 15"].tap()
+        XCTAssertTrue(quick("15 min timer").waitForExistence(timeout: 5))
+        leave(until: "15 min timer", "X6 quick task")
+        launch("-island", "-tracking", "-dark", "-corners", "round")
+        XCTAssertTrue(app.buttons["finishTrack"].waitForExistence(timeout: 15))
+        leave(until: "in your routine", "X7 taking the time")
+        launch("-island", "-dark", "-corners", "round")
+        openSettings("Dynamic Island")
+        XCTAssertEqual(toggle("liveTimers").value as? String, "1")
+        XCTAssertEqual(toggle("liveLeft").value as? String, "0", "off until someone wants it")
+        turnOn("liveLeft")
+        shot("X8 its settings")
+        app.navigationBars["Dynamic Island"].buttons["Done"].tap()
+        leave(until: "left today", "X9 left today")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 3)
+        screen("X10 left today, beside the camera")
+        openIsland()
+        screen("X11 left today, opened")
+    }
+
+    /// Nobody touches the iPhone and the app sleeps, while one task follows the other.
+    func testTheLockScreenGoesOnWithoutTheApp() {
+        let begin = Date.now
+        launch("-island", "-brief", "-dark")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 15))
+        XCUIDevice.shared.press(.home)
+        lock()
+        allowIsland()
+        for (name, moment) in [("Y1 first task", 0.0), ("Y2 its time is up", 78), ("Y3 second task", 115), ("Y4 third task", 170), ("Y5 all over", 225)] {
+            let left = moment - Date.now.timeIntervalSince(begin)
+            if left > 0 { Thread.sleep(forTimeInterval: left) }
+            screen(name)
+        }
+    }
+
     // MARK: Taking the time of a task
 
     /// Someone chooses a task, does it, and keeps the time it had.
@@ -2681,7 +2801,7 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 10))
         shot("H1 its button")
         button.tap()
-        let oven = app.buttons["Start Check the oven again"], mia = app.buttons["Start Call Mia back again"]
+        let oven = app.buttons["Start Check the oven again"].firstMatch, mia = app.buttons["Start Call Mia back again"].firstMatch
         XCTAssertTrue(oven.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Yesterday"].exists)
         XCTAssertLessThan(oven.frame.minY, mia.frame.minY, "the last one first")
@@ -2695,6 +2815,7 @@ final class DawnlineUITests: XCTestCase {
         button.tap()
         XCTAssertTrue(mia.waitForExistence(timeout: 5))
         XCTAssertLessThan(mia.frame.minY, oven.frame.minY, "now it was the last one")
+        XCTAssertEqual(app.buttons.matching(identifier: "Start Call Mia back again").count, 2, "and the one from before is still there")
         shot("H3 done again")
         app.buttons["clearHistory"].tap()
         XCTAssertTrue(app.buttons["Clear history"].waitForExistence(timeout: 5))

@@ -20,6 +20,7 @@ struct SettingsView: View {
                     row("Corners", "Cards and buttons", "rectangle.grid.1x2.fill", .pink, value: Text(model.data.corners.title)) { CornerPage().closesSettings() }
                     row("Editing tasks", "Cards or one page", "rectangle.stack.fill", .orange, value: Text(model.data.editStyle.title)) { EditStylePage().closesSettings() }
                     row("App icon", "On your Home Screen", "app.fill", .blue, value: Text((AppIcon.current ?? .dawn).title)) { AppIconPage().closesSettings() }
+                    row("Dynamic Island", "And on the Lock Screen", "platter.filled.top.iphone", .green, value: Text(model.data.live.showsTimers || model.data.live.showsLeft ? "On" : "Off")) { LivePage() }
                 }
                 Section {
                     row("Connections", "Your other apps", "link", .violet, value: Text(connections)) { ConnectionsPage() }
@@ -173,6 +174,41 @@ private struct RoutineSettings: View {
             }
         }
         .settingsPage("Routine")
+    }
+}
+
+/// What may show while the app is closed.
+private struct LivePage: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var isBlocked = false
+
+    var body: some View {
+        Form {
+            if isBlocked {
+                Section {
+                    Button("Turn on Live Activities") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }
+                } footer: {
+                    Text("They are off for Dawnline, so nothing can show in the Dynamic Island or on the Lock Screen.")
+                }
+            }
+            Section {
+                Toggle("Timers", isOn: model.setting(\.live.showsTimers)).accessibilityIdentifier("liveTimers")
+            } footer: {
+                Text("Your routine, a quick task or the time you track shows at the top of the screen when you leave the app, and on the Lock Screen. Hold it for its buttons. While your iPhone is locked, they work as soon as Face ID has recognized you.")
+            }
+            Section {
+                Toggle("Tasks left today", isOn: model.setting(\.live.showsLeft)).accessibilityIdentifier("liveLeft")
+            } footer: {
+                Text("How many of today's tasks are still open, while no timer runs.")
+            }
+        }
+        .animation(.smooth, value: isBlocked)
+        .task(id: scenePhase) { isBlocked = IslandKeeper.isBlocked }
+        .settingsPage("Dynamic Island")
     }
 }
 
