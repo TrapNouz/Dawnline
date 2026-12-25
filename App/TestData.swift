@@ -69,7 +69,7 @@ extension TestSupport {
                           QuickTask(name: "Call Mia back", end: now.addingTimeInterval(380), now: now.addingTimeInterval(-220)),
                           QuickTask(name: "Take out the laundry", end: now.addingTimeInterval(1661), reminders: [10, 20], now: now.addingTimeInterval(-139))]
         }
-        if arguments.contains("-ending") { data.quick = [QuickTask(name: "Turn the pizza", symbol: "fork.knife", end: now.addingTimeInterval(12), now: now.addingTimeInterval(-288))] }
+        if arguments.contains("-ending") { data.quick = [QuickTask(name: "Turn the pizza", symbol: "fork.knife", end: now.addingTimeInterval(24), now: now.addingTimeInterval(-276))] }
         // Someone who plans a lot: ten folders, sixty to-dos for later.
         if arguments.contains("-busy") {
             let symbols = ["person.fill", "briefcase.fill", "suitcase.fill", "house.fill", "heart.fill", "book.fill", "car.fill", "gift.fill", "leaf.fill", "music.note"]
