@@ -114,6 +114,7 @@ Bottles can also be added outside the routine, from the start screen.
 - The microphone runs only while such a task runs, also with the screen off, and music goes on. Each second of sound is looked at once and forgotten.
 - iOS opens the microphone only for an app that is on the screen. So it is open already in the cooldown right before such a task ("Ready to listen", nothing counts yet), and the iPhone can be locked on the way to the shower. When Dawnline sleeps anyway, the notification at the start of the task asks to open it.
 - After a pause or a phone call the quiet starts anew: whoever comes back is not done yet.
+- When the microphone changes in the wrong moment (a call, headphones), iOS ends an app that tries to open it, and Swift can't catch that. So the few calls that can do this are in `App/OpenMicrophone.m`, where it is an answer like any other. Then it tries again: after one second, two, four, and every ten.
 - A task whose time ran out is still heard out during its cooldown, and then counts as done.
 
 **When you get up**
