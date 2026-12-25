@@ -326,8 +326,13 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
         ticked.setDone(true, at: start)
         var old = TodoItem(title: "Old")
         old.setDone(true, at: day(2026, 12, 22, 12))
-        let s = TodoSections(AppData(todos: [someday, tomorrow, old, ticked, timed, urgent, late]), now: start, calendar: calendar)
-        #expect(s.today.map(\.title) == ["Late", "Ticked", "Dentist", "Urgent", "Someday"])
+        var data = AppData(todos: [someday, tomorrow, old, ticked, timed, urgent, late])
+        data.look = .classic
+        #expect(TodoSections(data, now: start, calendar: calendar).today.map(\.title) == ["Late", "Ticked", "Dentist", "Urgent", "Someday"], "ticking does not move it")
+        data.look = .dawn
+        let s = TodoSections(data, now: start, calendar: calendar)
+        #expect(s.today.map(\.title) == ["Late", "Dentist", "Urgent", "Someday"])
+        #expect(s.finished.map(\.title) == ["Ticked"])
         #expect(s.upcoming.map(\.title) == ["Tomorrow"])
         #expect(s.done.map(\.title) == ["Old"])
     }

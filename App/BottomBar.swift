@@ -226,11 +226,21 @@ extension Stage {
 
 /// Behind the chosen tab. It closes into the comet, and opens where the comet lands.
 private struct TabHighlight: View {
+    @Environment(\.colorScheme) private var scheme
     let jump: CometJump
 
+    /// There once for each ground. When the ground below the bar changes, one fades into the other.
     var body: some View {
+        ZStack {
+            pill.environment(\.colorScheme, .light).opacity(scheme == .light ? 1 : 0)
+            pill.environment(\.colorScheme, .dark).opacity(scheme == .dark ? 1 : 0)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var pill: some View {
         let shown = jump.highlight, stage = jump.stage
-        GeometryReader { geo in
+        return GeometryReader { geo in
             Capsule()
                 .fill(fill)
                 .overlay { shine.clipShape(.capsule) }
@@ -242,7 +252,6 @@ private struct TabHighlight: View {
         }
         // It moves by itself, picture by picture.
         .transaction { $0.animation = nil }
-        .accessibilityHidden(true)
     }
 
     private var fill: AnyShapeStyle {

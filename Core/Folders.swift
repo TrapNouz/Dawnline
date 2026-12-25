@@ -46,6 +46,8 @@ public struct FolderSection: Equatable, Identifiable, Sendable {
     /// For later days. They wait in the folder's own Upcoming, unless all of them are in one place.
     public var upcoming: [TodoItem] = []
     public var lists: [TodoList]
+    /// Done today. They lie in the light at the end of the page, but still belong here.
+    public var finished: [TodoItem] = []
     /// Open to-dos that are for today or late.
     public var dueCount: Int
     public var id: UUID { folder.id }
@@ -53,7 +55,7 @@ public struct FolderSection: Equatable, Identifiable, Sendable {
     public var upcomingCount: Int { upcoming.count { !$0.isDone } }
     /// Everything else not ticked yet, list items included.
     public var leftCount: Int { items.count { !$0.isDone } + lists.reduce(0) { $0 + $1.entries.count - $1.doneCount } }
-    public var isEmpty: Bool { items.isEmpty && upcoming.isEmpty && lists.isEmpty }
+    public var isEmpty: Bool { items.isEmpty && upcoming.isEmpty && lists.isEmpty && finished.isEmpty }
 }
 
 extension AppData {

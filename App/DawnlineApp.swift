@@ -32,9 +32,13 @@ struct DawnlineApp: App {
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var pageSpace
     @State private var width: CGFloat = 400
+    /// A running routine brings its own land. The bar takes on its colours when this land comes, not before.
+    @State private var standsOnRun = false
 
     var body: some View {
         @Bindable var model = model
@@ -43,8 +47,9 @@ struct RootView: View {
         }
         .transition(.opacity)
         .tint(Palette.tick)
+        .overlay { QuestionLayer(question: model.question) }
         .overlay { TaskDeckLayer(open: $model.openTask) }
-        .overlay { FlightLayer(trash: model.trash) }
+        .overlay { FlightLayer(flights: model.trash.flights, bin: model.trash.bin) }
         .overlay { if model.showsDawn { DawnView().transition(.opacity) } }
         .animation(.easeInOut(duration: 0.5), value: model.showsDawn)
         .environment(\.pageSpace, pageSpace)
@@ -113,6 +118,26 @@ struct RootView: View {
         .growsOutOf(sheet.id, in: reduceMotion || !sheet.hasOrigin ? nil : pageSpace)
     }
 
+    /// What the page has behind the bar.
+    private func barGround(isDawn: Bool) -> Color {
+        switch model.page {
+        case .todo where isDawn && model.hasTodos: model.barIsLit ? model.land(scheme).page : DawnColors.nightPage
+        case .todo: Palette.page
+        // The veil lies only on the page.
+        case .routine where isDawn && scheme == .dark && model.routineScheme == .light: DawnColors.softGround
+        case .routine, .journey: Palette.ground
+        }
+    }
+
+    private func barScheme(isDawn: Bool) -> ColorScheme {
+        guard isDawn else { return scheme }
+        switch model.page {
+        case .routine: return standsOnRun ? (model.isEveningRun ? .dark : .light) : model.routineScheme ?? scheme
+        case .todo: return model.hasTodos ? (model.barIsLit ? model.land(scheme).scheme : .dark) : scheme
+        case .journey: return scheme
+        }
+    }
+
     private func slide(_ page: AppModel.Page) -> AnyTransition { reduceMotion ? .opacity : AnyTransition(PageSlide(page: page, width: width)) }
 
     private var screens: some View {
@@ -125,16 +150,30 @@ struct RootView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            BottomBar().background {
-                // The page fades out behind the bar, so that no half letters stick out beside it.
-                let ground = model.page == .todo ? Palette.page : Palette.ground
-                LinearGradient(stops: [.init(color: ground.opacity(0), location: 0), .init(color: ground.opacity(0.9), location: 0.5), .init(color: ground, location: 1)], startPoint: .top, endPoint: .bottom)
-                    .padding(.top, -26)
-                    .ignoresSafeArea(edges: .bottom)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+        .onChange(of: model.isRunning, initial: true) { was, runs in
+            guard was != runs, model.usesDawn(typeSize), !reduceMotion, !TestSupport.isCalm else { return standsOnRun = runs }
+            let land = runs ? DawnMotion.landComes : DawnMotion.landGoes
+            Task {
+                try? await Task.sleep(for: .seconds(land.after))
+                withAnimation(.smooth(duration: land.over)) { standsOnRun = model.isRunning }
             }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            let isDawn = model.usesDawn(typeSize)
+            BottomBar().background {
+                // The page fades out behind the bar, so that no half letters stick out beside it. A running routine has none there.
+                if !isDawn || model.page != .routine || !model.isRunning {
+                    let ground = barGround(isDawn: isDawn)
+                    LinearGradient(stops: [.init(color: ground.opacity(0), location: 0), .init(color: ground.opacity(0.9), location: 0.5), .init(color: ground, location: 1)], startPoint: .top, endPoint: .bottom)
+                        .padding(.top, -26)
+                        .ignoresSafeArea(edges: .bottom)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
+                }
+            }
+            // The bar has the colours of the ground it stands on.
+            .environment(\.colorScheme, barScheme(isDawn: isDawn))
         }
         // A keyboard here belongs to a card on top. What is behind it stays as it is.
         .ignoresSafeArea(.keyboard)

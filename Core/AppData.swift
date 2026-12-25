@@ -95,6 +95,8 @@ public struct AppData: Codable, Equatable, Sendable {
     public var todoView = TodoView()
     /// How cards and buttons are shaped.
     public var corners = CornerStyle.smooth
+    /// How it shows what is done and what lies ahead.
+    public var look = Look.dawn
     /// How a routine task opens.
     public var editStyle = EditStyle.cards
     /// Today's finished routines, one for each profile at most.
@@ -152,6 +154,7 @@ public struct AppData: Codable, Equatable, Sendable {
         journey = try values.decodeIfPresent(Journey.self, forKey: .journey) ?? Journey()
         // A style that only a later version knows must not make the whole file unreadable.
         corners = try values.decodeIfPresent(String.self, forKey: .corners).flatMap(CornerStyle.init) ?? .smooth
+        look = try values.decodeIfPresent(String.self, forKey: .look).flatMap(Look.init) ?? .dawn
         editStyle = try values.decodeIfPresent(String.self, forKey: .editStyle).flatMap(EditStyle.init) ?? .cards
     }
 

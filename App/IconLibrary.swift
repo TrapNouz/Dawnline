@@ -33,6 +33,9 @@ struct IconPicker: View {
         return (IconCatalog.suggestions(for: name, limit: 8) + [icon.symbol] + Icons.popular).filter { seen.insert($0).inserted }
     }
 
+    /// The best matches fill the first columns, top to bottom.
+    private static func row(_ row: Int, of choices: [String]) -> [String] { stride(from: row, to: choices.count, by: 2).map { choices[$0] } }
+
     var body: some View {
         // Once: finding them takes a moment, and every icon below asks for them.
         let choices = choices
@@ -40,12 +43,10 @@ struct IconPicker: View {
             ScrollViewReader { scroller in
                 ScrollView(.horizontal) {
                     // Not a lazy grid: iOS may fill those in the background while something moves, which Swift stops the app for.
-                    let columns = choices.count / 2 + choices.count % 2
                     VStack(alignment: .leading, spacing: 6) {
-                        // The best matches fill the first columns, top to bottom.
                         ForEach(0..<2, id: \.self) { row in
                             HStack(spacing: 6) {
-                                ForEach((0..<columns).map { $0 * 2 + row }.filter(choices.indices.contains).map { choices[$0] }, id: \.self) { symbol in
+                                ForEach(Self.row(row, of: choices), id: \.self) { symbol in
                                     IconButton(symbol: symbol, isChosen: symbol == icon.symbol) { icon.pick(symbol) }
                                 }
                             }

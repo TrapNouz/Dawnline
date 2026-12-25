@@ -8,7 +8,9 @@ final class DawnlineUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(_ arguments: String...) {
+    private func launch(_ arguments: String...) { launch(arguments) }
+
+    private func launch(_ arguments: [String]) {
         app = XCUIApplication()
         app.launchArguments = ["-uiTest"] + arguments
         app.launch()
@@ -129,6 +131,8 @@ final class DawnlineUITests: XCTestCase {
         launch("-done", "-dark")
         shows("Routine complete")
         shot("84 dark routine complete")
+        app.swipeUp()
+        shot("84 dark routine complete below")
         launch()
         XCTAssertTrue(greeting.waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["start"].label, "Start")
@@ -161,8 +165,19 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["Add 1 minute"].tap()
         XCTAssertTrue(timer.label.hasPrefix("3 minutes"), timer.label)
         app.buttons["End routine"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Keep going"].waitForExistence(timeout: 5))
         shot("06 end routine")
-        app.buttons.matching(identifier: "End routine").allElementsBoundByIndex.last?.tap()
+        app.buttons["Keep going"].tap()
+        XCTAssertTrue(app.buttons["Keep going"].waitForNonExistence(timeout: 5))
+        app.buttons["End routine"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Keep going"].waitForExistence(timeout: 5))
+        // A tap beside the question means no, and reaches nothing behind it.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.82)).tap()
+        XCTAssertTrue(app.buttons["Keep going"].waitForNonExistence(timeout: 5))
+        shows("Stretch")
+        app.buttons["End routine"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["endRoutine"].waitForExistence(timeout: 5))
+        app.buttons["endRoutine"].tap()
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
     }
 
@@ -598,6 +613,297 @@ final class DawnlineUITests: XCTestCase {
         shows("Buy stamps")
     }
 
+    // MARK: Night turns into day
+
+    private func done(_ title: String) -> XCUIElement { app.buttons["Mark \(title) done"].firstMatch }
+    private func undone(_ title: String) -> XCUIElement { app.buttons["Mark \(title) not done"].firstMatch }
+
+    /// Waits until the button stays in one place, and says how high that is.
+    private func rest(_ element: XCUIElement) -> CGFloat {
+        XCTAssertTrue(element.waitForExistence(timeout: 5))
+        var last = element.frame.midY
+        for _ in 0..<20 {
+            Thread.sleep(forTimeInterval: 0.4)
+            let now = element.frame.midY
+            if abs(now - last) < 0.5 { return now }
+            last = now
+        }
+        return last
+    }
+
+    /// What is ticked goes down into the light, the last one first, and comes back when it is unticked.
+    func testTickedTodosLieInTheLight() {
+        launch("-todo")
+        let list = app.staticTexts["Groceries"].firstMatch
+        XCTAssertLessThan(rest(done("Return the parcel")), rest(list), "what is to be done is above the lists")
+        done("Return the parcel").tap()
+        XCTAssertTrue(undone("Return the parcel").waitForExistence(timeout: 5))
+        // It waits a moment, so that its tick can be seen.
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertGreaterThan(rest(undone("Return the parcel")), rest(list), "a ticked one lies below everything that is open")
+        XCTAssertLessThan(rest(undone("Return the parcel")), rest(undone("Water the plants")), "the last one done comes first")
+        shot("J1 to-do")
+        reach(undone("Water the plants"))
+        shot("J1b to-do in the light")
+        undone("Return the parcel").tap()
+        XCTAssertTrue(done("Return the parcel").waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertLessThan(rest(done("Return the parcel")), rest(list), "it is back in its place")
+    }
+
+    /// Once everything is done, the whole page is day. One more to-do, and it is night again.
+    func testAllDoneIsDay() {
+        launch("-todo", "-few")
+        shot("J2 a few to-dos")
+        for title in ["Call the dentist", "Return the parcel", "Buy flowers"] {
+            XCTAssertFalse(app.staticTexts["Enjoy your day."].exists)
+            done(title).tap()
+            XCTAssertTrue(undone(title).waitForExistence(timeout: 5))
+        }
+        shows("Enjoy your day.")
+        shot("J3 all done")
+        app.buttons["addButton"].tap()
+        typeName("Buy stamps")
+        app.buttons["save"].tap()
+        XCTAssertTrue(done("Buy stamps").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Enjoy your day."].waitForNonExistence(timeout: 5))
+        shot("J4 one more")
+    }
+
+    /// On a dark iPhone the day is softer, and in the evening it is lamplight.
+    func testTheLightOnADarkPhone() {
+        for (hour, name, wish) in [("10", "J6 dark morning", "Enjoy your day."), ("21", "J7 dark evening", "Enjoy your evening.")] {
+            launch("-todo", "-few", "-dark", "-hour", hour)
+            done("Return the parcel").tap()
+            XCTAssertTrue(undone("Return the parcel").waitForExistence(timeout: 5))
+            Thread.sleep(forTimeInterval: 1)
+            shot(name)
+            for title in ["Call the dentist", "Buy flowers"] {
+                done(title).tap()
+                XCTAssertTrue(undone(title).waitForExistence(timeout: 5))
+            }
+            shows(wish)
+            shot("\(name) all done")
+        }
+        // The light goes on up to the clock, which stays white on a dark phone.
+        launch("-todo", "-few", "-finished", "-dark", "-hour", "10")
+        XCTAssertTrue(done("Call the dentist").waitForExistence(timeout: 5))
+        for _ in 0..<3 { app.swipeUp() }
+        shot("J9 dark morning scrolled")
+    }
+
+    /// Ticked in a folder, it says in the light where it belongs.
+    func testTickedInAFolder() {
+        launch("-todo", "-folders")
+        done("Send the invoice").tap()
+        XCTAssertTrue(undone("Send the invoice").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["In Work"].firstMatch.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertGreaterThan(rest(undone("Send the invoice")), rest(folder("Home")), "it left its folder")
+        shot("J5 folders and light")
+    }
+
+    /// All of it is above the tab bar, and below the words.
+    private func isInReach(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
+        let button = app.buttons[identifier].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "\(identifier) is not there", file: file, line: line)
+        XCTAssertLessThan(button.frame.maxY, app.buttons["To-do"].firstMatch.frame.minY, "\(identifier) is behind the tab bar", file: file, line: line)
+        XCTAssertGreaterThan(button.frame.minY, app.descendants(matching: .any)["timer"].firstMatch.frame.maxY, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(button.frame.height, 60, file: file, line: line)
+    }
+
+    /// From the first task to the last. The page below it is out of the way for VoiceOver as well.
+    func testTheLightClimbs() {
+        launch()
+        app.buttons["start"].tap()
+        isInReach("done")
+        XCTAssertFalse(app.buttons["start"].exists, "the start page is covered")
+        XCTAssertEqual(app.buttons.matching(identifier: "Bottle 2 of 4").count, 1, "there is one of each drop")
+        shot("K1 first task")
+        launch("-timeUp")
+        isInReach("confirm")
+        isInReach("startNext")
+        shot("K2 time is up")
+        launch("-running", "-long")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
+        shot("K3 twenty tasks")
+        launch("-short")
+        app.buttons["start"].tap()
+        for _ in 0..<2 {
+            XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
+            app.buttons["done"].tap()
+            XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 5))
+            app.buttons["startNext"].tap()
+        }
+        shows("Breakfast")
+        shot("K4 last task")
+        app.buttons["done"].tap()
+        shows("Routine complete")
+        shot("K5 all of it is day")
+    }
+
+    /// In the evening it is the other way round: the light goes out.
+    func testTheEveningGetsDark() {
+        launch("-running", "-hour", "21")
+        isInReach("done")
+        shot("K6 evening")
+        launch("-running", "-hour", "21", "-dark")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
+        shot("K7 dark evening")
+        launch("-short", "-hour", "21")
+        app.buttons["start"].tap()
+        for _ in 0..<2 {
+            XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 5))
+            app.buttons["Skip"].tap()
+        }
+        shows("Breakfast")
+        shot("K8 late in the evening")
+        app.buttons["done"].tap()
+        shows("Done for today")
+        shot("K9 evening done")
+        app.buttons["Close"].tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        shot("K10 night after the routine")
+    }
+
+    /// Someone who liked it the way it was can have that.
+    func testChoosingTheLook() {
+        launch("-todo")
+        app.buttons["Routine"].tap()
+        openSettings("Light")
+        XCTAssertTrue(app.buttons["look dawn"].isSelected)
+        shot("K11 light")
+        app.buttons["look classic"].tap()
+        XCTAssertTrue(app.buttons["look classic"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["look classic"].isSelected)
+        app.navigationBars["Light"].buttons["Done"].tap()
+        app.buttons["To-do"].tap()
+        let list = app.staticTexts["Groceries"].firstMatch
+        done("Return the parcel").tap()
+        XCTAssertTrue(undone("Return the parcel").waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertLessThan(rest(undone("Return the parcel")), rest(list), "it stays where it is")
+        shot("K12 classic to-do")
+        app.buttons["Routine"].tap()
+        app.buttons["start"].tap()
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
+        shot("K13 classic running")
+    }
+
+    /// The sun jumps into the tick of its task, a new one comes up for the next, and the last one lands in the badge.
+    func testMotionOfTheSun() {
+        launch("-motion", "-short")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["start"].tap()
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 6)
+        app.buttons["done"].tap()
+        // The cooldown ends by itself. Looking for something holds the app up, so that waits until everything has been seen.
+        Thread.sleep(forTimeInterval: 8)
+        XCTAssertTrue(app.staticTexts["Stretch"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 2)
+        app.buttons["Add 1 minute"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["Pause"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["resume"].tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["Skip"].tap()
+        Thread.sleep(forTimeInterval: 4)
+        app.buttons["done"].tap()
+        Thread.sleep(forTimeInterval: 3)
+        shows("Done for today")
+        app.buttons["Start again"].tap()
+        Thread.sleep(forTimeInterval: 3)
+        app.buttons["End routine"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["endRoutine"].tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 2)
+    }
+
+    /// The light all the way up, for a film that runs faster than the clock.
+    func testMotionOfAWholeRoutine() {
+        launch("-motion", "-quick")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        for button in ["start", "done"] {
+            app.buttons[button].tap()
+            Thread.sleep(forTimeInterval: 50)
+        }
+        XCTAssertTrue(app.buttons["done"].exists, "the last task must still be running")
+        app.buttons["done"].tap()
+        Thread.sleep(forTimeInterval: 3)
+        shows("Routine complete")
+    }
+
+    /// A dark iPhone in the evening: what is ticked drops into lamplight.
+    func testMotionOfTheLamplight() {
+        launch("-motion", "-todo", "-few", "-dark", "-hour", "21")
+        XCTAssertTrue(done("Call the dentist").waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        for title in ["Return the parcel", "Call the dentist", "Buy flowers"] {
+            done(title).tap()
+            Thread.sleep(forTimeInterval: 2)
+        }
+    }
+
+    func testMotionOfTheEvening() { filmARoutine("-hour", "21") }
+
+    /// The day is softer there, and its sky is deep blue at the end.
+    func testMotionOnADarkPhone() { filmARoutine("-dark") }
+
+    /// Three short tasks, from the start page to the page after it.
+    private func filmARoutine(_ flags: String...) {
+        launch(["-motion", "-short"] + flags)
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["start"].tap()
+        for _ in 0..<3 {
+            XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 3)
+            app.buttons["done"].tap()
+            // Until the next sun is up.
+            Thread.sleep(forTimeInterval: 7)
+        }
+        shows("Routine complete")
+        app.buttons["Close"].tap()
+        Thread.sleep(forTimeInterval: 2)
+    }
+
+    func testMotionOfTheLight() {
+        launch("-motion", "-todo", "-few")
+        XCTAssertTrue(done("Call the dentist").waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        for title in ["Return the parcel", "Call the dentist"] {
+            done(title).tap()
+            Thread.sleep(forTimeInterval: 2)
+        }
+        undone("Return the parcel").tap()
+        Thread.sleep(forTimeInterval: 2)
+        for title in ["Return the parcel", "Buy flowers"] {
+            done(title).tap()
+            Thread.sleep(forTimeInterval: 2)
+        }
+        app.buttons["addButton"].tap()
+        typeName("Buy stamps")
+        app.buttons["save"].tap()
+        XCTAssertTrue(done("Buy stamps").waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 2)
+    }
+
+    func testMotionOfTheLook() {
+        launch("-motion")
+        openSettings("Light")
+        Thread.sleep(forTimeInterval: 3)
+        app.buttons["look classic"].tap()
+        Thread.sleep(forTimeInterval: 2.5)
+        app.buttons["look dawn"].tap()
+        Thread.sleep(forTimeInterval: 2.5)
+    }
+
     /// The to-dos scroll behind these buttons, so a tap on a corner must not reach them.
     func testButtonsReactUpToTheirCorners() {
         launch("-todo", "-bin")
@@ -662,6 +968,7 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         let last = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'About'")).firstMatch
         XCTAssertTrue(last.isHittable, "the list has to fit without scrolling")
+        XCTAssertLessThan(last.frame.maxY, app.frame.maxY - 20, "all of the last row has to be there")
         shot("13 settings")
         last.tap()
         XCTAssertTrue(app.navigationBars["About"].waitForExistence(timeout: 5))
@@ -837,9 +1144,10 @@ final class DawnlineUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
         app.buttons["Routine"].tap()
         Thread.sleep(forTimeInterval: 1.5)
-        for _ in 0..<12 where app.buttons["Skip"].exists {
+        // Four are left. Asking whether there is still one to skip can hit the last one while it leaves.
+        for _ in 0..<4 {
             app.buttons["Skip"].tap()
-            Thread.sleep(forTimeInterval: 1.5)
+            Thread.sleep(forTimeInterval: 2)
         }
         XCTAssertTrue(app.buttons["Start again"].waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1.5)
@@ -851,13 +1159,13 @@ final class DawnlineUITests: XCTestCase {
     func testMotionOfTheIntroduction() {
         launch("-motion", "-intro")
         XCTAssertTrue(app.buttons["continue"].waitForExistence(timeout: 10))
-        Thread.sleep(forTimeInterval: 1)
+        Thread.sleep(forTimeInterval: 2)
         app.buttons["continue"].tap()
-        Thread.sleep(forTimeInterval: 1.5)
+        Thread.sleep(forTimeInterval: 2.5)
         app.buttons["continue"].tap()
-        Thread.sleep(forTimeInterval: 1.5)
+        Thread.sleep(forTimeInterval: 2.5)
         app.buttons["Not now"].tap()
-        Thread.sleep(forTimeInterval: 1.5)
+        Thread.sleep(forTimeInterval: 2.5)
         app.buttons["addButton"].tap()
         typeName("Drink water")
         // Looking for a button holds the app up, so the icons get to settle first.
@@ -1198,6 +1506,11 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Fix the lamp"].exists, "a closed folder must hide its to-dos")
         folder("Home").tap()
         shows("Fix the lamp")
+        // It opened near the end of the page. So the page moves up, and what is in it does not stay behind the tab bar.
+        let list = app.staticTexts["Groceries"].firstMatch, height = app.frame.height
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        for _ in 0..<10 where list.frame.midY > height * 0.75 { Thread.sleep(forTimeInterval: 0.3) }
+        XCTAssertLessThan(list.frame.midY, height * 0.75, "the page does not move up for what was opened")
         shot("32 both folders open")
         folder("Work").tap()
         XCTAssertTrue(app.staticTexts["Send the invoice"].waitForNonExistence(timeout: 5))
@@ -1225,6 +1538,8 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["Options for Work"].tap()
         shot("36 folder menu")
         app.buttons["Remove folder"].tap()
+        XCTAssertTrue(app.buttons["Throw everything in the bin"].waitForExistence(timeout: 5))
+        shot("36 folder question")
         app.buttons["Throw everything in the bin"].tap()
         XCTAssertTrue(folder("Work").waitForNonExistence(timeout: 5))
         app.buttons["bin"].tap()
@@ -1395,6 +1710,12 @@ final class DawnlineUITests: XCTestCase {
         let size = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         launch("-todo", "-folders", "-bin", size[0], size[1])
         shot("45 large text folders")
+        app.buttons["Options for Work"].tap()
+        app.buttons["Remove folder"].tap()
+        let answers = ["Keep what's inside", "Throw everything in the bin"].map { app.buttons[$0] }
+        XCTAssertTrue(answers[1].waitForExistence(timeout: 5))
+        shot("46 large text question")
+        XCTAssertTrue(answers.allSatisfy(\.isHittable), "an answer is out of reach")
     }
 
     // MARK: Introduction, start time, profiles and icons
@@ -1444,7 +1765,8 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 10), "the routine did not start by itself")
         shows("Drink water")
         app.buttons["End routine"].firstMatch.tap()
-        app.buttons.matching(identifier: "End routine").allElementsBoundByIndex.last?.tap()
+        XCTAssertTrue(app.buttons["endRoutine"].waitForExistence(timeout: 5))
+        app.buttons["endRoutine"].tap()
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
         // Opening it again the same morning leaves it alone.
         XCUIDevice.shared.press(.home)
@@ -1693,11 +2015,20 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Book the train"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Tomorrow"].exists)
         XCTAssertFalse(app.staticTexts["Pay rent"].exists, "that one waits in its folder")
-        // Ticked ahead of time, it stays for the day.
-        app.buttons["Mark Book the train done"].tap()
-        XCTAssertTrue(app.buttons["Mark Book the train not done"].waitForExistence(timeout: 5))
-        XCTAssertEqual(page.value as? String, "All done, open")
+        // Ticked ahead of time it drops into the light, and then nothing is left to wait for.
+        done("Book the train").tap()
+        XCTAssertTrue(undone("Book the train").waitForExistence(timeout: 5))
+        XCTAssertTrue(page.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(undone("Book the train").exists)
         shot("79 upcoming on the page")
+        // With the look of before it stays in there for the day.
+        launch("-todo", "-upcoming", "-dark", "-classic")
+        reach(page)
+        page.tap()
+        XCTAssertTrue(done("Book the train").waitForExistence(timeout: 5))
+        done("Book the train").tap()
+        XCTAssertTrue(undone("Book the train").waitForExistence(timeout: 5))
+        XCTAssertEqual(page.value as? String, "All done, open")
     }
 
     func testAllUpcomingInOnePlace() {
@@ -1750,7 +2081,7 @@ final class DawnlineUITests: XCTestCase {
         for _ in 0..<8 where !(page.exists && page.isHittable && page.frame.maxY < app.buttons["addButton"].frame.minY) { app.swipeUp() }
         XCTAssertTrue((page.value as? String ?? "").hasPrefix("61 tasks, next tomorrow"))
         let height = app.frame.height
-        XCTAssertGreaterThan(page.frame.midY, height * 0.6)
+        XCTAssertGreaterThan(page.frame.midY, height * 0.5, "low enough that what it opens goes on behind the tab bar")
         for opens in [true, false] {
             Thread.sleep(forTimeInterval: 1.5)
             page.tap()

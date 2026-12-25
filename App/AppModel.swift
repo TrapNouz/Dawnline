@@ -44,6 +44,8 @@ final class AppModel {
     var sheet: Sheet? { didSet { followPage() } }
     /// The routine task that is open as a card, over the Routine page.
     var openTask: OpenTask?
+    /// A question on the page that waits for an answer.
+    var question: Question?
     /// The page that is open, or still on its way back into its button. What it came from stays until then.
     private(set) var openPage: String?
     @ObservationIgnored private var pageTimer: Task<Void, Never>?
@@ -99,6 +101,17 @@ final class AppModel {
     @ObservationIgnored private var lastStep = Date.distantPast
     /// How the to-do page was left, for when it is shown again.
     @ObservationIgnored var todoScroll = 0.0
+    /// Where the badge of a finished routine is on the screen. The last sun lands in it.
+    @ObservationIgnored var badgeSpot: Spot?
+    /// Ticked or unticked a moment ago, and still in their old place. With the dawn look they then go to the light, or back into the night.
+    private(set) var settling: [UUID: Date] = [:]
+    /// On their way from one side of the line to the other, each as a card of its own.
+    private(set) var flying: Set<UUID> = []
+    @ObservationIgnored private var settleTimers: [UUID: Task<Void, Never>] = [:]
+    /// Any to-do, list or folder at all. Without one the to-do page looks like the others.
+    var hasTodos: Bool { !data.todos.isEmpty || !data.lists.isEmpty || !data.folders.isEmpty }
+    /// With the dawn look: the end of the to-do page lies in the light, and so does the tab bar.
+    var barIsLit = true
     /// Where something on the to-do page just opened, until the page has moved there.
     var opened: CGRect?
     var showsDone = false
@@ -110,7 +123,7 @@ final class AppModel {
     /// The minute it is. Changes while the app is open.
     private(set) var minute = Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 / 60).rounded(.down) * 60)
     @ObservationIgnored private var skyMinute = 0
-    private(set) var dayPart = DayPart(at: .now, calendar: .current)
+    private(set) var dayPart = DayPart(at: TestSupport.skyTime(.current) ?? .now, calendar: .current)
 
     private init() {
         if TestSupport.isOn {
@@ -192,7 +205,7 @@ final class AppModel {
         let now = Date.now
         let day = calendar.startOfDay(for: now)
         if day != today { withAnimation(.smooth) { today = day } }
-        let part = DayPart(at: now, calendar: calendar)
+        let part = DayPart(at: TestSupport.skyTime(calendar) ?? now, calendar: calendar)
         if part != dayPart { withAnimation(.smooth) { dayPart = part } }
         let minute = Int(now.timeIntervalSince1970 / 60)
         if minute != skyMinute {
@@ -373,7 +386,7 @@ final class AppModel {
         withAnimation(.smooth(duration: 0.5)) {
             change {
                 $0.run = RoutineRun(tasks: tasks, cooldown: $0.running.cooldown, now: .now)
-                $0.morning.lastStart = .now
+                $0.morning.lastStart = TestSupport.skyTime(calendar) ?? .now
             }
         }
         Task { await askForNotifications() }
@@ -381,7 +394,8 @@ final class AppModel {
 
     /// The next button comes where the last one was, so the second half of a double tap must not count as a tap on that one.
     private func step(_ edit: (inout AppData) -> Void) {
-        guard Date.now.timeIntervalSince(lastStep) > 0.35 else { return }
+        // A clock that was set back must not lock the buttons.
+        guard abs(lastStep.timeIntervalSinceNow) > 0.35 else { return }
         lastStep = .now
         change(edit)
     }
@@ -392,6 +406,13 @@ final class AppModel {
     func pauseRun() { step { $0.run?.pause(at: .now) } }
     func resumeRun() { step { $0.run?.resume(at: .now) } }
     func closeRun() { change { $0.closeRun(at: .now, calendar: calendar) } }
+
+    /// The result comes where the buttons of the last task were. Nobody has read it within a second, so a tap that early was still meant for "Done".
+    func leaveResult(startsAgain: Bool = false) {
+        guard let ended = run?.endedAt, abs(ended.timeIntervalSinceNow) > 1 else { return }
+        closeRun()
+        if startsAgain { startRoutine() }
+    }
 
     /// A tap on a task: its card, with the others beside it, or one plain page. The person chooses that in Settings.
     func open(_ task: RoutineTask, among tasks: [RoutineTask], from y: CGFloat) {
@@ -459,15 +480,43 @@ final class AppModel {
     }
 
     func toggle(_ item: TodoItem) {
+        let goesToBin = data.binSettings.takesFinished && !item.isDone && item.repeats == .never && item.reminderID == nil
+        // One that goes to the bin does so from where it is.
+        // One that was done on an earlier day lies elsewhere, and goes back from there.
+        if !item.isDone || item.completedAt.map({ $0 >= calendar.startOfDay(for: .now) }) ?? false { settle(item.id, from: item.completedAt, for: goesToBin ? 1.3 : 0.42) }
         change { data in
             guard let index = data.todos.firstIndex(where: { $0.id == item.id }) else { return }
             data.todos[index].setDone(!item.isDone, at: .now)
         }
-        guard data.binSettings.takesFinished, !item.isDone, item.repeats == .never, item.reminderID == nil else { return }
+        guard goesToBin else { return }
         Task {
             // Long enough to see the tick.
             try? await Task.sleep(for: .seconds(0.7))
             if data.todos.contains(where: { $0.id == item.id && $0.isDone }) { throwAway(item.id) }
+        }
+    }
+
+    /// Keeps a row where it is until its tick was seen. A second tap in the meantime takes the first one back, so then it just stays.
+    /// `done` is when it was ticked before, which gives it its place in the light.
+    private func settle(_ id: UUID, from done: Date? = nil, for seconds: Double) {
+        guard data.look == .dawn else { return }
+        settleTimers[id]?.cancel()
+        guard settling[id] == nil else {
+            settling[id] = nil
+            settleTimers[id] = nil
+            return
+        }
+        settling[id] = done ?? .now
+        settleTimers[id] = Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled else { return }
+            settleTimers[id] = nil
+            withAnimation(Motion.drop) {
+                settling[id] = nil
+                flying.insert(id)
+            }
+            try? await Task.sleep(for: .seconds(0.45))
+            withAnimation(.smooth(duration: 0.25)) { _ = flying.remove(id) }
         }
     }
 
@@ -489,6 +538,9 @@ final class AppModel {
     func saveList(_ list: TodoList) { change { $0.save(list) } }
 
     func toggle(_ entry: ListEntry, in list: TodoList) {
+        // The last tick of a list takes all of it along, and the first one that is taken back brings it back.
+        let left = list.entries.count { !$0.isDone }
+        if entry.isDone ? left == 0 : left == 1, !list.removesDone { settle(list.id, for: 0.55) }
         change { data in
             guard let l = data.lists.firstIndex(where: { $0.id == list.id }),
                   let e = data.lists[l].entries.firstIndex(where: { $0.id == entry.id }) else { return }

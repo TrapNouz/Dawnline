@@ -18,7 +18,7 @@ struct FolderGroup: View {
                 header.zIndex(1)
                 if folder.isOpen {
                     ForEach(Array(section.items.enumerated()), id: \.element.id) { index, item in
-                        TodoRow(item: item, index: index + 1, count: rowCount).transition(unfold(index))
+                        TodoRow(item: item, index: index + 1, count: rowCount).transition(model.flying.contains(item.id) ? .flight(reduceMotion) : unfold(index))
                     }
                     if hasUpcoming {
                         UpcomingFolder(items: section.upcoming, folder: folder, index: section.items.count + 1, count: rowCount).transition(unfold(section.items.count))
@@ -48,6 +48,8 @@ struct FolderGroup: View {
                         Text(folder.name).font(.title3.weight(.semibold)).foregroundStyle(Palette.ink)
                         Text(detail).font(.subheadline).foregroundStyle(section.dueCount > 0 ? Tint.orange.ink : Palette.soft).contentTransition(.numericText())
                     }
+                    // Large text takes as many lines as it needs.
+                    .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
                     Image(systemName: "chevron.down")
                         .font(.footnote.weight(.bold))
@@ -71,21 +73,22 @@ struct FolderGroup: View {
             .opensPage(folder.id.uuidString, radius: 20)
             .accessibilityLabel("Options for \(folder.name)")
             // Comes from the button that was tapped.
-            .confirmationDialog("Remove “\(folder.name)”?", isPresented: $confirmsRemove, titleVisibility: .visible) {
-                Button("Keep what's inside") { withAnimation(.smooth) { model.removeFolder(folder.id, throwingAwayContents: false) } }
-                if !section.isEmpty {
-                    Button("Throw everything in the bin", role: .destructive) { withAnimation(.smooth) { model.removeFolder(folder.id, throwingAwayContents: true) } }
-                }
-            } message: {
-                if (section.items + section.upcoming).contains(where: { $0.reminderID != nil }) {
-                    Text("Throwing everything away also deletes its reminders from Apple's Reminders app.")
-                }
+            .asks("Remove “\(folder.name)”?", note: hasReminders ? "Throwing everything away also deletes its reminders from Apple's Reminders app." : nil, when: $confirmsRemove) {
+                Button("Keep what's inside") { remove(withContents: false) }
+                if !section.isEmpty { Button("Throw everything in the bin", role: .destructive) { remove(withContents: true) } }
             }
         }
         .padding(.leading, 14)
         .padding(.vertical, 9)
         .tile(0, of: folder.isOpen ? rowCount : 1, line: 72)
         .contextMenu { menu }
+    }
+
+    private var hasReminders: Bool { (section.items + section.upcoming + section.finished).contains { $0.reminderID != nil } }
+
+    private func remove(withContents: Bool) {
+        confirmsRemove = false
+        withAnimation(.smooth) { model.removeFolder(folder.id, throwingAwayContents: withContents) }
     }
 
     @ViewBuilder private var menu: some View {
@@ -116,7 +119,7 @@ struct FolderGroup: View {
     private var detail: String {
         if section.isEmpty { return "Empty" }
         if section.leftCount == 0 {
-            let now = section.items.isEmpty && section.lists.isEmpty && section.upcomingCount > 0 ? "Nothing today" : "All done"
+            let now = section.items.isEmpty && section.lists.isEmpty && section.finished.isEmpty && section.upcomingCount > 0 ? "Nothing today" : "All done"
             // Said once: in an open folder the row for it is right below.
             return section.upcomingCount == 0 || folder.isOpen && hasUpcoming ? now : "\(now), \(section.upcomingCount) upcoming"
         }

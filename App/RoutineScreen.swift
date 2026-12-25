@@ -4,42 +4,100 @@ import DawnlineCore
 struct RoutineScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// The finished routine this page showed last. It stays there while the next one covers it.
+    @State private var below: RoutineRun?
+
+    private var going: RoutineRun? { model.isRunning ? model.run : nil }
+    /// A day that is done, on a dark iPhone: a little softer.
+    private var isVeiled: Bool { scheme == .dark && model.usesDawn(typeSize) && model.routineScheme == .light }
 
     /// One page all along. Only what is on it changes, so the sky stays and the sun can glide.
+    /// With the dawn look, the running routine lies over it: night falls on this page, and lets it go again.
     var body: some View {
-        let run = model.run, going = run.flatMap { $0.isOver ? nil : $0 }
-        MorningPage(phase: model.sky.phase) {
-            ZStack {
-                if let going { RunTop(run: going).transition(.swap(reduceMotion)) }
-                else if let run { SummaryTop(run: run).transition(.swap(reduceMotion)) }
-                else { StartTop().transition(.swap(reduceMotion)) }
-            }
-        } line: {
-            RoutineHorizon(run: going, sky: model.sky, isFull: run?.isOver ?? (model.routineResult != nil), isCalm: reduceMotion || TestSupport.isCalm)
-                .background {
-                    let journey = model.data.journey
-                    if journey.stage == .dawnCrystal, !journey.hidesCrystal {
-                        SkyCrystal(crystal: journey.newest, isUp: going == nil, isRight: model.sky.place < 0.5).transition(.opacity)
-                    }
-                }
-        } bottom: {
-            ZStack(alignment: .top) {
-                if let going { RunBottom(run: going).transition(.swap(reduceMotion)) }
-                else if let run { SummaryBottom(run: run).transition(.swap(reduceMotion)) }
-                else { StartBottom().transition(.swap(reduceMotion)) }
+        let isDawn = model.usesDawn(typeSize), isCovered = isDawn && model.isRunning
+        ZStack {
+            page(model.run, going: isDawn ? nil : going, isCovered: isCovered)
+                .environment(\.colorScheme, isDawn ? model.routineScheme ?? scheme : scheme)
+                .accessibilityHidden(isCovered)
+                .allowsHitTesting(!isCovered)
+            if isDawn {
+                if isVeiled { DawnColors.veil.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
+                DawnRunPage(run: going, isDone: model.isLastDone, isEvening: model.isEveningRun)
             }
         }
-        .sensoryFeedback(.impact(weight: .medium), trigger: run?.index) { _, new in new != nil }
-        .sensoryFeedback(.impact(weight: .light), trigger: run?.isPaused ?? false)
-        // A tap on Done has its own.
-        .sensoryFeedback(.impact(weight: .medium), trigger: run?.isResting ?? false) { _, new in new && !(run.map { $0.finished.contains($0.current.id) } ?? false) }
-        .sensoryFeedback(.success, trigger: run?.finished.count ?? 0) { old, new in new > old }
+        .background { if isDawn { DrawingWarmUp() } }
+        .onChange(of: model.run, initial: true) { _, run in if !model.isRunning { below = run } }
+        // With the dawn look it is felt when the sun lands.
+        .modifier(RunFeedback(run: model.run, feelsDone: !isDawn || reduceMotion))
+    }
+
+    /// `going` is a routine that is shown on the sky of the hour.
+    private func page(_ run: RoutineRun?, going: RoutineRun?, isCovered: Bool) -> some View {
+        // While it is covered nobody sees it change.
+        let over = isCovered ? below : model.isRunning ? nil : run, change: AnyTransition = isCovered ? .identity : .swap(reduceMotion)
+        return MorningPage(phase: model.sky.phase, isDeep: isVeiled) {
+            ZStack {
+                if let going { RunTop(run: going).transition(change) }
+                else if let over { SummaryTop(run: over).id(over.endedAt).transition(change) }
+                else { StartTop().transition(change) }
+            }
+            .covered(isCovered)
+        } line: {
+            RoutineHorizon(run: going, sky: model.sky, isFull: over != nil || run == nil && model.routineResult != nil, isCalm: reduceMotion || TestSupport.isCalm)
+                .background { if !isCovered { crystal(isUp: going == nil) } }
+        } bottom: {
+            ZStack(alignment: .top) {
+                if let going { RunBottom(run: going).transition(change) }
+                else if let over { SummaryBottom(run: over).transition(change) }
+                else { StartBottom().transition(change) }
+            }
+            .covered(isCovered)
+        }
+    }
+
+    @ViewBuilder private func crystal(isUp: Bool) -> some View {
+        let journey = model.data.journey
+        if journey.stage == .dawnCrystal, !journey.hidesCrystal { SkyCrystal(crystal: journey.newest, isUp: isUp, isRight: model.sky.place < 0.5).transition(.opacity) }
+    }
+}
+
+private extension View {
+    /// Its words make room for those that come with the night. Hidden from outside, a page that scrolls would still be read out.
+    func covered(_ isCovered: Bool) -> some View { opacity(isCovered ? 0 : 1).accessibilityHidden(isCovered) }
+}
+
+/// What can be felt while a routine runs.
+private struct RunFeedback: ViewModifier {
+    let run: RoutineRun?
+    let feelsDone: Bool
+
+    private var index: Int? { run?.index }
+    private var isPaused: Bool { run?.isPaused ?? false }
+    private var isResting: Bool { run?.isResting ?? false }
+    private var count: Int { run?.finished.count ?? 0 }
+    private var isDone: Bool {
+        guard let run else { return false }
+        return run.finished.contains(run.current.id)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .sensoryFeedback(.impact(weight: .medium), trigger: index) { _, new in new != nil }
+            .sensoryFeedback(.impact(weight: .light), trigger: isPaused)
+            // A tap on Done has its own.
+            .sensoryFeedback(.impact(weight: .medium), trigger: isResting) { _, new in new && !isDone }
+            .sensoryFeedback(.success, trigger: count) { old, new in new > old && feelsDone }
     }
 }
 
 /// Sky above, ground below, the horizon between them. Scrolls only when the text is too large to fit.
 struct MorningPage<Top: View, Line: View, Bottom: View>: View {
     let phase: Sky.Phase
+    /// For a page of the day on a dark iPhone.
+    var isDeep = false
     @ViewBuilder var top: Top
     @ViewBuilder var line: Line
     @ViewBuilder var bottom: Bottom
@@ -68,10 +126,11 @@ struct MorningPage<Top: View, Line: View, Bottom: View>: View {
             .scrollsForRows()
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
-            .coversStatusBar()
+            .coversStatusBar(isDeep: isDeep)
             .background {
                 VStack(spacing: 0) {
                     SkyView(phase: phase)
+                        .overlay { LinearGradient(stops: DawnColors.deepSky, startPoint: .top, endPoint: .bottom).opacity(isDeep ? 1 : 0) }
                     Palette.ground.frame(height: geo.size.height * 0.2)
                 }
                 .ignoresSafeArea()
@@ -82,7 +141,7 @@ struct MorningPage<Top: View, Line: View, Bottom: View>: View {
     }
 }
 
-private struct BigNumber: View {
+struct BigNumber: View {
     let text: String
     var size: CGFloat = 112
     var countsDown = true
@@ -101,11 +160,54 @@ private struct BigNumber: View {
 // MARK: While it runs
 
 private struct RunTop: View {
+    let run: RoutineRun
+
+    var body: some View {
+        VStack(spacing: 0) {
+            RunTopBar(run: run)
+            Spacer(minLength: 8)
+            RunTitle(run: run)
+            Spacer(minLength: 8)
+        }
+    }
+}
+
+/// Ends or pauses the routine.
+struct RunTopBar: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var confirmsEnd = false
     let run: RoutineRun
+
+    var body: some View {
+        HStack {
+            GlassIconButton(title: "End routine", symbol: "xmark") { confirmsEnd = true }
+                .asks("End your routine?", when: $confirmsEnd) {
+                    Button("End routine", role: .destructive) {
+                        confirmsEnd = false
+                        withAnimation(.smooth(duration: 0.5)) { model.closeRun() }
+                    }
+                    .accessibilityIdentifier("endRoutine")
+                    Button("Keep going") { confirmsEnd = false }
+                }
+            Spacer()
+            if !run.isPaused {
+                GlassIconButton(title: "Pause", symbol: "pause.fill") { withAnimation(.smooth) { model.pauseRun() } }.transition(.pop(reduceMotion))
+            }
+        }
+    }
+}
+
+/// What is running, and how much of its time is left.
+struct RunTitle: View {
+    /// On the sky of the hour, or on one side of the line between night and day.
+    enum Place { case sky, ahead, done }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var scheme
+    let run: RoutineRun
+    var place = Place.sky
 
     private var task: RoutineTask { run.current }
 
@@ -128,22 +230,20 @@ private struct RunTop: View {
         return run.finished.contains(task.id) ? "checkmark" : "cup.and.saucer.fill"
     }
 
+    private var badge: (fill: Color, ink: Color) {
+        switch place {
+        case .sky: (Palette.ground.opacity(0.6), Palette.ink)
+        case .ahead: (.white.opacity(scheme == .dark ? 0.12 : 0.7), Palette.ink)
+        // Colour comes with the light.
+        case .done where scheme == .light: run.isPaused || run.isResting ? (Tint.orange.fill, Tint.orange.ink) : (task.tint.fill, task.tint.ink)
+        case .done: (.white.opacity(0.12), Palette.ink)
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                GlassIconButton(title: "End routine", symbol: "xmark") { confirmsEnd = true }
-                    .confirmationDialog("End your routine?", isPresented: $confirmsEnd, titleVisibility: .visible) {
-                        Button("End routine", role: .destructive) { withAnimation(.smooth(duration: 0.5)) { model.closeRun() } }
-                        Button("Keep going", role: .cancel) {}
-                    }
-                Spacer()
-                if !run.isPaused {
-                    GlassIconButton(title: "Pause", symbol: "pause.fill") { withAnimation(.smooth) { model.pauseRun() } }.transition(.pop(reduceMotion))
-                }
-            }
-            Spacer(minLength: 8)
             // Very large text needs the room, so that Done stays above the tab bar.
-            if !typeSize.isAccessibilitySize { Badge(symbol: symbol, size: 64, scalloped: true, fill: Palette.ground.opacity(0.6), ink: Palette.ink) }
+            if !typeSize.isAccessibilitySize { Badge(symbol: symbol, size: 64, scalloped: true, fill: badge.fill, ink: badge.ink) }
             ZStack {
                 Text(title)
                     .font(.title.weight(.semibold))
@@ -167,13 +267,12 @@ private struct RunTop: View {
                 let text = run.isPaused ? pausedCaption : caption
                 Text(text)
                     .font(.body)
-                    .foregroundStyle(Palette.ink.opacity(0.8))
+                    .foregroundStyle(Palette.ink.opacity(place == .sky ? 0.8 : 0.9))
                     .multilineTextAlignment(.center)
                     .accessibilityHidden(!run.isPaused)
                     .id(text)
                     .transition(.swap(reduceMotion))
             }
-            Spacer(minLength: 8)
         }
     }
 
@@ -185,7 +284,6 @@ private struct RunTop: View {
 }
 
 private struct RunBottom: View {
-    @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let run: RoutineRun
 
@@ -200,9 +298,20 @@ private struct RunBottom: View {
                     TaskDots(run: run).transition(.swap(reduceMotion))
                 }
             }
-            ZStack { buttons }
+            RunButtons(run: run)
         }
     }
+}
+
+/// Done, and the ways around it.
+struct RunButtons: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let run: RoutineRun
+
+    private var task: RoutineTask { run.current }
+
+    var body: some View { ZStack { buttons } }
 
     @ViewBuilder private var buttons: some View {
         if run.isPaused {
@@ -240,7 +349,7 @@ private struct RunBottom: View {
     }
 }
 
-private extension RunBottom {
+private extension RunButtons {
     var addMinute: some View {
         Button("+1 min") { withAnimation(.smooth) { model.addMinute(to: task.id) } }
             .buttonStyle(MorphButtonStyle(kind: .tonal))
@@ -294,20 +403,31 @@ private struct TaskDots: View {
 
 /// The badge that says it is done. It turns into place.
 private struct DoneBadge: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHere = TestSupport.isCalm
+    /// The sun of the last task is on its way, and becomes this badge.
+    let awaitsSun: Bool
 
     var body: some View {
         let isSet = isHere || reduceMotion
         Badge(symbol: "checkmark", size: 64, scalloped: isSet, fill: Palette.ground.opacity(0.6), ink: Palette.ink)
-            .rotationEffect(.degrees(isSet ? 0 : -80))
+            .rotationEffect(.degrees(isSet || awaitsSun ? 0 : -80))
             .scaleEffect(isSet ? 1 : 0.5)
-            .onAppear { withAnimation(.spring(duration: 0.8, bounce: 0.4).delay(0.15)) { isHere = true } }
+            .opacity(isSet || !awaitsSun ? 1 : 0)
+            .onAppear { withAnimation(awaitsSun ? .spring(duration: 0.6, bounce: 0.45).delay(SunLeap.landing - 0.06) : .spring(duration: 0.8, bounce: 0.4).delay(0.15)) { isHere = true } }
+            .onGeometryChange(for: CGPoint.self) { CGPoint(x: $0.frame(in: .global).midX, y: $0.frame(in: .global).midY) } action: { model.badgeSpot = Spot(Double($0.x), Double($0.y)) }
     }
 }
 
 private struct SummaryTop: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let run: RoutineRun
+
+    /// It was done just now, so its sun is still in the air.
+    private var awaitsSun: Bool { model.usesDawn(typeSize) && run.finished.contains(run.current.id) && run.endedAt.map { Date.now.timeIntervalSince($0) < 1.2 } ?? false }
 
     private var title: LocalizedStringKey {
         run.finished.isEmpty ? "Routine ended" : run.finished.count == run.tasks.count ? "Routine complete" : "Done for today"
@@ -316,12 +436,14 @@ private struct SummaryTop: View {
     var body: some View {
         VStack(spacing: 4) {
             Spacer(minLength: 24)
-            DoneBadge()
+            DoneBadge(awaitsSun: awaitsSun)
             Text(title).font(.title.weight(.semibold)).foregroundStyle(Palette.ink).padding(.top, 8).accessibilityAddTraits(.isHeader)
             BigNumber(text: "\(run.finished.count) of \(run.tasks.count)", size: 84).animation(.snappy(duration: 0.3), value: run.finished.count)
             Text(run.timeUp == nil ? (run.tasks.count == 1 ? "task finished" : "tasks finished") : "Time's up for \(run.current.name)").foregroundStyle(Palette.ink.opacity(0.8))
             Spacer(minLength: 96)
         }
+        // "I did it", said only now: no sun is left to land.
+        .sensoryFeedback(.success, trigger: run.finished.count) { old, new in new > old && model.usesDawn(typeSize) && !reduceMotion }
     }
 }
 
@@ -336,19 +458,14 @@ private struct SummaryBottom: View {
             HStack(spacing: 8) {
                 ZStack {
                     if run.timeUp == nil {
-                        Button("Start again") {
-                            withAnimation(.smooth(duration: 0.5)) {
-                                model.closeRun()
-                                model.startRoutine()
-                            }
-                        }
-                        .buttonStyle(MorphButtonStyle(kind: .tonal))
-                        .transition(.swap(reduceMotion))
+                        Button("Start again") { withAnimation(.smooth(duration: 0.5)) { model.leaveResult(startsAgain: true) } }
+                            .buttonStyle(MorphButtonStyle(kind: .tonal))
+                            .transition(.swap(reduceMotion))
                     } else {
                         ConfirmButton(task: run.current).transition(.swap(reduceMotion))
                     }
                 }
-                Button("Close") { withAnimation(.smooth(duration: 0.5)) { model.closeRun() } }.buttonStyle(MorphButtonStyle(kind: run.timeUp == nil ? .main : .tonal))
+                Button("Close") { withAnimation(.smooth(duration: 0.5)) { model.leaveResult() } }.buttonStyle(MorphButtonStyle(kind: run.timeUp == nil ? .main : .tonal))
             }
         }
     }

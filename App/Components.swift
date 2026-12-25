@@ -65,6 +65,7 @@ extension View {
 private struct PageOrigin: ViewModifier {
     @Environment(\.pageSpace) private var space
     @Environment(\.corners) private var corners
+    @Environment(\.cardGround) private var ground
     let id: String
     let radius: CGFloat?
     let fill: Color
@@ -74,7 +75,7 @@ private struct PageOrigin: ViewModifier {
             if let space {
                 // Not quite clear: iOS doesn't find an empty view, and lets the page grow out of the middle of the screen.
                 // In the colour of the page, so that nothing of it shows.
-                let radius = radius ?? CGFloat(corners.card().radiusBehind)
+                let radius = radius ?? CGFloat(corners.card().radiusBehind), fill = Palette.card(fill, on: ground)
                 Palette.page.opacity(0.01).matchedTransitionSource(id: id, in: space) { $0.background(fill).clipShape(.rect(cornerRadius: radius)) }
             }
         }
@@ -98,6 +99,7 @@ struct TickMark: View {
 /// A number with minus and plus.
 struct StepRow: View {
     @Environment(\.corners) private var corners
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: LocalizedStringKey
     let value: String
     @Binding var amount: Int
@@ -105,13 +107,19 @@ struct StepRow: View {
     var step = 1
 
     var body: some View {
-        HStack(spacing: 10) {
-            Text(title).foregroundStyle(Palette.ink)
-            Spacer(minLength: 4)
-            Text(value).fontWeight(.semibold).monospacedDigit().foregroundStyle(Palette.ink).contentTransition(.numericText())
-            HStack(spacing: 3) {
-                half("minus", isFirst: true) { amount = max(range.lowerBound, amount - step) }.disabled(amount <= range.lowerBound)
-                half("plus", isFirst: false) { amount = min(range.upperBound, amount + step) }.disabled(amount >= range.upperBound)
+        // Very large text needs a line of its own.
+        let isLarge = typeSize.isAccessibilitySize, layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
+        layout {
+            // On a narrow card with a long number it gets a little smaller, and stays on one line.
+            Text(title).foregroundStyle(Palette.ink).lineLimit(isLarge ? nil : 1).minimumScaleFactor(0.8)
+            if !isLarge { Spacer(minLength: 0) }
+            HStack(spacing: 10) {
+                Text(value).fontWeight(.semibold).monospacedDigit().foregroundStyle(Palette.ink).contentTransition(.numericText()).fixedSize()
+                if isLarge { Spacer(minLength: 0) }
+                HStack(spacing: 3) {
+                    half("minus", isFirst: true) { amount = max(range.lowerBound, amount - step) }.disabled(amount <= range.lowerBound)
+                    half("plus", isFirst: false) { amount = min(range.upperBound, amount + step) }.disabled(amount >= range.upperBound)
+                }
             }
         }
         .padding(.leading, 18)

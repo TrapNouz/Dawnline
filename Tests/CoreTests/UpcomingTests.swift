@@ -99,7 +99,9 @@ private func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0) -> Date { calendar.
         gym.setDone(true, at: now)
         var data = AppData(todos: [gym])
         data.folders = [personal]
-        #expect(sections(data).folders[0].items.count == 1, "ticked, it stays for the day")
+        #expect(sections(data).folders[0].finished.count == 1, "ticked, it lies in the light for the day")
+        data.look = .classic
+        #expect(sections(data).folders[0].items.count == 1, "or stays where it is, with the look of before")
         data.refresh(now: day(2026, 12, 24, 8), calendar: calendar)
         #expect(sections(data, at: day(2026, 12, 24, 8)).folders[0].upcoming.map(\.title) == ["Gym"])
         #expect(sections(data, at: day(2026, 12, 30, 8)).folders[0].items.map(\.title) == ["Gym"])

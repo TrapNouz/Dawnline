@@ -27,10 +27,36 @@ enum Palette {
     static let addInk = dynamic(0x3D1A00, 0x3D1A00)
     static let line = dynamic(0xFF9238, 0xFF9A45)
     static let tick = dynamic(0xD9660F, 0xE8782A)
+    /// For what cannot be taken back.
+    static let danger = dynamic(0xC4281C, 0xFF968C)
     static let water = dynamic(0x1677E8, 0x4C9BFF)
     static let waterEmpty = dynamic(0xD5D8E0, 0x3A3D45)
     static let skyTop = dynamic(0xCFE2FB, 0x1A2A40)
     static let dawnTop = dynamic(0xFFE6CC, 0x3A2616)
+
+    /// A card takes on a little of what it lies on.
+    static func card(_ color: Color, on ground: CardGround) -> Color {
+        guard ground != .page, let shade = [tile, quiet, sheet].firstIndex(of: color) else { return color }
+        return ground == .night ? nightCards[shade] : lampCards[shade]
+    }
+    private static let nightCards = [0x1A2040, 0x272E54, 0x2C345C].map { Color(uiColor: UIColor(hex: $0)) }
+    private static let lampCards = [0x4B3733, 0x5B4540, 0x674F48].map { Color(uiColor: UIColor(hex: $0)) }
+}
+
+/// What cards lie on.
+enum CardGround {
+    /// A page like any other.
+    case page
+    /// The night sky of the to-do page, or the lamplight below it.
+    case night, lamp
+}
+
+extension EnvironmentValues {
+    @Entry var cardGround = CardGround.page
+    /// What a to-do lies in once it is ticked.
+    @Entry var land = DawnGround.day
+    /// Joins a row to itself while it goes from the night to the day.
+    @Entry var rowSpace: Namespace.ID?
 }
 
 extension UIColor {
@@ -173,7 +199,7 @@ struct SkyView: View {
     }
 }
 
-private extension Sky.Phase {
+extension Sky.Phase {
     /// Light enough for dark text by day and by night. In dark mode it is the other way round.
     var colors: [Color] {
         switch self {
@@ -396,10 +422,12 @@ private struct LitMoon: Shape {
 
 extension View {
     /// Blurs what scrolls under the clock, so the two never run into each other.
-    func coversStatusBar() -> some View { modifier(StatusBarCover()) }
+    /// `isDeep` is for a page that is light on a dark iPhone, where the clock stays white.
+    func coversStatusBar(isDeep: Bool = false) -> some View { modifier(StatusBarCover(isDeep: isDeep)) }
 }
 
 private struct StatusBarCover: ViewModifier {
+    let isDeep: Bool
     @State private var scrolled = false
 
     func body(content: Content) -> some View {
@@ -409,6 +437,7 @@ private struct StatusBarCover: ViewModifier {
                 Color.clear
                     .frame(height: 16)
                     .frame(maxWidth: .infinity)
+                    .background(DawnColors.deepBar.opacity(isDeep ? 0.94 : 0), ignoresSafeAreaEdges: .top)
                     .background(.ultraThinMaterial, ignoresSafeAreaEdges: .top)
                     .mask {
                         LinearGradient(stops: [.init(color: .black, location: 0.7), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
@@ -427,6 +456,8 @@ private struct StatusBarCover: ViewModifier {
 enum Motion {
     /// For what changes behind a closing sheet: it waits until there is something to see. The change itself is saved at once.
     static let behindSheet = Animation.smooth(duration: 0.45).delay(0.22)
+    /// Something ticked drops into the light, and the line makes room for it.
+    static let drop = Animation.spring(duration: 0.62, bounce: 0.14)
 }
 
 extension AnyTransition {
@@ -436,6 +467,8 @@ extension AnyTransition {
     static func settle(_ reduceMotion: Bool) -> AnyTransition { reduceMotion ? .opacity : .scale(scale: 0.93).combined(with: .opacity) }
     /// Something small that comes or goes on its own.
     static func pop(_ reduceMotion: Bool) -> AnyTransition { reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity) }
+    /// A row that comes flying is all there from the start. One that goes fades under the copy that flies away.
+    static func flight(_ reduceMotion: Bool) -> AnyTransition { reduceMotion ? .opacity : .asymmetric(insertion: .scale(scale: 1), removal: .opacity) }
 }
 
 /// Gives way a little under the finger.

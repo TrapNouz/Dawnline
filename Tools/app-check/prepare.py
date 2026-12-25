@@ -32,5 +32,6 @@ for path in sorted(glob.glob(os.path.join(app, '*.swift'))):
     text = text.replace('{ SentTransferredFile(try $0.write()) }', '{ (p: PackFile) in SentTransferredFile(try p.write()) }')
     # The macro behind @Entry only exists on a Mac.
     text = re.sub(r'@Entry var (\w+): ([^\n=]+?)\n', r'var \1: \2 { get { nil } set {} }\n', text)
+    text = re.sub(r'@Entry var (\w+) = (true|false)\n', r'var \1: Bool { get { \2 } set {} }\n', text)
     text = re.sub(r'@Entry var (\w+) = ([A-Za-z.]+?)\.(\w+)\n', r'var \1: \2 { get { \2.\3 } set {} }\n', text)
     open(os.path.join(to, name), 'w').write(text)

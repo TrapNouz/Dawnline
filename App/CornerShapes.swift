@@ -57,14 +57,19 @@ extension EnvironmentValues {
 /// Rows that belong together: all on one card, or each on its own. The chosen corners decide that.
 struct Rows<Content: View>: View {
     @Environment(\.corners) private var corners
+    @Environment(\.cardGround) private var ground
     var fill = Palette.tile
     var isInside = false
+    /// Something flies here to be the first row. The card behind the rows then waits until it is there, or it would lie there empty.
+    var awaitsFirst = false
     @ViewBuilder let content: Content
+    @State private var isThere = false
 
     var body: some View {
         VStack(spacing: corners.gap) { content }
             // One card behind them, so that no hole opens up while a row comes or goes.
-            .background { if corners.joinsRows { CornerShape(corners.card(isInside: isInside)).fill(isInside ? Palette.quiet : fill) } }
+            .background { if corners.joinsRows { CornerShape(corners.card(isInside: isInside)).fill(Palette.card(isInside ? Palette.quiet : fill, on: ground)).opacity(isThere || !awaitsFirst ? 1 : 0) } }
+            .onAppear { if awaitsFirst { withAnimation(.smooth(duration: 0.2).delay(0.4)) { isThere = true } } else { isThere = true } }
     }
 }
 
@@ -80,6 +85,7 @@ extension View {
 
 private struct Tile: ViewModifier {
     @Environment(\.corners) private var corners
+    @Environment(\.cardGround) private var ground
     let index: Int
     let count: Int
     let isDone: Bool
@@ -92,7 +98,7 @@ private struct Tile: ViewModifier {
         let isAlone = isDone && corners == .stacked
         content
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(isInside ? Palette.quiet : fill, in: CornerShape(isAlone ? corners.card(isInside: isInside) : corners.card(index, of: count, isInside: isInside)))
+            .background(Palette.card(isInside ? Palette.quiet : fill, on: ground), in: CornerShape(isAlone ? corners.card(isInside: isInside) : corners.card(index, of: count, isInside: isInside)))
             .overlay(alignment: .bottom) {
                 if corners.joinsRows, index < count - 1 { Palette.hairline.frame(height: 1).padding(.leading, line).accessibilityHidden(true) }
             }
@@ -101,7 +107,8 @@ private struct Tile: ViewModifier {
 
 private struct OnCard: ViewModifier {
     @Environment(\.corners) private var corners
+    @Environment(\.cardGround) private var ground
     let fill: Color
 
-    func body(content: Content) -> some View { content.background(fill, in: CornerShape(corners.card())) }
+    func body(content: Content) -> some View { content.background(Palette.card(fill, on: ground), in: CornerShape(corners.card())) }
 }

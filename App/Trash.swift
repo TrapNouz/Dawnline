@@ -9,30 +9,45 @@ final class Trash {
         let title: String
         let symbol: String
         let tint: Tint
+        /// Where its row was, and the colours it had.
         let start: CGRect
+        let scheme: ColorScheme
+        let ground: CardGround
+        /// It waits for a picture that takes long, so that nothing of the flight is skipped.
+        let clock: DawnClock
+        let since: Date
     }
 
-    static let flightTime = 0.95
+    /// Where a row is, and the colours it has there: by night it is dark, whatever the iPhone is.
+    struct Place {
+        let frame: CGRect
+        let scheme: ColorScheme
+        let ground: CardGround
+        /// What a row turns to when it is ticked.
+        let land: DawnGround
+    }
 
     private(set) var flights: [Flight] = []
     private(set) var isOpen = false
     /// Goes up each time something lands.
     private(set) var landings = 0
-    @ObservationIgnored var rows: [UUID: CGRect] = [:]
+    @ObservationIgnored var rows: [UUID: Place] = [:]
     @ObservationIgnored var bin: CGRect = .zero
 
     /// `start` is where its row was just before it left the screen.
-    func throwIn(_ item: BinItem, from start: CGRect?) {
+    func throwIn(_ item: BinItem, from start: Place?) {
         guard let start, bin != .zero, !UIAccessibility.isReduceMotionEnabled else {
             landings += 1
             return
         }
-        let flight = Flight(title: item.title, symbol: item.symbol, tint: item.tint, start: start)
+        let clock = DawnClock(), since = clock.start(at: .now), isLit = start.ground == .night && item.isDone
+        let flight = Flight(title: item.title, symbol: item.symbol, tint: item.tint, start: start.frame, scheme: isLit ? start.land.scheme : start.scheme,
+                            ground: isLit ? start.land.cards : start.ground, clock: clock, since: since)
         flights.append(flight)
         Task {
-            try? await Task.sleep(for: .seconds(Self.flightTime * 0.3))
+            _ = await clock.waits(until: since + BinFlight.lid)
             isOpen = true
-            try? await Task.sleep(for: .seconds(Self.flightTime * 0.68))
+            _ = await clock.waits(until: since + BinFlight.length)
             flights.removeAll { $0.id == flight.id }
             landings += 1
             isOpen = !flights.isEmpty
@@ -43,21 +58,37 @@ final class Trash {
 extension View {
     /// Remembers where this row is, for the flight into the bin.
     func tracksPlace(of id: UUID, in trash: Trash) -> some View {
-        onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { trash.rows[id] = $0 }
-            .onDisappear { trash.rows[id] = nil }
+        modifier(TracksPlace(id: id, trash: trash))
+    }
+}
+
+private struct TracksPlace: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.cardGround) private var ground
+    @Environment(\.land) private var land
+    let id: UUID
+    let trash: Trash
+    @State private var frame = CGRect.zero
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { (frame, trash.rows[id]) = ($0, .init(frame: $0, scheme: scheme, ground: ground, land: land)) }
+            // By then the same row can be somewhere else already.
+            .onDisappear { if trash.rows[id]?.frame == frame { trash.rows[id] = nil } }
     }
 }
 
 // MARK: The flight
 
 struct FlightLayer: View {
-    let trash: Trash
+    let flights: [Trash.Flight]
+    let bin: CGRect
 
     var body: some View {
         GeometryReader { geo in
             let origin = geo.frame(in: .global).origin
-            ForEach(trash.flights) { flight in
-                FlyingCard(flight: flight, start: flight.start.offsetBy(dx: -origin.x, dy: -origin.y), bin: trash.bin.offsetBy(dx: -origin.x, dy: -origin.y))
+            ForEach(flights) { flight in
+                FlyingCard(flight: flight, start: flight.start.offsetBy(dx: -origin.x, dy: -origin.y), bin: bin.offsetBy(dx: -origin.x, dy: -origin.y))
             }
         }
         .ignoresSafeArea()
@@ -66,73 +97,32 @@ struct FlightLayer: View {
     }
 }
 
-/// The row folds up around its icon, swings over the bin and drops in.
+/// The row on its way, see `BinFlight`.
 private struct FlyingCard: View {
     @Environment(\.corners) private var corners
     let flight: Trash.Flight
     let start: CGRect
     let bin: CGRect
-    @State private var isFlying = false
-
-    private struct Pose {
-        var x: CGFloat
-        var y: CGFloat
-        var width: CGFloat
-        var height: CGFloat
-        var text = 1.0
-        var scale = 1.0
-        var angle = 0.0
-        var opacity = 1.0
-    }
-
-    private var top: CGFloat { min(start.midY - 30, bin.midY - 150) }
 
     var body: some View {
-        KeyframeAnimator(initialValue: Pose(x: start.midX, y: start.midY, width: start.width, height: start.height), trigger: isFlying) { pose in
+        let way = BinFlight(row: Spot(Double(start.midX), Double(start.midY)), width: Double(start.width), height: Double(start.height), bin: Spot(Double(bin.midX), Double(bin.midY)))
+        TimelineView(.animation(minimumInterval: nil, paused: false)) { time in
+            let pose = way.pose(at: flight.clock.picture(at: time.date).timeIntervalSince(flight.since))
             HStack(spacing: 14) {
                 Badge(symbol: flight.symbol, fill: flight.tint.fill, ink: flight.tint.ink)
-                Text(flight.title).font(.body.weight(.medium)).foregroundStyle(Palette.ink).lineLimit(1).fixedSize().opacity(pose.text)
+                Text(flight.title).font(.body.weight(.medium)).foregroundStyle(Palette.ink).lineLimit(1).fixedSize().opacity(pose.title)
             }
-            .padding(.leading, 8 + 6 * pose.text)
-            .frame(width: max(1, pose.width), height: max(1, pose.height), alignment: .leading)
-            .background(Palette.tile)
+            .padding(.leading, CGFloat(8 + 6 * pose.title))
+            .frame(width: CGFloat(max(1, pose.width)), height: CGFloat(max(1, pose.height)), alignment: .leading)
+            .background(Palette.card(Palette.tile, on: flight.ground))
             .clipShape(CornerShape(corners.card()))
             .shadow(color: .black.opacity(0.16), radius: 14, y: 8)
+            .environment(\.colorScheme, flight.scheme)
             .rotationEffect(.degrees(pose.angle))
-            .scaleEffect(pose.scale)
+            .scaleEffect(CGFloat(pose.scale))
             .opacity(pose.opacity)
-            .position(x: pose.x, y: pose.y)
-        } keyframes: { _ in
-            KeyframeTrack(\.width) { CubicKeyframe(60, duration: 0.32) }
-            KeyframeTrack(\.height) { CubicKeyframe(60, duration: 0.32) }
-            KeyframeTrack(\.text) { LinearKeyframe(0, duration: 0.2) }
-            KeyframeTrack(\.x) {
-                LinearKeyframe(start.midX, duration: 0.16)
-                CubicKeyframe(bin.midX, duration: 0.56)
-            }
-            KeyframeTrack(\.y) {
-                CubicKeyframe(start.midY - 8, duration: 0.16)
-                CubicKeyframe(top, duration: 0.32)
-                CubicKeyframe(bin.midY - 40, duration: 0.28)
-                CubicKeyframe(bin.midY + 2, duration: 0.17)
-            }
-            KeyframeTrack(\.scale) {
-                CubicKeyframe(1.03, duration: 0.14)
-                CubicKeyframe(0.9, duration: 0.34)
-                CubicKeyframe(0.46, duration: 0.28)
-                CubicKeyframe(0.2, duration: 0.17)
-            }
-            KeyframeTrack(\.angle) {
-                CubicKeyframe(-7, duration: 0.3)
-                CubicKeyframe(16, duration: 0.46)
-                CubicKeyframe(24, duration: 0.17)
-            }
-            KeyframeTrack(\.opacity) {
-                LinearKeyframe(1, duration: 0.84)
-                LinearKeyframe(0, duration: 0.09)
-            }
+            .position(x: CGFloat(pose.x), y: CGFloat(pose.y))
         }
-        .onAppear { isFlying = true }
     }
 }
 
