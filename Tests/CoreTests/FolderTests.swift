@@ -84,6 +84,22 @@ private let now = calendar.date(from: DateComponents(year: 2026, month: 12, day:
         #expect(TodoSections(data, now: now, calendar: calendar).today.map(\.title) == ["Loose"])
     }
 
+    @Test func tagsSayWhereSomethingBelongs() throws {
+        var data = data()
+        #expect(data.showsTag(of: work.id) && data.showsTag(of: nil), "also that it is in none")
+        data.todoView.showsTags = false
+        #expect(!data.showsTag(of: work.id) && !data.showsTag(of: nil))
+        #expect(data.showsTag(of: work.id, isAway: true), "outside of its folder it still says so")
+        #expect(!data.showsTag(of: nil, isAway: true) && !data.showsTag(of: UUID(), isAway: true))
+        data.todoView.showsTags = true
+        data.folders = []
+        #expect(!data.showsTag(of: nil), "without folders there is nothing to tell apart")
+        // Data of an older version has no such choice yet.
+        var old = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(data.todoView)) as? [String: Any])
+        old["showsTags"] = nil
+        #expect(try JSONDecoder().decode(TodoView.self, from: JSONSerialization.data(withJSONObject: old)).showsTags)
+    }
+
     @Test func removingAFolderKeepsWhatWasInIt() {
         var data = data()
         data.removeFolder(work.id, throwingAwayContents: false, at: now)

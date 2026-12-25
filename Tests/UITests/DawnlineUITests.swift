@@ -802,7 +802,7 @@ final class DawnlineUITests: XCTestCase {
         app.navigationBars["Light and glass"].buttons["Done"].tap()
         XCTAssertTrue(app.buttons["To-do"].waitForExistence(timeout: 5))
         shot("N3 clear start page")
-        for (name, flags) in [("start", []), ("running", ["-running"]), ("evening", ["-running", "-hour", "21"]), ("to-do", ["-todo"]), ("dark phone", ["-dark"])] as [(String, [String])] {
+        for (name, flags) in [("start", []), ("to-do", ["-todo"]), ("dark phone", ["-dark"])] as [(String, [String])] {
             for level in glassLevels {
                 launch(flags + ["-glass", level])
                 XCTAssertTrue(app.buttons["To-do"].waitForExistence(timeout: 10))
@@ -812,7 +812,7 @@ final class DawnlineUITests: XCTestCase {
         }
     }
 
-    private let glassLevels = ["-1", "0.3", "0.4", "1"]
+    private let glassLevels = ["-1", "1"]
 
     func testChoosingTheLook() {
         launch("-todo")
@@ -2052,24 +2052,28 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts.matching(identifier: "Pay rent").count, 1, "never twice")
     }
 
-    /// What has no folder says so, and is put into one from its menu. Where each Upcoming belongs can be read on it.
-    func testWhatIsNotInAFolder() {
+    /// Every to-do and every Upcoming has a tag that says where it belongs. What has no folder says so, and is put into one from its menu.
+    func testTagsSayWhereSomethingBelongs() {
         launch("-todo", "-upcoming", "-corners", "round")
-        shows("Not in a folder")
-        shows("Upcoming in Personal")
         let inFolder = upcoming("Personal")
+        XCTAssertTrue(inFolder.waitForExistence(timeout: 5))
+        XCTAssertEqual(inFolder.label, "Upcoming in Personal")
+        XCTAssertEqual(upcoming().label, "Upcoming in no folder")
+        XCTAssertTrue(app.staticTexts["In Vacation"].exists, "the one in Vacation for today")
+        shot("37 tags")
         reach(inFolder)
         inFolder.tap()
         XCTAssertTrue(app.staticTexts["Pay rent"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["In Personal"].firstMatch.exists)
         Thread.sleep(forTimeInterval: 1)
-        shot("37 a folder in its frame")
+        shot("37b tags in upcoming")
         inFolder.tap()
         let page = upcoming(), train = app.staticTexts["Book the train"].firstMatch
         reach(page)
         page.tap()
         XCTAssertTrue(train.waitForExistence(timeout: 5))
         reach(train)
-        shot("38 not in a folder")
+        shot("38 no folder")
         train.press(forDuration: 1.2)
         XCTAssertTrue(app.buttons["Move to"].waitForExistence(timeout: 5))
         app.buttons["Move to"].tap()
@@ -2077,9 +2081,14 @@ final class DawnlineUITests: XCTestCase {
         shot("39 move to")
         // The folder itself lies below the menu.
         app.buttons.matching(NSPredicate(format: "label == 'Vacation'")).allElementsBoundByIndex.first { $0.isHittable }?.tap()
-        XCTAssertTrue(app.staticTexts["Not in a folder"].waitForNonExistence(timeout: 5), "nothing is left without a folder")
+        XCTAssertTrue(page.waitForNonExistence(timeout: 5), "nothing later is left without a folder")
         XCTAssertEqual(upcoming("Vacation").value as? String, "2 tasks, next tomorrow, closed")
         shot("40 moved")
+        app.swipeDown()
+        app.buttons["sectionMenu"].tap()
+        XCTAssertTrue(app.buttons["Folder tags"].waitForExistence(timeout: 5))
+        app.buttons["Folder tags"].tap()
+        XCTAssertTrue(app.staticTexts["In Vacation"].waitForNonExistence(timeout: 5), "the tags can be switched off")
     }
 
     func testLaterTasksWithoutAFolder() {

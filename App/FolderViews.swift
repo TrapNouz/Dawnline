@@ -147,6 +147,31 @@ private struct FolderFrame: View {
     }
 }
 
+/// Says which folder something is in, in the colours of that folder. Nobody has to guess where a to-do or an Upcoming belongs.
+struct FolderTag: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.corners) private var corners
+    /// The folder it is in.
+    let id: UUID?
+    /// Lies outside of its folder, and says which one that is even when the tags are switched off.
+    var isAway = false
+
+    var body: some View {
+        if model.data.showsTag(of: id, isAway: isAway) {
+            let folder = model.data.folders.first { $0.id == id }
+            HStack(spacing: 4) {
+                Image(systemName: folder?.symbol ?? "tray").font(.caption2.weight(.semibold)).accessibilityHidden(true)
+                Text(folder?.name ?? String(localized: "No folder")).font(.caption.weight(.semibold)).lineLimit(1)
+                    .accessibilityLabel(folder.map { "In \($0.name)" } ?? "In no folder")
+            }
+            .foregroundStyle(folder?.tint.ink ?? Palette.soft)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(folder?.tint.fill ?? Palette.ink.opacity(0.09), in: CornerShape(corners.button(height: 21)))
+        }
+    }
+}
+
 /// Puts a to-do or a list into another folder, right from its menu.
 struct MoveMenu: View {
     @Environment(AppModel.self) private var model

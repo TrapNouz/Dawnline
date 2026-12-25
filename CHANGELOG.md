@@ -3,7 +3,7 @@
 ## 2.1.0
 
 - Behind the card of a task, your page can be seen now. It is only a touch out of focus, instead of covered in dark.
-- To-do: what is in no folder says so now, in a section called "Not in a folder" at the bottom. The Upcoming of a folder is called after it, such as "Upcoming in Personal", and a fine frame holds an open folder together with everything in it.
+- Folder tags: every to-do, every list and every Upcoming has a small tag with the folder it is in, in its colour. What is in none says "No folder". The menu at the top of To-do switches them off. A fine frame holds an open folder together with everything in it.
 - Move to: hold a to-do or a list to put it into another folder.
 - Edit, beside Tasks: the grips that slide tasks to another place show only then, so nothing moves by accident. A tap on a task still opens it at any time.
 - Glass, under Settings > Light and glass: a slider from clear to dark for the tab bar and the round buttons. The middle follows the setting of your iPhone. A small picture shows the difference while you slide.

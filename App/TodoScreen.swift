@@ -138,7 +138,7 @@ struct TodoScreen: View {
             if !sections.finished.isEmpty {
                 Rows(awaitsFirst: !reduceMotion && awaitsOne) {
                     ForEach(Array(sections.finished.enumerated()), id: \.element.id) { index, item in
-                        TodoRow(item: item, index: index, count: sections.finished.count, folder: home(of: item)).transition(.flight(reduceMotion))
+                        TodoRow(item: item, index: index, count: sections.finished.count, isAway: true).transition(.flight(reduceMotion))
                     }
                 }
                 .transition(.flight(reduceMotion))
@@ -148,8 +148,6 @@ struct TodoScreen: View {
         }
         .padding(.top, sections.finishedCount == 0 && !showsOld ? 0 : 6)
     }
-
-    private func home(of item: TodoItem) -> TodoFolder? { item.folderID.flatMap { id in model.data.folders.first { $0.id == id } } }
 
     /// Moves the page up when what was opened goes on behind the tab bar.
     private func show(_ opened: CGRect?) {
@@ -198,12 +196,7 @@ struct TodoScreen: View {
         }
         if shown.contains(.lists) { ForEach(sections.lists) { list in ListGroup(list: list, flies: isDawn).transition(.settle(reduceMotion)) } }
         if shown.contains(.upcoming) {
-            VStack(alignment: .leading, spacing: 10) {
-                // Each folder has an Upcoming of its own. This one is for what is in none of them.
-                if shown.contains(.folders), !view.gathersUpcoming { Text("Not in a folder").sectionTitle().padding(.horizontal, 16).transition(.settle(reduceMotion)) }
-                UpcomingFolder(items: sections.upcoming)
-            }
-            .transition(.settle(reduceMotion))
+            UpcomingFolder(items: sections.upcoming).transition(.settle(reduceMotion))
         }
         if shown.contains(.done) { finishedBefore(sections).transition(.settle(reduceMotion)) }
     }
@@ -279,12 +272,12 @@ struct TodoRow: View {
     let item: TodoItem
     let index: Int
     let count: Int
-    /// Where it goes on its day, for a row outside its folder.
-    var folder: TodoFolder?
     /// False under a heading that already names the day.
     var namesDay = true
     /// True in Upcoming, where rows lie in a tile themselves.
     var isInside = false
+    /// Outside of its folder: in the light, or among all that comes later.
+    var isAway = false
     /// Only to look at: the same row in other colours, on top of the real one.
     var isPicture = false
 
@@ -309,7 +302,7 @@ struct TodoRow: View {
     }
 
     private var lit: some View {
-        TodoRow(item: item, index: 0, count: 1, folder: folder, namesDay: namesDay, isPicture: true)
+        TodoRow(item: item, index: 0, count: 1, namesDay: namesDay, isAway: isAway, isPicture: true)
             .environment(\.colorScheme, land.scheme)
             .environment(\.cardGround, land.cards)
             .allowsHitTesting(false)
@@ -331,11 +324,13 @@ struct TodoRow: View {
                             Text(item.title).foregroundStyle(Palette.ink)
                         }
                         .font(.body.weight(.medium))
-                        if let folder {
-                            Text("\(Image(systemName: folder.symbol)) \(folder.name)").font(.subheadline.weight(.medium)).foregroundStyle(folder.tint.ink)
-                                .accessibilityLabel("In \(folder.name)")
+                        // Side by side, or below each other when that is too long.
+                        if detail != nil || model.data.showsTag(of: item.folderID, isAway: isAway) {
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: 8) { tag; when }
+                                VStack(alignment: .leading, spacing: 4) { tag; when }
+                            }
                         }
-                        if let detail { Text(detail).font(.subheadline).foregroundStyle(isLate ? Tint.pink.ink : Palette.soft) }
                     }
                     .opacity(item.isDone ? 0.65 : 1)
                     Spacer(minLength: 0)
@@ -356,6 +351,9 @@ struct TodoRow: View {
         .padding(.vertical, 9)
         .tile(isAlone ? 0 : index, of: isAlone ? 1 : count, isDone: item.isDone, isInside: isInside, line: 72)
     }
+
+    private var tag: some View { FolderTag(id: item.folderID, isAway: isAway) }
+    @ViewBuilder private var when: some View { if let detail { Text(detail).font(.subheadline).foregroundStyle(isLate ? Tint.pink.ink : Palette.soft) } }
 
     private var isLate: Bool {
         guard !item.isDone, let due = item.due else { return false }
@@ -433,9 +431,13 @@ struct ListGroup: View {
             Button { model.sheet = .editList(list) } label: {
                 HStack(spacing: 10) {
                     Image(systemName: list.symbol).font(.body.weight(.semibold)).foregroundStyle(list.tint.ink).accessibilityHidden(true)
-                    Text(list.name).sectionTitle().multilineTextAlignment(.leading)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { Text(list.name).sectionTitle(); FolderTag(id: list.folderID, isAway: flies) }
+                        VStack(alignment: .leading, spacing: 4) { Text(list.name).sectionTitle().multilineTextAlignment(.leading); FolderTag(id: list.folderID, isAway: flies) }
+                    }
+                    .layoutPriority(1)
                     Spacer()
-                    Text(list.entries.isEmpty ? "Empty" : list.removesDone ? "\(list.entries.count - list.doneCount) left" : "\(list.doneCount) of \(list.entries.count)").font(.subheadline).foregroundStyle(Palette.soft).contentTransition(.numericText())
+                    Text(list.entries.isEmpty ? "Empty" : list.removesDone ? "\(list.entries.count - list.doneCount) left" : "\(list.doneCount) of \(list.entries.count)").font(.subheadline).foregroundStyle(Palette.soft).contentTransition(.numericText()).fixedSize()
                 }
                 .padding(.horizontal, 16)
                 .frame(minHeight: 32)
