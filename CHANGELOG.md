@@ -7,12 +7,11 @@
 
 ## 2.6.0
 
-- Fixed: a quick task that was ticked stayed for a moment and even lost its tick before it went. Now it leaves right away.
-- Fixed: tapping a time twice in a hurry started two quick tasks.
-
 - Track my time: find out how long a task really takes. Tap Track time beside Edit, slide to a task and start. Do it, tap Done, and Dawnline asks if your routine should use exactly that time.
 - You can lock your iPhone or use other apps in between. When you come back, the clock is there. If you forget it, a reminder asks if you are still at it.
 - A task can have seconds now, such as 7 min 32 sec. Plus and minus on its card go to whole minutes. Packs and your Obsidian notes know the seconds too.
+- Fixed: a quick task that was ticked stayed for a moment and even lost its tick before it went. Now it leaves right away.
+- Fixed: tapping a time twice in a hurry started two quick tasks.
 
 ## 2.5.0
 
