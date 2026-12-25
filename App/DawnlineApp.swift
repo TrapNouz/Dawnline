@@ -46,11 +46,10 @@ struct RootView: View {
             if model.isLocked { Palette.page.ignoresSafeArea() } else if model.data.hasSeenIntro { screens.accessibilityHidden(model.openTask != nil) } else { IntroView() }
         }
         .transition(.opacity)
-        .background { if model.data.look == .dawn, !TryOut.has("-noWarm"), !TryOut.has("-warmInBar") { DrawingWarmUp(wait: model.data.hasSeenIntro ? 0.5 : 2.6) } }
         .tint(Palette.tick)
         .overlay { QuestionLayer(question: model.question) }
         .overlay { TaskDeckLayer(open: $model.openTask) }
-        .overlay { FlightLayer(trash: model.trash) }
+        .overlay { FlightLayer(flights: model.trash.flights, bin: model.trash.bin) }
         .overlay { if model.showsDawn { DawnView().transition(.opacity) } }
         .animation(.easeInOut(duration: 0.5), value: model.showsDawn)
         .environment(\.pageSpace, pageSpace)
@@ -161,7 +160,7 @@ struct RootView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             let isDawn = model.usesDawn(typeSize)
-            BottomBar().background { if TryOut.has("-warmInBar") { DrawingWarmUp(wait: 0.5) } }.background {
+            BottomBar().background {
                 // The page fades out behind the bar, so that no half letters stick out beside it. A running routine has none there.
                 if !isDawn || model.page != .routine || !model.isRunning {
                     let ground = barGround(isDawn: isDawn)

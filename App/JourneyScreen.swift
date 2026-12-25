@@ -14,6 +14,8 @@ struct JourneyScreen: View {
     private var shown: Stage { looksAt ?? journey.stage }
 
     var body: some View {
+        // Read out here: inside the reader alone, a change can be missed.
+        let journey = self.journey
         GeometryReader { geo in
             let scale = geo.size.width / CometScene.width, top = geo.safeAreaInsets.top
             ScrollView {

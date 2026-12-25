@@ -21,13 +21,14 @@ struct TodoScreen: View {
 
     var body: some View {
         // Reading the day makes the page sort itself again at midnight.
-        let today = model.today
+        // All of it is read out here: inside the reader alone, a change can be missed.
+        let today = model.today, opened = model.opened, land = model.land(scheme), flying = model.flying
         let isDawn = model.usesDawn(typeSize) && !isEmpty, sections = TodoSections(model.data, now: .now, calendar: model.calendar, settling: model.settling, isDawn: isDawn)
         GeometryReader { geo in
             ScrollView {
                 ZStack(alignment: .top) {
                     if isDawn {
-                        nightAndDay(sections, today, geo).transition(.opacity)
+                        nightAndDay(sections, today, geo, awaitsOne: !flying.isEmpty).transition(.opacity)
                     } else {
                         VStack(alignment: .leading, spacing: 26) {
                             header(today)
@@ -42,11 +43,11 @@ struct TodoScreen: View {
             }
             .scrollPosition($position)
             .onGeometryChange(for: Double.self) { $0.size.height } action: { visible = $0 }
-            .onChange(of: model.opened) { show(model.opened) }
+            .onChange(of: opened) { show(opened) }
             .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in model.todoScroll = y }
             .scrollIndicators(.hidden)
-            .coversStatusBar()
-            .environment(\.colorScheme, isDawn ? (lit > 1 ? model.land(scheme).scheme : .dark) : scheme)
+            .coversStatusBar(isDeep: isDawn && lit > 1 && land == .soft)
+            .environment(\.colorScheme, isDawn ? (lit > 1 ? land.scheme : .dark) : scheme)
             .background {
                 ZStack {
                     if isDawn { NightSky() } else {
@@ -88,7 +89,8 @@ struct TodoScreen: View {
     // MARK: Night and day
 
     /// What is still to do lies in the night, and what was done today in the light below the line. The line climbs with every tick.
-    private func nightAndDay(_ sections: TodoSections, _ today: Date, _ geo: GeometryProxy) -> some View {
+    /// `awaitsOne` means that something is on its way down.
+    private func nightAndDay(_ sections: TodoSections, _ today: Date, _ geo: GeometryProxy, awaitsOne: Bool) -> some View {
         let isDay = sections.isDay, land = model.land(scheme), bar = Double(geo.frame(in: .global).maxY) + 18
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(isDay ? [Part.line, .ahead, .done] : [.ahead, .line, .done], id: \.self) { part in
@@ -100,6 +102,10 @@ struct TodoScreen: View {
                     }
                     .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity, maxHeight: isDay ? .infinity : nil, alignment: .topLeading)
+                    .background(alignment: .top) {
+                        // It comes once the light is up there, and goes at once.
+                        if land == .soft { SoftSky().offset(y: -geo.safeAreaInsets.top).opacity(isDay ? 1 : 0).animation(.easeInOut(duration: isDay ? 0.5 : 0.2).delay(isDay ? 0.3 : 0), value: isDay) }
+                    }
                     .environment(\.colorScheme, isDay ? land.scheme : .dark)
                     .environment(\.cardGround, isDay ? land.cards : .night)
                 case .line:
@@ -112,7 +118,7 @@ struct TodoScreen: View {
                         }
                         .zIndex(-1)
                 case .done:
-                    inTheLight(sections)
+                    inTheLight(sections, awaitsOne: awaitsOne)
                         .padding(.horizontal, 16)
                         .padding(.bottom, 20)
                         .environment(\.colorScheme, land.scheme)
@@ -126,11 +132,11 @@ struct TodoScreen: View {
     }
 
     /// What was done today, the last one first. Below it, folded, what was done before.
-    private func inTheLight(_ sections: TodoSections) -> some View {
+    private func inTheLight(_ sections: TodoSections, awaitsOne: Bool) -> some View {
         let showsOld = model.data.todoView.shows(.done) && !sections.done.isEmpty
         return VStack(alignment: .leading, spacing: 14) {
             if !sections.finished.isEmpty {
-                Rows(awaitsFirst: !reduceMotion && !model.flying.isEmpty) {
+                Rows(awaitsFirst: !reduceMotion && awaitsOne) {
                     ForEach(Array(sections.finished.enumerated()), id: \.element.id) { index, item in
                         TodoRow(item: item, index: index, count: sections.finished.count, folder: home(of: item)).transition(.flight(reduceMotion))
                     }

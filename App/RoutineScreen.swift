@@ -28,6 +28,7 @@ struct RoutineScreen: View {
                 DawnRunPage(run: going, isDone: model.isLastDone, isEvening: model.isEveningRun)
             }
         }
+        .background { if isDawn { DrawingWarmUp() } }
         .onChange(of: model.run, initial: true) { _, run in if !model.isRunning { below = run } }
         // With the dawn look it is felt when the sun lands.
         .modifier(RunFeedback(run: model.run, feelsDone: !isDawn || reduceMotion))
@@ -125,7 +126,7 @@ struct MorningPage<Top: View, Line: View, Bottom: View>: View {
             .scrollsForRows()
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
-            .coversStatusBar()
+            .coversStatusBar(isDeep: isDeep)
             .background {
                 VStack(spacing: 0) {
                     SkyView(phase: phase)

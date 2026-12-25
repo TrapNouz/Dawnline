@@ -102,6 +102,14 @@ extension TestSupport {
             data.todos = Array(data.todos.prefix(2)) + [TodoItem(title: "Buy flowers", symbol: "camera.macro", tint: .pink)]
             data.lists = []
         }
+        // A day with a lot behind it, so that the page is longer than the screen.
+        if arguments.contains("-finished") {
+            data.todos += (1...14).map { step in
+                var item = TodoItem(title: "Finished \(step)", tint: Tint.allCases[step % Tint.allCases.count])
+                item.setDone(true, at: now.addingTimeInterval(Double(-step)))
+                return item
+            }
+        }
         if arguments.contains("-onePage") { data.editStyle = .page }
         // "-corners leaf" starts in that style.
         if let place = arguments.firstIndex(of: "-corners"), let style = arguments.dropFirst(place + 1).first.flatMap(CornerStyle.init) { data.corners = style }

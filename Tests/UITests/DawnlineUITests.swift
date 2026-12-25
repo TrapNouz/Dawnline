@@ -685,6 +685,11 @@ final class DawnlineUITests: XCTestCase {
             shows(wish)
             shot("\(name) all done")
         }
+        // The light goes on up to the clock, which stays white on a dark phone.
+        launch("-todo", "-few", "-finished", "-dark", "-hour", "10")
+        XCTAssertTrue(done("Call the dentist").waitForExistence(timeout: 5))
+        for _ in 0..<3 { app.swipeUp() }
+        shot("J9 dark morning scrolled")
     }
 
     /// Ticked in a folder, it says in the light where it belongs.
@@ -1501,6 +1506,11 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Fix the lamp"].exists, "a closed folder must hide its to-dos")
         folder("Home").tap()
         shows("Fix the lamp")
+        // It opened near the end of the page. So the page moves up, and what is in it does not stay behind the tab bar.
+        let list = app.staticTexts["Groceries"].firstMatch, height = app.frame.height
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        for _ in 0..<10 where list.frame.midY > height * 0.75 { Thread.sleep(forTimeInterval: 0.3) }
+        XCTAssertLessThan(list.frame.midY, height * 0.75, "the page does not move up for what was opened")
         shot("32 both folders open")
         folder("Work").tap()
         XCTAssertTrue(app.staticTexts["Send the invoice"].waitForNonExistence(timeout: 5))
@@ -1538,17 +1548,6 @@ final class DawnlineUITests: XCTestCase {
     }
 
     // MARK: Bin
-
-    func testMotionTryTheFlight() {
-        for flags in [[], ["-noWarm"], ["-warmInBar"], ["-old"], ["-old", "-noWarm"], ["-old", "-bodyRead"], ["-old", "-label"], ["-old", "-warmInBar"], ["-motion"]] {
-            launch(["-todo"] + flags)
-            XCTAssertTrue(app.staticTexts["Return the parcel"].waitForExistence(timeout: 10))
-            Thread.sleep(forTimeInterval: 2.5)
-            app.staticTexts["Return the parcel"].press(forDuration: 1.2)
-            app.buttons["Delete"].tap()
-            Thread.sleep(forTimeInterval: 2)
-        }
-    }
 
     func testThrowingAwayAndGettingBack() {
         launch("-todo")

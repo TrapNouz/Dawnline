@@ -54,6 +54,8 @@ struct DawnCut: View {
     /// The sky of such a page: deep at the top, so that the clock can be read on it, and clear under the veil.
     static let deepSky: [Gradient.Stop] = [(0x1C5CB9, 0.7, 0), (0x1C5CB9, 0.6, 0.08), (0x1F6ED8, 0.32, 0.21), (0x2F7AE0, 0.14, 0.37), (0x2F7AE0, 0, 0.62)]
         .map { .init(color: Color(RGB($0.0)).opacity($0.1), location: $0.2) }
+    /// Behind the clock once such a page has been scrolled.
+    static let deepBar = Color(RGB(0x4376BC))
     /// White under the veil.
     static let softGround = Color(RGB(0xF0E9E0))
     /// The land in the evening, over 420 points.
@@ -212,6 +214,23 @@ struct DawnEdge: View {
     }
 }
 
+/// The sky over a page that is all day, on a dark iPhone. The clock stays white there, so it is deep at the top and clear above the sun.
+struct SoftSky: View {
+    /// Colours, and how far each of them is from the top of the screen.
+    private static let colours: [(UInt32, Double)] = [(0x4674B0, 0), (0x5F89C0, 50), (0x93B0D6, 90), (0xBACDE4, 130), (0xD6DFE8, 200), (0xEAE2D6, 280), (0xECE5DC, height)]
+    private static let height = 380.0
+
+    var body: some View {
+        let stops: [Gradient.Stop] = Self.colours.map { colour, place in .init(color: Color(RGB(colour)).opacity(place < Self.height ? 1 : 0), location: place / Self.height) }
+        LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
+            .frame(height: CGFloat(Self.height))
+            // It goes on above, for when the page is pulled down.
+            .background(alignment: .top) { Color(RGB(0x4674B0)).frame(height: 600).offset(y: -599) }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
 private struct EdgePicture: View {
     static let line = 270.0, height = 640.0
     let land: DawnGround
@@ -235,8 +254,8 @@ private struct EdgePicture: View {
 /// The first time a new kind of shape is drawn, iOS has to get ready for it, and everything that moves stops for that long.
 /// So each kind is drawn once behind the first page, right after the app opened and while nothing moves. The first night then falls without a stop, and the first sun does not stop in the air.
 struct DrawingWarmUp: View {
-    /// Seconds until nothing moves any more.
-    let wait: Double
+    /// Once is enough for as long as the app is open.
+    private static var isDone = false
     @State private var isOn = false
 
     var body: some View {
@@ -260,7 +279,8 @@ struct DrawingWarmUp: View {
             }
         }
         .task {
-            try? await Task.sleep(for: .seconds(wait))
+            guard !Self.isDone, (try? await Task.sleep(for: .seconds(0.5))) != nil else { return }
+            Self.isDone = true
             isOn = true
             try? await Task.sleep(for: .seconds(1))
             isOn = false
