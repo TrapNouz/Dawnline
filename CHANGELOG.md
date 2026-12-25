@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.0
+
+- You're up: Dawnline can tell you that your routine is ready as soon as you're out of bed. Choose what gives the signal: your first steps, your alarm, waking up or unplugging your iPhone. Under Settings > Start time > When you get up.
+- Two new actions for Apple's Shortcuts app: "I'm up", and "Wait for my first steps", which waits quietly until you walk (iOS 27).
+
 ## 2.1.0
 
 - A new app icon: black, with the sun behind a line of frosted glass. White and Steps are two more in the same style, and all the icons from before are still there, under Settings > App icon.

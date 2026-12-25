@@ -16,7 +16,7 @@ settings:
   base:
     SWIFT_VERSION: '6.0'
     SWIFT_STRICT_CONCURRENCY: complete
-    MARKETING_VERSION: '2.1.0'
+    MARKETING_VERSION: '2.2.0'
     CURRENT_PROJECT_VERSION: '1'
     DEVELOPMENT_TEAM: ''
     CODE_SIGNING_ALLOWED: NO
@@ -37,6 +37,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Dawnline
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Shows today's events under your routine, and adds your tasks to a calendar of their own if you ask for it.
+        INFOPLIST_KEY_NSMotionUsageDescription: Notices your first steps in the morning if you ask for it, to tell you that your routine is ready.
         INFOPLIST_KEY_NSRemindersFullAccessUsageDescription: Shows your reminders in To-do, and updates them when you tick or change them here.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
