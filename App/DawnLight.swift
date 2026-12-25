@@ -245,7 +245,7 @@ struct DrawingWarmUp: View {
                     // Night over the land, words that the line cuts through, and a sun that jumps.
                     DawnScene(top: 110, here: 1, sun: Spot(110, 104), up: 1, glow: 1, flash: 0, promise: 0.5, isEvening: false, isSoft: false)
                     DawnStars(top: 110, isBelow: false, seconds: 0)
-                    BigNumber(text: "0:00", size: 80).foregroundStyle(.white).shadow(color: .black.opacity(0.4), radius: 5).mask { DawnCut(top: 50, isBelow: false) }.opacity(0.9)
+                    BigNumber(text: "0:00", size: 80).shadow(color: .black.opacity(0.4), radius: 5).mask { DawnCut(top: 50, isBelow: false) }.opacity(0.9)
                     Canvas { context, _ in
                         let leap = SunLeap(from: Spot(40, 100), to: Spot(110, 100))
                         for time in [0.4, SunLeap.landing + 0.12] { context.paint(leap.marks(at: time)) }
