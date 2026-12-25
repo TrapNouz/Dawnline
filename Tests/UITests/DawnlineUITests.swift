@@ -1078,6 +1078,67 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 15), "a tap must start the routine")
     }
 
+    /// What tells the app that someone got up, and how to set it up.
+    func testWhenSomeoneGetsUp() {
+        func openPage(_ flags: String...) {
+            launch(flags)
+            openSettings("Start time")
+            let row = app.buttons["When you get up"]
+            for _ in 0..<4 where !(row.exists && row.isHittable) { app.swipeUp() }
+            row.tap()
+            XCTAssertTrue(app.navigationBars["When you get up"].waitForExistence(timeout: 5))
+        }
+        openPage()
+        XCTAssertTrue(app.buttons["way steps"].isSelected, "walking comes first")
+        XCTAssertTrue(app.buttons["allowSteps"].exists, "it asks before it counts steps")
+        shot("U1 when you get up")
+        for (number, way, last) in [("U2", "alarm", "I'm up"), ("U3", "sleep", "I'm up"), ("U4", "charger", "I'm up"), ("U5", "steps", "Wait for my first steps")] {
+            app.buttons["way \(way)"].tap()
+            XCTAssertTrue(app.buttons["way \(way)"].isSelected)
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", last)).firstMatch.waitForExistence(timeout: 5), "\(way) does not say what to choose")
+            if way == "alarm" { XCTAssertTrue(app.buttons["allowSteps"].waitForNonExistence(timeout: 5), "an alarm needs no steps") }
+            if way == "steps" { app.swipeUp() }
+            shot("\(number) \(way)")
+        }
+        openPage("-dark")
+        shot("U6 dark")
+        openPage("-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL")
+        shot("U7 large text")
+        app.swipeUp()
+        shot("U8 large text below")
+    }
+
+    func testTryingTheNotificationForGettingUp() {
+        launch("-notify")
+        openSettings("Start time")
+        app.buttons["When you get up"].tap()
+        XCTAssertTrue(app.navigationBars["When you get up"].waitForExistence(timeout: 5))
+        reach(app.buttons["sendOne"])
+        app.buttons["sendOne"].tap()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: 5) { answer(allow) }
+        let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS \"You're up\"")).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 20), "no notification came")
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = "U9 you're up"
+        picture.lifetime = .keepAlways
+        add(picture)
+        banner.tap()
+        XCTAssertFalse(app.buttons["done"].waitForExistence(timeout: 4), "it is only there to be looked at")
+    }
+
+    func testMotionOfGettingUp() {
+        launch("-motion")
+        openSettings("Start time")
+        app.buttons["When you get up"].tap()
+        Thread.sleep(forTimeInterval: 3)
+        for way in ["alarm", "sleep", "charger", "steps"] {
+            app.buttons["way \(way)"].tap()
+            Thread.sleep(forTimeInterval: 2)
+        }
+    }
+
     func testDateAndReminder() {
         launch("-todo")
         app.buttons["addButton"].tap()

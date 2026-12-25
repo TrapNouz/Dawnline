@@ -17,6 +17,8 @@ public struct MorningSettings: Codable, Equatable, Sendable {
     public var wakeUps: [Date] = []
     /// When they opened the app after that.
     public var sawWakeUp: Date?
+    /// When something last said that they got up, whether they were told or not. Shows that it is set up right.
+    public var upSignal: Date?
 
     public init(minutes: Int = 7 * 60, reminds: Bool = false, repeats: Bool = false, startsOnOpen: Bool = false) {
         self.minutes = minutes
@@ -36,6 +38,7 @@ public struct MorningSettings: Codable, Equatable, Sendable {
         lastAnswer = try values.decodeIfPresent(Date.self, forKey: .lastAnswer)
         wakeUps = try values.decodeIfPresent([Date].self, forKey: .wakeUps) ?? []
         sawWakeUp = try values.decodeIfPresent(Date.self, forKey: .sawWakeUp)
+        upSignal = try values.decodeIfPresent(Date.self, forKey: .upSignal)
     }
 }
 

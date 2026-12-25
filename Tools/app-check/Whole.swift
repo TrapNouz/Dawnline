@@ -3,7 +3,10 @@ import SwiftUI
 import DawnlineCore
 extension String { init(localized s: String) { self = s } }
 extension ClockReading { static var now: ClockReading { ClockReading(date: Date(), uptime: 0, boot: nil) } }
-enum Notifications { static func ask() async -> Bool { false }; static func isBlocked() async -> Bool { false }; static func clearAnswered() async {}; static func replace(_ old: [PlannedNotification]?, with plan: [PlannedNotification]) async {} }
+enum Notifications { static func ask() async -> Bool { false }; static func isBlocked() async -> Bool { false }; static func clearAnswered() async {}; static func replace(_ old: [PlannedNotification]?, with plan: [PlannedNotification]) async {}
+    static func isAllowed() async -> Bool { false }; static func send(_ item: PlannedNotification) async throws {} }
+enum WakeError: Error { case locked, notificationsOff, noSteps, stepsOff }
+@MainActor enum Pedometer { static let isThere = true, isBlocked = false, isAllowed = false; static func ask() async {}; static func steps(since start: Date) async throws -> Int { 0 } }
 actor AppleCalendar: EventSource { func hasAccess() -> Bool { false }; func askForAccess() async -> Bool { false }; func calendars() -> [CalendarInfo] { [] }; func events(in days: DateInterval, hiding hidden: Set<String>) -> [DayEvent] { [] }
     func write(_ events: [OwnEvent], to id: String?, within days: DateInterval) throws -> String? { nil }; func removeOwn(_ id: String, within days: DateInterval) throws {} }
 actor AppleReminders: ReminderSource { func hasAccess() -> Bool { false }; func askForAccess() async -> Bool { false }; func lists() -> [ReminderListInfo] { [] }; func reminders(hiding lists: Set<String>, known: [String]) async -> [RemoteReminder]? { nil }; func apply(_ change: ReminderChange) throws {} }

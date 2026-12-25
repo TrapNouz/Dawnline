@@ -18,5 +18,6 @@ struct DawnlineShortcuts: AppShortcutsProvider {
         AppShortcut(intent: StartRoutineIntent(),
                     phrases: ["Start my routine in \(.applicationName)", "Start \(.applicationName)"],
                     shortTitle: "Start routine", systemImageName: "sun.horizon.fill")
+        AppShortcut(intent: GotUpIntent(), phrases: ["I'm up in \(.applicationName)", "Tell \(.applicationName) I'm up"], shortTitle: "I'm up", systemImageName: "sunrise.fill")
     }
 }

@@ -69,9 +69,54 @@ private let calendar: Calendar = {
         #expect(AppData(tasks: []).upNotice(at: at(6, 40), calendar: calendar) == nil, "nothing is planned")
     }
 
+    @Test func aSignalIsRememberedEvenWhenNothingIsSaid() {
+        var data = data()
+        let night = data.gotUp(at: at(1), calendar: calendar)
+        #expect(night == nil && data.morning.upSignal == at(1), "so the page can show that it works")
+        #expect(data.morning.wakeUps.isEmpty)
+    }
+
+    // MARK: First steps
+
+    @Test func itWaitsUntilSomeoneReallyWalks() {
+        #expect(!FirstSteps.isWalking(steps: 0) && !FirstSteps.isWalking(steps: 6), "only reached for the phone")
+        #expect(FirstSteps.isWalking(steps: 15) && FirstSteps.isWalking(steps: 400))
+    }
+
+    @Test func itEndsByItself() {
+        let wait = FirstSteps(start: at(6), hours: 3)
+        #expect(wait.end == at(9) && !wait.isOver(at: at(8, 59)) && wait.isOver(at: at(9)))
+        #expect(wait.part(at: at(6)) == 0 && wait.part(at: at(7, 30)) == 0.5 && wait.part(at: at(12)) == 1)
+        #expect(FirstSteps(start: at(6), hours: 0).end == at(7) && FirstSteps(start: at(6), hours: 99).end == at(14), "never forever, and never at once")
+    }
+
+    /// iOS stops what does not tell that it goes on, so the bar has to move with every look.
+    @Test func everyLookMovesTheBar() {
+        let wait = FirstSteps(start: at(6), hours: 8)
+        var last = -1.0
+        for look in 0...Int(8 * 3600 / FirstSteps.pause) {
+            let part = wait.part(at: at(6).addingTimeInterval(Double(look) * FirstSteps.pause))
+            #expect(part > last)
+            last = part
+        }
+    }
+
+    @Test func nobodyIsWaitedForOnceTheRoutineStarted() {
+        #expect(data().waitsForSteps(at: at(6), calendar: calendar))
+        #expect(!AppData(tasks: []).waitsForSteps(at: at(6), calendar: calendar), "nothing is planned")
+        var running = data()
+        running.run = RoutineRun(tasks: tasks, now: at(6, 5))
+        #expect(!running.waitsForSteps(at: at(6, 6), calendar: calendar))
+        var started = data()
+        started.morning.lastStart = at(6, 5)
+        #expect(!started.waitsForSteps(at: at(8), calendar: calendar))
+        #expect(started.waitsForSteps(at: at(6, day: 24), calendar: calendar), "tomorrow is another day")
+    }
+
     @Test func dataOfAnOlderVersionStillOpens() throws {
         var old = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(MorningSettings())) as? [String: Any])
         old["wakeUps"] = nil
+        old["upSignal"] = nil
         #expect(try JSONDecoder().decode(MorningSettings.self, from: JSONSerialization.data(withJSONObject: old)).wakeUps.isEmpty)
     }
 

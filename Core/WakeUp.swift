@@ -1,6 +1,28 @@
 import Foundation
 
-/// Someone got up: an automation of Apple's Shortcuts app said that their alarm is off, that they woke up or that their iPhone left the charger.
+/// Waits for the first steps of a day. An automation starts it a little before someone gets up, and it ends when they walk or when the time is over.
+public struct FirstSteps: Equatable, Sendable {
+    /// Someone who only turns over or reaches for the phone makes fewer.
+    public static let needed = 15
+    public static let hours = 1...8, usualHours = 3
+    /// How often it looks. Often enough to come while someone is still on their way to the kitchen.
+    public static let pause: TimeInterval = 10
+
+    public let start: Date
+    public let end: Date
+
+    public init(start: Date, hours: Int = usualHours) {
+        self.start = start
+        end = start.addingTimeInterval(Double(min(max(hours, Self.hours.lowerBound), Self.hours.upperBound)) * 3600)
+    }
+
+    public func isOver(at now: Date) -> Bool { now >= end }
+    public static func isWalking(steps: Int) -> Bool { steps >= needed }
+    /// How much of the time is over, from 0 to 1. iOS wants to hear that something goes on, and shows it as a bar.
+    public func part(at now: Date) -> Double { min(1, max(0, now.timeIntervalSince(start) / end.timeIntervalSince(start))) }
+}
+
+/// Someone got up: an automation of Apple's Shortcuts app said that their alarm is off, that they woke up, that their iPhone left the charger, or that they walk.
 /// An app of its own can't notice that. iOS puts it to sleep, and tells it about steps only about once an hour.
 extension AppData {
     /// How long before and after the start time it counts. Without a start time, these hours of the day.
@@ -26,6 +48,12 @@ extension AppData {
         return Self.upNotice(first: first.name, minutes: minutes(of: tasks), at: now, id: NotificationPlan.upID)
     }
 
+    /// Whether it makes sense to wait for someone's first steps: there is a routine today, and it was not started yet.
+    public func waitsForSteps(at now: Date, calendar: Calendar) -> Bool {
+        let isStarted = morning.lastStart.map { calendar.isDate($0, inSameDayAs: now) } ?? false
+        return !isStarted && run?.isOver ?? true && routineResult(on: now, calendar: calendar) == nil && !tasks(on: now, calendar: calendar).isEmpty
+    }
+
     /// The same thing only to look at. A tap on it does nothing.
     public func upSample(at now: Date, calendar: Calendar) -> PlannedNotification {
         let tasks = tasks(on: now, calendar: calendar)
@@ -38,6 +66,7 @@ extension AppData {
 
     /// Remembers that someone was told, so that it is not said again and again.
     public mutating func gotUp(at now: Date, calendar: Calendar) -> PlannedNotification? {
+        morning.upSignal = now
         guard let notice = upNotice(at: now, calendar: calendar) else { return nil }
         morning.wakeUps = morning.wakeUps.filter { calendar.isDate($0, inSameDayAs: now) && $0 <= now } + [now]
         return notice

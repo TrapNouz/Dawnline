@@ -92,6 +92,13 @@ Bottles can also be added outside the routine, from the start screen.
 - A profile can have its own start time. Copying tasks into a new profile makes them separate tasks.
 - In Obsidian's routine note a profile is a `##` heading with its name. A heading that is no profile stays the writer's own, and its tasks belong to the first one.
 
+**When you get up**
+- A notification that the routine is ready, as soon as someone is out of bed. Nothing of it is on before they set it up.
+- iOS lets an app sleep all night, and tells it about steps only about once an hour. So the signal comes from an automation in Apple's Shortcuts app: an alarm that is stopped, waking up, or an iPhone that leaves its charger. The action is "I'm up".
+- Since iOS 27 an action may go on for hours. "Wait for my first steps" runs a little before someone gets up, looks at the steps every ten seconds, and speaks up after 15 of them. It ends after the hours that were chosen, or when the routine was started. iOS shows meanwhile that it is waiting.
+- It is said once a morning (`Core/WakeUp.swift`): from 4 hours before to 6 hours after the start time, or between 3:00 and 14:00 without one. A second alarm counts again after ten minutes. Never when the routine was started or nothing is planned.
+- The page shows a small lock screen where the notification drops in, the steps to set it up, a way to try it, and when the last signal came.
+
 **App icon**
 - Dawn is the app's own: black, with the sun behind a line of frosted glass. White is the same without colour, and Steps are three steps up to the sun. All three are pictures.
 - The Rising switch was the app's own up to 2.0: steps from night to morning, with the last one switched on. It has four looks: dark, light, auto (follows the Home Screen) and glass. They are Icon Composer files, so iOS adds the glass, the clear and the tinted look itself. Each takes about 5 MB, so all the others are flat pictures.
