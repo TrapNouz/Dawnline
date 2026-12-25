@@ -404,6 +404,13 @@ final class AppModel {
     func resumeRun() { step { $0.run?.resume(at: .now) } }
     func closeRun() { change { $0.closeRun(at: .now, calendar: calendar) } }
 
+    /// The result comes where the buttons of the last task were. Nobody has read it within a second, so a tap that early was still meant for "Done".
+    func leaveResult(startsAgain: Bool = false) {
+        guard Date.now.timeIntervalSince(lastStep) > 1 else { return }
+        closeRun()
+        if startsAgain { startRoutine() }
+    }
+
     /// A tap on a task: its card, with the others beside it, or one plain page. The person chooses that in Settings.
     func open(_ task: RoutineTask, among tasks: [RoutineTask], from y: CGFloat) {
         switch data.editStyle {

@@ -450,19 +450,14 @@ private struct SummaryBottom: View {
             HStack(spacing: 8) {
                 ZStack {
                     if run.timeUp == nil {
-                        Button("Start again") {
-                            withAnimation(.smooth(duration: 0.5)) {
-                                model.closeRun()
-                                model.startRoutine()
-                            }
-                        }
-                        .buttonStyle(MorphButtonStyle(kind: .tonal))
-                        .transition(.swap(reduceMotion))
+                        Button("Start again") { withAnimation(.smooth(duration: 0.5)) { model.leaveResult(startsAgain: true) } }
+                            .buttonStyle(MorphButtonStyle(kind: .tonal))
+                            .transition(.swap(reduceMotion))
                     } else {
                         ConfirmButton(task: run.current).transition(.swap(reduceMotion))
                     }
                 }
-                Button("Close") { withAnimation(.smooth(duration: 0.5)) { model.closeRun() } }.buttonStyle(MorphButtonStyle(kind: run.timeUp == nil ? .main : .tonal))
+                Button("Close") { withAnimation(.smooth(duration: 0.5)) { model.leaveResult() } }.buttonStyle(MorphButtonStyle(kind: run.timeUp == nil ? .main : .tonal))
             }
         }
     }

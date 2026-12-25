@@ -1118,9 +1118,10 @@ final class DawnlineUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
         app.buttons["Routine"].tap()
         Thread.sleep(forTimeInterval: 1.5)
-        for _ in 0..<12 where app.buttons["Skip"].exists {
+        // Four are left. Asking whether there is still one to skip can hit the last one while it leaves.
+        for _ in 0..<4 {
             app.buttons["Skip"].tap()
-            Thread.sleep(forTimeInterval: 1.5)
+            Thread.sleep(forTimeInterval: 2)
         }
         XCTAssertTrue(app.buttons["Start again"].waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1.5)
