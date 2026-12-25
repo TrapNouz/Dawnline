@@ -1540,7 +1540,7 @@ final class DawnlineUITests: XCTestCase {
     // MARK: Bin
 
     func testMotionTryTheFlight() {
-        for flags in [[], ["-noWarm"], ["-warmInBar"], ["-bodyRead"], ["-label"], ["-ownClock"], ["-motion"]] {
+        for flags in [[], ["-noWarm"], ["-warmInBar"], ["-old"], ["-old", "-noWarm"], ["-old", "-bodyRead"], ["-old", "-label"], ["-old", "-warmInBar"], ["-motion"]] {
             launch(["-todo"] + flags)
             XCTAssertTrue(app.staticTexts["Return the parcel"].waitForExistence(timeout: 10))
             Thread.sleep(forTimeInterval: 2.5)

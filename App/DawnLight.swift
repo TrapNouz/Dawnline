@@ -191,7 +191,8 @@ struct DawnEdge: View {
             .frame(maxWidth: .infinity, minHeight: isDay ? 0 : 124, maxHeight: isDay ? 0 : .infinity)
             .overlay(alignment: .bottom) {
                 Color.clear.frame(height: 0).overlay(alignment: .top) {
-                    VStack(spacing: 0) {
+                    // The two overlap a little. Between two pixels, the night behind them would show as a thin line while they move.
+                    VStack(spacing: -2) {
                         KeyframeAnimator(initialValue: Pose(), trigger: landings) { EdgePicture(land: land, flash: $0.flash) } keyframes: { _ in
                             KeyframeTrack(\.flash) {
                                 LinearKeyframe(0, duration: 0.24)
@@ -266,6 +267,18 @@ struct DrawingWarmUp: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+extension DawnClock {
+    /// Until it is that late on this clock, which can fall behind. False when something else came first.
+    @MainActor func waits(until date: Date) async -> Bool {
+        while !Task.isCancelled {
+            let left = date.timeIntervalSince(time(.now))
+            guard left > 0 else { return true }
+            try? await Task.sleep(for: .seconds(left))
+        }
+        return false
     }
 }
 
