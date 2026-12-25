@@ -92,6 +92,30 @@ Bottles can also be added outside the routine, from the start screen.
 - A profile can have its own start time. Copying tasks into a new profile makes them separate tasks.
 - In Obsidian's routine note a profile is a `##` heading with its name. A heading that is no profile stays the writer's own, and its tasks belong to the first one.
 
+**Hands-free**
+- A task can end by the sound it makes, so that nobody has to touch the phone with wet hands. Off for every task until someone switches it on, on its card.
+- Three sounds: running water, a toothbrush and a vacuum cleaner. iOS knows them by name (`SNClassifySoundRequest`, on the iPhone itself). Which one a task has depends on its icon, not on its name, so it works in every language (`SoundSign`).
+- The rules are plain values in `Core/HandsFree.swift`: some sound in all before its end means anything (30 seconds, teeth 20), a quiet time (45 seconds, teeth 20), then a few seconds in which "Not yet" waits twice as long (15, teeth 10).
+- How sure iOS has to be is measured, not guessed. The app's settings were tried on ESC-50, 2000 public recordings of 50 everyday sounds, also softer and with songs over them. It hardly ever takes anything else for a toothbrush or a vacuum cleaner, so 7 and 5 % are enough. For water it takes 30 %, and 12 % beside music, which on its own never sounds like water.
+- A fan that runs on after the shower sounds a little like water as well. Below 50 % it only counts when it is about as loud as the shower was.
+- Whole tasks played with these recordings through the real rules, most of them over a minute after the sound stops:
+
+| | never noticed | ended too early | still going 4 minutes later |
+| --- | --- | --- | --- |
+| Shower | 3 % | 0 % | 0 % |
+| Shower, a fan goes on | 1 % | 0 % | 6 % |
+| Shower, music as loud | 7 % | 0 % | 2 % |
+| Shower, music four times as loud | 43 % | 2 % | 3 % |
+| Toothbrush | 2 % | 0 % | 0 % |
+| Vacuum cleaner | 3 % | 0 % | 1 % |
+
+- When nothing is noticed, the task simply runs until its time is up, like any other.
+- Between the two round buttons stands what is heard: listening, running, off, done in a few seconds.
+- The microphone runs only while such a task runs, also with the screen off, and music goes on. Each second of sound is looked at once and forgotten.
+- iOS opens the microphone only for an app that is on the screen. So it is open already in the cooldown right before such a task ("Ready to listen", nothing counts yet), and the iPhone can be locked on the way to the shower. When Dawnline sleeps anyway, the notification at the start of the task asks to open it.
+- After a pause or a phone call the quiet starts anew: whoever comes back is not done yet.
+- A task whose time ran out is still heard out during its cooldown, and then counts as done.
+
 **When you get up**
 - A notification that the routine is ready, as soon as someone is out of bed. Nothing of it is on before they set it up.
 - iOS lets an app sleep all night, and tells it about steps only about once an hour. So the signal comes from an automation in Apple's Shortcuts app: an alarm that is stopped, waking up, or an iPhone that leaves its charger. The action is "I'm up".

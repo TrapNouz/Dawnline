@@ -130,10 +130,18 @@ jobs:
       - name: Compile the app and its tests
         run: |
           # Optimised like the app people get, so the films show how smooth it really is. The simulator starts up in the background meanwhile.
+          # Signed by the Mac itself: without that, the Shortcuts app of the simulator does not know the app's actions.
           xcrun simctl boot "$SIMULATOR"
           xcodebuild build-for-testing -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
             -derivedDataPath TestBuild CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- SWIFT_OPTIMIZATION_LEVEL=-O
+      - name: Fetch the sounds
+        run: |
+          mkdir -p "$RUNNER_TEMP/sounds" && cd "$RUNNER_TEMP/sounds"
+          curl -sL --retry 3 https://github.com/karolpiczak/ESC-50/archive/refs/heads/master.zip -o all.zip
+          unzip -q -j all.zip '*/audio/*.wav' '*/meta/esc50.csv' && rm all.zip
       - name: Run the app tests
+        env:
+          TEST_RUNNER_SOUNDS: ${{ runner.temp }}/sounds
         run: |
           APP=TestBuild/Build/Products/Debug-iphonesimulator/Dawnline.app
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons' "$APP/Info.plist"
@@ -141,12 +149,12 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :NSCalendarsFullAccessUsageDescription' "$APP/Info.plist"
           run_tests() {
             xcrun simctl bootstatus "$SIMULATOR" -b
-            nohup xcrun simctl spawn "$SIMULATOR" log stream --level info --style compact --predicate '(process == "Dawnline" OR process == "Shortcuts" OR process == "linkd" OR process == "BackgroundShortcutRunner" OR eventMessage CONTAINS "app.dawnline.ios" OR eventMessage CONTAINS "GotUpIntent" OR eventMessage CONTAINS "ProbePlain" OR eventMessage CONTAINS "WAKE ") AND NOT subsystem CONTAINS "xctest" AND NOT subsystem CONTAINS[c] "accessibility"' > "$RUNNER_TEMP/phone-$1.log" 2>&1 &
             xcrun simctl status_bar "$SIMULATOR" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
-            # Some tests use Apple's Reminders and Calendar for real, so the app is allowed in beforehand.
+            # Some tests use Apple's Reminders, Calendar and the microphone for real, so the app is allowed in beforehand.
             xcrun simctl install "$SIMULATOR" "$APP"
             xcrun simctl privacy "$SIMULATOR" grant reminders app.dawnline.ios
             xcrun simctl privacy "$SIMULATOR" grant calendar app.dawnline.ios
+            xcrun simctl privacy "$SIMULATOR" grant microphone app.dawnline.ios
             xcodebuild test-without-building -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
               -derivedDataPath TestBuild -parallel-testing-enabled NO -resultBundlePath "$1" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- $(cat "$2")
           }
@@ -162,13 +170,6 @@ jobs:
       - name: Export the screenshots
         if: always()
         run: python3 Tools/test_results.py save Screenshots TestResults.xcresult SecondTry.xcresult
-      - name: What the phone wrote down
-        if: always()
-        timeout-minutes: 3
-        run: |
-          mkdir -p Screenshots
-          wc "$RUNNER_TEMP"/phone-*.log
-          cat "$RUNNER_TEMP"/phone-*.log | gzip -c > Screenshots/phone.log.gz
       - uses: actions/upload-artifact@v4
         if: always()
         with:

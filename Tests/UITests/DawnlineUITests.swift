@@ -1079,6 +1079,104 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 15), "a tap must start the routine")
     }
 
+    // MARK: Hands-free
+
+    private func ear(_ text: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'ear' AND label == %@", text)).firstMatch }
+
+    /// In the tests the ear hears nothing for three seconds, then water for nine, and then silence.
+    func testAShowerEndsByItself() {
+        launch("-handsFree", "-dark")
+        app.buttons["start"].tap()
+        XCTAssertTrue(ear("Listening for water").waitForExistence(timeout: 5))
+        XCTAssertTrue(ear("Water is running").waitForExistence(timeout: 10))
+        shot("W1 water is running")
+        XCTAssertTrue(ear("Water is off").waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["notYet"].waitForExistence(timeout: 20), "someone can still say no")
+        XCTAssertTrue(app.buttons["done"].exists, "until then it is not over")
+        shot("W2 it is quiet")
+        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 30), "the cooldown has to start by itself")
+        shows("Cooldown")
+        XCTAssertFalse(app.buttons["confirm"].exists, "it counts as done, and not as a task whose time ran out")
+        XCTAssertFalse(app.descendants(matching: .any)["ear"].firstMatch.exists, "nothing is listened for any more")
+        shot("W3 done by itself")
+    }
+
+    func testBrushingEndsByItself() {
+        launch("-handsFree", "-teeth")
+        app.buttons["start"].tap()
+        XCTAssertTrue(ear("Listening for brushing").waitForExistence(timeout: 5))
+        XCTAssertTrue(ear("You're brushing").waitForExistence(timeout: 10))
+        shot("W8 brushing")
+        XCTAssertTrue(ear("You stopped brushing").waitForExistence(timeout: 20))
+        shot("W9 stopped brushing")
+        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 45))
+    }
+
+    func testNotYetKeepsTheTaskGoing() {
+        launch("-handsFree")
+        app.buttons["start"].tap()
+        let notYet = app.buttons["notYet"], pause = app.buttons["Pause"]
+        XCTAssertTrue(notYet.waitForExistence(timeout: 40))
+        // Paused in the last seconds. While it is paused, nobody listens.
+        pause.tap()
+        XCTAssertTrue(app.buttons["resume"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["ear"].firstMatch.exists)
+        Thread.sleep(forTimeInterval: 8)
+        app.buttons["resume"].tap()
+        XCTAssertTrue(ear("Water is off").waitForExistence(timeout: 5), "whoever comes back is not done yet")
+        XCTAssertFalse(notYet.exists)
+        // The water comes back, and goes off again.
+        XCTAssertTrue(ear("Water is running").waitForExistence(timeout: 10))
+        XCTAssertTrue(notYet.waitForExistence(timeout: 40))
+        shot("W4 it is quiet by day")
+        notYet.tap()
+        XCTAssertTrue(ear("Water is off").waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 5)
+        XCTAssertTrue(app.buttons["done"].exists, "it goes on")
+        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 60), "and still ends by itself")
+    }
+
+    /// Someone locks their iPhone on the way to the shower. iOS would not open the microphone then, so it is open already.
+    func testTheMicrophoneIsReadyBeforeTheShower() {
+        launch("-handsFree", "-before", "-dark")
+        app.buttons["start"].tap()
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["ear"].firstMatch.exists, "stretching makes no sound")
+        app.buttons["done"].tap()
+        XCTAssertTrue(ear("Ready to listen").waitForExistence(timeout: 5))
+        shot("W7 ready before the shower")
+        XCTAssertTrue(ear("Listening for water").waitForExistence(timeout: 15))
+        XCTAssertTrue(ear("Water is running").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 60), "it ends by itself like any other")
+        XCTAssertFalse(app.descendants(matching: .any)["ear"].firstMatch.exists, "getting dressed makes no sound")
+    }
+
+    /// Only a task that can be heard has the switch, and it is off at first.
+    func testMakingATaskHandsFree() {
+        launch("-dark")
+        task("Stretch").tap()
+        XCTAssertTrue(app.buttons["closeTasks"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.switches["handsFree"].firstMatch.exists, "stretching makes no sound")
+        app.buttons["strip Shower"].firstMatch.tap()
+        XCTAssertTrue(toggle("handsFree").waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle("handsFree").value as? String, "0")
+        turnOn("handsFree")
+        shot("W5 hands-free on its card")
+        app.buttons["closeTasks"].tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        launch("-handsFree", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL")
+        app.buttons["start"].tap()
+        XCTAssertTrue(ear("Water is running").waitForExistence(timeout: 15))
+        shot("W6 water with large text")
+    }
+
+    func testMotionOfAShower() {
+        launch("-handsFree", "-motion")
+        app.buttons["start"].tap()
+        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 60))
+        Thread.sleep(forTimeInterval: 2.5)
+    }
+
     /// What tells the app that someone got up, and how to set it up.
     func testWhenSomeoneGetsUp() {
         func openPage(_ flags: String...) {
@@ -1126,8 +1224,7 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertFalse(app.buttons["done"].waitForExistence(timeout: 4), "it is only there to be looked at")
     }
 
-    /// Dawnline's actions, run the way the Shortcuts app does it, while the app is asleep.
-    /// Waiting for steps has to live longer than the half minute an action usually gets.
+    /// Both actions, run from outside of the app, in the same way as the Shortcuts app does it.
     @available(iOS 27, *)
     func testActionsForShortcuts() async throws {
         launch("-notify")
@@ -1138,25 +1235,31 @@ final class DawnlineUITests: XCTestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = springboard.buttons["Allow"]
         if allow.waitForExistence(timeout: 10) { answer(allow) }
+        app.buttons["When you get up"].tap()
         XCUIDevice.shared.press(.home)
-        let start = Date.now
-        // In a simulator, someone walks after a minute and a half.
-        let steps = Task { _ = try await IntentDefinitions(bundleIdentifier: "app.dawnline.ios").intents["FirstStepsIntent"].makeIntent(hours: 1).run() }
-        try await Task.sleep(for: .seconds(20))
-        keep("V1 waiting for steps")
-        try await steps.value
-        XCTAssertGreaterThan(Date.now.timeIntervalSince(start), 85, "it has to wait until someone walks")
+        // iOS takes some minutes to notice the actions of a new app.
+        for turn in 1...30 {
+            do {
+                _ = try await IntentDefinitions(bundleIdentifier: "app.dawnline.ios").intents["GotUpIntent"].makeIntent().run()
+                break
+            } catch {
+                guard turn < 30, "\(error)".contains("not present") else { throw error }
+                try await Task.sleep(for: .seconds(10))
+            }
+        }
         let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS \"You're up\"")).firstMatch
         XCTAssertTrue(banner.waitForExistence(timeout: 20), "nobody was told that they are up")
-        keep("V2 noticed the steps")
-        // The alarm a moment later is heard, but not told again.
-        _ = try await IntentDefinitions(bundleIdentifier: "app.dawnline.ios").intents["GotUpIntent"].makeIntent().run()
+        keep("V1 told by an action")
         app.activate()
-        app.buttons["When you get up"].tap()
         let heard = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Dawnline last heard that you were up'")).firstMatch
         reach(heard)
         XCTAssertTrue(heard.waitForExistence(timeout: 5))
-        shot("V3 last heard")
+        shot("V2 last heard")
+        // iOS stops an action after half a minute. This one may go on until someone walks, which in a simulator is after a minute and a half.
+        XCUIDevice.shared.press(.home)
+        let start = Date.now
+        _ = try await IntentDefinitions(bundleIdentifier: "app.dawnline.ios").intents["FirstStepsIntent"].makeIntent(hours: 1).run()
+        XCTAssertGreaterThan(Date.now.timeIntervalSince(start), 85, "it has to wait for the steps")
     }
 
     /// The whole screen, whichever app is on it.
@@ -2321,207 +2424,5 @@ final class DawnlineUITests: XCTestCase {
         shows("Return the parcel")
         XCTAssertEqual(app.buttons["sectionMenu"].value as? String, "2 hidden")
         shot("77 folders hidden")
-    }
-
-    /// Each action in turn, and how long it took.
-    @available(iOS 27, *)
-    func testProbes() async throws {
-        readyToBeTold()
-        XCUIDevice.shared.press(.home)
-        try await Task.sleep(for: .seconds(4))
-        var lines: [String] = []
-        // iOS takes minutes to notice the actions of a new app.
-        for turn in 0..<30 {
-            do {
-                _ = try await IntentDefinitions(bundleIdentifier: "app.dawnline.ios").intents["ProbePlain"].makeIntent().run()
-                break
-            } catch {
-                guard "\(error)".contains("not present") else { break }
-                if turn == 29 { lines.append("never present") }
-                try await Task.sleep(for: .seconds(10))
-            }
-        }
-        for name in ["ProbePlain", "ProbeMain", "GotUpIntent", "ProbeLong", "ProbeSlow", "FirstStepsIntent"] {
-            let start = Date.now
-            let run = Task { () -> String in
-                do {
-                    let action = IntentDefinitions(bundleIdentifier: "app.dawnline.ios").intents[name]
-                    if name == "FirstStepsIntent" { _ = try await action.makeIntent(hours: 1).run() } else { _ = try await action.makeIntent().run() }
-                    return "done"
-                } catch { return "\(error)" }
-            }
-            if ["ProbeLong", "FirstStepsIntent"].contains(name) {
-                try await Task.sleep(for: .seconds(15))
-                keep("P1 \(name) after 15 s")
-            }
-            let word = await run.value
-            lines.append("\(name): \(Int(Date.now.timeIntervalSince(start))) s, \(word.prefix(260))")
-            keep("P2 \(name) at its end")
-        }
-        words("T probes", lines.joined(separator: "\n"))
-    }
-
-    /// The same from the Shortcuts app, while Dawnline sleeps in the background.
-    func testShortcutRuns() {
-        readyToBeTold()
-        let other = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
-        var lines: [String] = []
-        for (round, action) in ["Probe plain", "I'm up", "Start routine"].enumerated() {
-            var isThere = false
-            for _ in 0..<4 where !isThere { isThere = makeShortcut(other, action) }
-            guard isThere else { lines.append("\(action): not added"); look(other, "S\(round)0 not added"); continue }
-            look(other, "S\(round)1 added")
-            lines.append(run(other, action, "S\(round)", outside: false))
-            if round == 1 {
-                app.activate()
-                Thread.sleep(forTimeInterval: 3)
-                lines.append(lastHeard("S\(round)7 the page"))
-            }
-        }
-        words("T shortcuts", lines.joined(separator: "\n"))
-        seeNotifications("S9 notifications")
-    }
-
-    /// In the morning, Dawnline does not run at all.
-    func testShortcutWithoutTheApp() {
-        app = XCUIApplication()
-        app.launch()
-        XCTAssertTrue(app.buttons["continue"].waitForExistence(timeout: 10))
-        app.buttons["continue"].tap()
-        shows("All in one place")
-        app.buttons["continue"].tap()
-        shows("Start on time?")
-        app.buttons["Not now"].tap()
-        XCTAssertTrue(app.staticTexts["Nothing planned for today"].waitForExistence(timeout: 10))
-        app.buttons["addButton"].tap()
-        app.buttons["Water"].tap()
-        app.buttons["save"].tap()
-        openSettings("Start time")
-        sendOne()
-        Thread.sleep(forTimeInterval: 6)
-        app.terminate()
-        let other = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
-        var lines: [String] = []
-        if makeShortcut(other, "I'm up") { lines.append(run(other, "I'm up", "W1", outside: false)) } else { look(other, "W0 not added") }
-        seeNotifications("W9 notifications")
-        app.launch()
-        openSettings("Start time")
-        app.buttons["When you get up"].tap()
-        lines.append(lastHeard("W7 the page"))
-        words("T without the app", lines.joined(separator: "\n"))
-    }
-
-    /// The page says when the last signal came, so the action really ran in the app.
-    private func lastHeard(_ name: String) -> String {
-        let text = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Dawnline last heard that you were up'")).firstMatch
-        for _ in 0..<4 where !text.exists { app.swipeUp() }
-        look(app, name)
-        return text.exists ? "the app says: \(text.label)" : "the app never heard of it"
-    }
-
-    private func readyToBeTold() {
-        launch("-notify")
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
-        openSettings("Start time")
-        sendOne()
-        Thread.sleep(forTimeInterval: 6)
-    }
-
-    private func sendOne() {
-        app.buttons["When you get up"].tap()
-        reach(app.buttons["sendOne"])
-        app.buttons["sendOne"].tap()
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
-        if allow.waitForExistence(timeout: 10) { answer(allow) }
-    }
-
-    private func makeShortcut(_ other: XCUIApplication, _ action: String) -> Bool {
-        other.launch()
-        Thread.sleep(forTimeInterval: 5)
-        for name in ["Continue", "Get Started", "Not Now", "OK"] where other.buttons[name].firstMatch.exists {
-            other.buttons[name].firstMatch.tap()
-            Thread.sleep(forTimeInterval: 2)
-        }
-        guard press(other, ["New Shortcut", "Create Shortcut"]), press(other, ["Editor", "Edit"]) else { return false }
-        let field = other.searchFields.firstMatch
-        for _ in 0..<3 where !other.staticTexts[action].firstMatch.exists {
-            guard field.waitForExistence(timeout: 5) else { return false }
-            field.tap()
-            Thread.sleep(forTimeInterval: 1)
-            if other.buttons["Continue"].firstMatch.exists { other.buttons["Continue"].firstMatch.tap(); Thread.sleep(forTimeInterval: 1) }
-            if other.buttons["Clear text"].firstMatch.exists { other.buttons["Clear text"].firstMatch.tap() }
-            field.typeText(action)
-            Thread.sleep(forTimeInterval: 6)
-        }
-        return press(other, [action]) && other.buttons["play"].firstMatch.waitForExistence(timeout: 5)
-    }
-
-    /// Runs what is open in the Shortcuts app, and says how long it took. `outside`: goes to the Home Screen meanwhile.
-    private func run(_ other: XCUIApplication, _ action: String, _ name: String, outside: Bool) -> String {
-        let start = Date.now
-        other.buttons["play"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 2)
-        look(other, "\(name)2 runs")
-        if outside {
-            XCUIDevice.shared.press(.home)
-            for turn in 1...5 {
-                Thread.sleep(forTimeInterval: 10)
-                keep("\(name)3 outside \(turn)")
-            }
-            other.activate()
-            Thread.sleep(forTimeInterval: 2)
-            look(other, "\(name)4 back")
-        }
-        while Date.now.timeIntervalSince(start) < 130 {
-            if other.buttons["play"].firstMatch.exists {
-                look(other, "\(name)5 over")
-                return "\(action): over after \(Int(Date.now.timeIntervalSince(start))) s"
-            }
-            Thread.sleep(forTimeInterval: 1)
-        }
-        look(other, "\(name)6 never over")
-        return "\(action): still runs after \(Int(Date.now.timeIntervalSince(start))) s"
-    }
-
-    private func seeNotifications(_ name: String) {
-        XCUIDevice.shared.press(.home)
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let top = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.01))
-        top.press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)))
-        Thread.sleep(forTimeInterval: 2)
-        look(springboard, name)
-    }
-
-    private func words(_ name: String, _ text: String) {
-        print("PROBE", text.replacingOccurrences(of: "\n", with: "\nPROBE "))
-        let note = XCTAttachment(string: text)
-        note.name = name
-        note.lifetime = .keepAlways
-        add(note)
-    }
-
-    /// Taps the first of these that is there.
-    private func press(_ other: XCUIApplication, _ names: [String]) -> Bool {
-        for name in names {
-            for found in [NSPredicate(format: "label ==[c] %@", name), NSPredicate(format: "label BEGINSWITH[c] %@", name), NSPredicate(format: "value ==[c] %@", name)] {
-                let one = other.descendants(matching: .any).matching(found).firstMatch
-                guard one.exists, one.isHittable else { continue }
-                one.tap()
-                Thread.sleep(forTimeInterval: 2.5)
-                return true
-            }
-        }
-        return false
-    }
-
-    private func look(_ other: XCUIApplication, _ name: String) {
-        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        picture.name = name
-        picture.lifetime = .keepAlways
-        add(picture)
-        let words = XCTAttachment(string: other.debugDescription)
-        words.name = "T " + name
-        words.lifetime = .keepAlways
-        add(words)
     }
 }
