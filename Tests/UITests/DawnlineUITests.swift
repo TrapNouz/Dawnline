@@ -1127,6 +1127,9 @@ final class DawnlineUITests: XCTestCase {
         later.tap()
         Thread.sleep(forTimeInterval: 1)
         shot("F1 large text upcoming")
+        let long = app.staticTexts["Renew the passport"].firstMatch, short = app.staticTexts["Pay rent"].firstMatch
+        XCTAssertTrue(long.exists && short.exists)
+        XCTAssertGreaterThan(long.frame.height, short.frame.height * 1.5, "a long title takes a second line and is never cut off")
     }
 
     // MARK: Icons and presets
@@ -2151,6 +2154,27 @@ final class DawnlineUITests: XCTestCase {
         // The menu stays open for the next choice.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.95)).tap()
         XCTAssertTrue(choice.waitForNonExistence(timeout: 5))
+    }
+
+    /// The page is at its end, and can only move once it has become longer. On a slow Mac that takes a moment, so it is tried several times.
+    func testOpeningAtTheEndOfThePage() {
+        launch("-todo", "-busy")
+        XCTAssertTrue(upcoming("Folder 1").waitForExistence(timeout: 10))
+        chooseAllInOnePlace()
+        let page = upcoming(), height = app.frame.height
+        for turn in 1...4 {
+            for _ in 0..<8 where !(page.exists && page.isHittable && page.frame.maxY < app.buttons["addButton"].frame.minY) { app.swipeUp() }
+            XCTAssertGreaterThan(page.frame.midY, height * 0.5, "it has to start at the end")
+            page.tap()
+            var isUp = false
+            for _ in 0..<12 where !isUp {
+                Thread.sleep(forTimeInterval: 0.3)
+                isUp = page.frame.midY < height * 0.45
+            }
+            XCTAssertTrue(isUp, "the page moves up to show what came out, also the \(turn). time")
+            page.tap()
+            Thread.sleep(forTimeInterval: 1.2)
+        }
     }
 
     /// Someone who plans a lot: ten folders, sixty to-dos for later.

@@ -9,6 +9,8 @@ struct TodoScreen: View {
     @State private var position: ScrollPosition
     @State private var showsAllDone = false
     @State private var visible = 0.0
+    /// How far the page can be moved.
+    @State private var room = 0.0
     /// What the line has passed: nothing, the tab bar, or the clock as well.
     @State private var lit = 0
     @Namespace private var rowSpace
@@ -45,6 +47,7 @@ struct TodoScreen: View {
             .onGeometryChange(for: Double.self) { $0.size.height } action: { visible = $0 }
             .onChange(of: opened) { show(opened) }
             .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in model.todoScroll = y }
+            .onScrollGeometryChange(for: Double.self) { $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom - $0.containerSize.height } action: { _, new in room = new }
             .scrollIndicators(.hidden)
             .coversStatusBar(isDeep: isDawn && lit > 1 && land == .soft)
             .environment(\.colorScheme, isDawn ? (lit > 1 ? land.scheme : .dark) : scheme)
@@ -153,8 +156,19 @@ struct TodoScreen: View {
     private func show(_ opened: CGRect?) {
         guard let opened else { return }
         model.opened = nil
-        guard visible > 0, let y = Unfolding.scroll(top: opened.minY, bottom: opened.maxY, from: model.todoScroll, visible: visible) else { return }
-        withAnimation(reduceMotion ? nil : .smooth(duration: 0.5)) { position.scrollTo(y: y) }
+        let start = model.todoScroll
+        guard visible > 0, let y = Unfolding.scroll(top: opened.minY, bottom: opened.maxY, from: start, visible: visible) else { return }
+        Task {
+            // iOS moves a page only as far as it is long at that moment. At the end of the page that is not at all, until it has taken in what came out.
+            for _ in 0..<40 where room < y - 1 { try? await Task.sleep(for: .milliseconds(25)) }
+            for turn in 0..<3 {
+                // A hair further each time, or it would be the same wish as before.
+                withAnimation(reduceMotion ? nil : .smooth(duration: 0.5)) { position.scrollTo(y: y + Double(turn) * 0.1) }
+                try? await Task.sleep(for: .milliseconds(150))
+                // It is on its way, or someone moves it by hand.
+                if abs(model.todoScroll - start) > 1 { return }
+            }
+        }
     }
 
     private var isEmpty: Bool { !model.hasTodos }
@@ -321,7 +335,8 @@ struct TodoRow: View {
                                 Text(String(repeating: "!", count: item.priority.rawValue)).foregroundStyle(Tint.orange.ink).fontWeight(.bold)
                                     .accessibilityLabel(item.priority.label)
                             }
-                            Text(item.title).foregroundStyle(Palette.ink)
+                            // As high as it needs. Beside the tag it would be cut off with very large text.
+                            Text(item.title).foregroundStyle(Palette.ink).fixedSize(horizontal: false, vertical: true)
                         }
                         .font(.body.weight(.medium))
                         // Side by side, or below each other when that is too long.
@@ -353,7 +368,9 @@ struct TodoRow: View {
     }
 
     private var tag: some View { FolderTag(id: item.folderID, isAway: isAway) }
-    @ViewBuilder private var when: some View { if let detail { Text(detail).font(.subheadline).foregroundStyle(isLate ? Tint.pink.ink : Palette.soft) } }
+    @ViewBuilder private var when: some View {
+        if let detail { Text(detail).font(.subheadline).foregroundStyle(isLate ? Tint.pink.ink : Palette.soft).fixedSize(horizontal: false, vertical: true) }
+    }
 
     private var isLate: Bool {
         guard !item.isDone, let due = item.due else { return false }
@@ -433,7 +450,10 @@ struct ListGroup: View {
                     Image(systemName: list.symbol).font(.body.weight(.semibold)).foregroundStyle(list.tint.ink).accessibilityHidden(true)
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 8) { Text(list.name).sectionTitle(); FolderTag(id: list.folderID, isAway: flies) }
-                        VStack(alignment: .leading, spacing: 4) { Text(list.name).sectionTitle().multilineTextAlignment(.leading); FolderTag(id: list.folderID, isAway: flies) }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(list.name).sectionTitle().multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                            FolderTag(id: list.folderID, isAway: flies)
+                        }
                     }
                     .layoutPriority(1)
                     Spacer()
