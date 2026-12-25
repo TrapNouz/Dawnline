@@ -2559,6 +2559,20 @@ final class DawnlineUITests: XCTestCase {
         screen("X5 locked")
     }
 
+    /// Nobody touches the iPhone and the app sleeps, while one task follows the other.
+    func testTheLockScreenGoesOnWithoutTheApp() {
+        let begin = Date.now
+        launch("-island", "-brief", "-dark")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 15))
+        XCUIDevice.shared.press(.home)
+        lock()
+        for (name, moment) in [("Y1 first task", 0.0), ("Y2 its time is up", 36), ("Y3 second task", 62), ("Y4 third task", 112), ("Y5 all over", 142)] {
+            let left = moment - Date.now.timeIntervalSince(begin)
+            if left > 0 { Thread.sleep(forTimeInterval: left) }
+            screen(name)
+        }
+    }
+
     // MARK: Taking the time of a task
 
     /// Someone chooses a task, does it, and keeps the time it had.

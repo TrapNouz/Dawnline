@@ -182,6 +182,15 @@ extension TestSupport {
             data.run?.markDone(first.id, at: begin.addingTimeInterval(60))
             data.run?.catchUp(to: now)
         }
+        // A whole routine in two minutes, that began a moment ago.
+        if arguments.contains("-brief") {
+            data.tasks = [("Shower", 30), ("Get dressed", 40), ("Breakfast", 40)].map { name, seconds in
+                var task = RoutineTask(name: name, symbol: IconCatalog.match(name) ?? "sun.max.fill", minutes: 1)
+                task.length = seconds
+                return task
+            }
+            data.run = RoutineRun(tasks: data.tasks, cooldown: 10, now: now)
+        }
         if arguments.contains("-water") { data.run = RoutineRun(tasks: data.tasks, cooldown: 60, now: now.addingTimeInterval(-36)) }
         // Five seconds into the cooldown after a task that ran out of time. With "-last" it was the last one.
         if arguments.contains("-timeUp") {
