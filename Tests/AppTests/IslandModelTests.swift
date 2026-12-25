@@ -34,29 +34,49 @@ import Testing
         #expect(model.data.quick.isEmpty)
     }
 
+    /// The way iOS runs a button: without opening the app.
+    @Test func aButtonReachesTheApp() async throws {
+        let model = model()
+        model.startRoutine()
+        let before = IslandPress.handle
+        defer { IslandPress.handle = before }
+        IslandPress.handle = { await model.press($0, on: $1) }
+        _ = try await IslandPress(.pause).perform()
+        #expect(model.run?.isPaused == true)
+        _ = try await IslandPress(.resume).perform()
+        _ = try await IslandPress(.done, on: model.run?.current.id).perform()
+        #expect(model.run?.isResting == true)
+    }
+
     /// The real thing: iOS holds exactly one, with what goes on right now.
     @Test func iosShowsWhatGoesOn() async throws {
         try #require(ActivityAuthorizationInfo().areActivitiesEnabled)
         func live() -> [Island] { Activity<IslandActivity>.activities.filter { $0.activityState == .active || $0.activityState == .stale }.map(\.content.state) }
+        /// iOS takes it over a moment later.
+        func shows(_ kinds: [Island.Kind]) async throws -> Bool {
+            for _ in 0..<60 {
+                if live().map(\.kind) == kinds { return true }
+                try await Task.sleep(for: .milliseconds(250))
+            }
+            return false
+        }
         let model = model()
         model.island = IslandKeeper()
         model.startRoutine()
-        await model.island?.settle()
+        #expect(try await shows([.task]))
         #expect(live().map(\.now.name) == ["Shower"])
         await model.press(.done, on: nil)
-        #expect(live().map(\.kind) == [.cooldown])
+        #expect(try await shows([.cooldown]))
         // Everything done: it leaves the island.
         await model.press(.next, on: nil)
         await model.press(.done, on: nil)
         #expect(model.run?.isOver == true)
-        #expect(live().isEmpty)
-        // Switched off in the settings.
+        #expect(try await shows([]))
         model.closeRun()
         model.saveQuick(QuickTask(name: "Tea", minutes: 5, now: .now))
-        await model.island?.settle()
-        #expect(live().map(\.now.name) == ["Tea"])
+        #expect(try await shows([.quick]))
+        // Switched off in the settings.
         model.change { $0.live.showsTimers = false }
-        await model.island?.settle()
-        #expect(live().isEmpty)
+        #expect(try await shows([]))
     }
 }

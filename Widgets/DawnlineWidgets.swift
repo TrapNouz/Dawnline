@@ -22,7 +22,7 @@ struct IslandWidget: Widget {
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) { IslandBadge(face: face, size: 46).padding(.leading, 4) }
                 DynamicIslandExpandedRegion(.trailing) { IslandClock(clock: face.clock, size: 34).padding(.trailing, 4) }
-                DynamicIslandExpandedRegion(.center) { IslandWords(face: face).frame(maxWidth: .infinity, alignment: .leading) }
+                DynamicIslandExpandedRegion(.center) { IslandWords(face: face, alignment: .center) }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 12) {
                         IslandSteps(face: face)

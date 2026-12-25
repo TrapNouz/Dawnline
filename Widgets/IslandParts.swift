@@ -41,9 +41,11 @@ struct IslandBadge: View {
 
 struct IslandWords: View {
     let face: IslandFace
+    /// In the open island they stand in the middle, under the camera.
+    var alignment = HorizontalAlignment.leading
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
+        VStack(alignment: alignment, spacing: 1) {
             Text(face.title).font(.headline).foregroundStyle(.white)
             if !face.detail.isEmpty { Text(face.detail).font(.subheadline).foregroundStyle(Night.soft) }
         }

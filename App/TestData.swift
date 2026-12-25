@@ -182,9 +182,9 @@ extension TestSupport {
             data.run?.markDone(first.id, at: begin.addingTimeInterval(60))
             data.run?.catchUp(to: now)
         }
-        // A whole routine in two minutes, that began a moment ago.
+        // A whole routine in three minutes, that began a moment ago.
         if arguments.contains("-brief") {
-            data.tasks = [("Shower", 30), ("Get dressed", 40), ("Breakfast", 40)].map { name, seconds in
+            data.tasks = [("Shower", 70), ("Get dressed", 50), ("Breakfast", 50)].map { name, seconds in
                 var task = RoutineTask(name: name, symbol: IconCatalog.match(name) ?? "sun.max.fill", minutes: 1)
                 task.length = seconds
                 return task

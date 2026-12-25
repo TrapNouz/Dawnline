@@ -2530,35 +2530,46 @@ final class DawnlineUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 2)
     }
 
+    /// iOS asks once, under the first card. It needs a while to draw that one.
+    private func allowIsland() {
+        let allow = board.buttons["Allow"].firstMatch
+        if allow.waitForExistence(timeout: 60) { allow.tap() }
+        Thread.sleep(forTimeInterval: 2)
+    }
+
     /// Someone leaves the app in the middle of the routine, and goes on without opening it.
     func testTheRoutineInTheDynamicIsland() {
         launch("-island", "-running", "-dark")
         XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 15))
         XCUIDevice.shared.press(.home)
-        Thread.sleep(forTimeInterval: 2)
-        screen("X1 beside the camera")
-        openIsland()
-        screen("X2 opened")
-        let pause = board.buttons["Pause"].firstMatch
-        XCTAssertTrue(pause.waitForExistence(timeout: 5))
+        lock()
+        allowIsland()
+        let pause = board.buttons["Pause"].firstMatch, goOn = board.buttons["Go on"].firstMatch, done = board.buttons["Done"].firstMatch
+        XCTAssertTrue(pause.waitForExistence(timeout: 30))
+        screen("X1 locked")
         pause.tap()
-        XCTAssertTrue(board.buttons["Go on"].firstMatch.waitForExistence(timeout: 20), "paused without opening the app")
-        screen("X3 paused")
-        board.buttons["Go on"].firstMatch.tap()
-        XCTAssertTrue(board.buttons["Done"].firstMatch.waitForExistence(timeout: 20))
-        board.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(board.buttons["Start now"].firstMatch.waitForExistence(timeout: 20), "the cooldown has begun")
-        screen("X4 cooldown")
+        let isPaused = goOn.waitForExistence(timeout: 45)
+        screen("X2 paused")
+        if !isPaused {
+            // Did the app never hear of it, or did the card not follow?
+            app.activate()
+            Thread.sleep(forTimeInterval: 3)
+            shot("X2b in the app")
+        }
+        XCTAssertTrue(isPaused, "paused without opening the app")
+        goOn.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 45))
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 4)
+        screen("X3 beside the camera")
+        openIsland()
+        XCTAssertTrue(done.waitForExistence(timeout: 15))
+        screen("X4 opened")
+        done.tap()
+        XCTAssertTrue(board.buttons["Start now"].firstMatch.waitForExistence(timeout: 45), "the cooldown has begun")
+        screen("X5 cooldown")
         app.activate()
         shows("Cooldown")
-    }
-
-    func testTheRoutineOnTheLockScreen() {
-        launch("-island", "-running", "-dark")
-        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 15))
-        XCUIDevice.shared.press(.home)
-        lock()
-        screen("X5 locked")
     }
 
     /// Nobody touches the iPhone and the app sleeps, while one task follows the other.
@@ -2568,7 +2579,8 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 15))
         XCUIDevice.shared.press(.home)
         lock()
-        for (name, moment) in [("Y1 first task", 0.0), ("Y2 its time is up", 36), ("Y3 second task", 62), ("Y4 third task", 112), ("Y5 all over", 142)] {
+        allowIsland()
+        for (name, moment) in [("Y1 first task", 0.0), ("Y2 its time is up", 78), ("Y3 second task", 115), ("Y4 third task", 170), ("Y5 all over", 225)] {
             let left = moment - Date.now.timeIntervalSince(begin)
             if left > 0 { Thread.sleep(forTimeInterval: left) }
             screen(name)
