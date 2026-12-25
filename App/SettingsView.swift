@@ -211,12 +211,13 @@ private struct AboutPage: View {
 }
 
 struct ShortcutGuide: View {
-    private let steps: [LocalizedStringKey] = [
-        "Open the Shortcuts app and go to **Automation**.",
-        "Tap **+** and choose **Time of Day**.",
-        "Pick your time, choose **Run Immediately**, then continue.",
-        "Search for **Dawnline** and choose **Start routine**."
-    ]
+    private var steps: [LocalizedStringKey] {
+        // Since iOS 27 an automation is a part of a shortcut, and no longer has a page of its own.
+        guard #available(iOS 27, *) else {
+            return ["Open the Shortcuts app and go to **Automation**.", "Tap **+** and choose **Time of Day**.", "Pick your time, choose **Run Immediately**, then continue.", "Search for **Dawnline** and choose **Start routine**."]
+        }
+        return ["Open the Shortcuts app and tap **+**.", "Tap **Automation**, then **Time of Day**.", "Tap **Time** and pick yours.", "Search for **Dawnline** and choose **Start routine**."]
+    }
 
     var body: some View {
         Form {
@@ -233,7 +234,7 @@ struct ShortcutGuide: View {
                     .accessibilityElement(children: .combine)
                 }
             } footer: {
-                Text("If your iPhone is locked at that time, it may not open the app. Keep the start time on as a backup.")
+                Text("Choose Alarm instead of Time of Day to start with your alarm. If your iPhone is locked at that time, it may not open the app. Keep the start time on as a backup.")
             }
             Section { ShortcutsLink().frame(maxWidth: .infinity) }.listRowBackground(Color.clear)
         }
