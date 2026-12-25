@@ -1,7 +1,7 @@
 import SwiftUI
 import DawnlineCore
 
-/// The three tabs, the bin and the plus. Your comet carries the highlight from tab to tab.
+/// The four tabs, the bin and the plus. Your comet carries the highlight from tab to tab.
 struct BottomBar: View {
     @Environment(AppModel.self) private var model
     @Environment(\.corners) private var corners
@@ -26,8 +26,8 @@ struct BottomBar: View {
     private var crystal: Crystal { model.data.journey.flying }
 
     private var places: CometJump.Places {
-        let tabs = Double(tabsWidth), bar = Double(barWidth), tab = (tabs - 8) / 3
-        return CometJump.Places(tabs: [0.5, 1.5, 2.5].map { 4 + tab * $0 }, tabWidth: tab, bar: 0...tabs, plus: (bar - 62)...bar)
+        let count = AppModel.Page.allCases.count, tabs = Double(tabsWidth), bar = Double(barWidth), tab = (tabs - 8) / Double(count)
+        return CometJump.Places(tabs: (0..<count).map { 4 + tab * (Double($0) + 0.5) }, tabWidth: tab, bar: 0...tabs, plus: (bar - 62)...bar)
     }
 
     var body: some View {
@@ -87,6 +87,7 @@ struct BottomBar: View {
             HStack(spacing: 0) {
                 item(.routine, "Routine", jump) { Image(systemName: "sun.horizon.fill") }
                 item(.todo, "To-do", jump) { Image(systemName: "checklist") }
+                item(.quick, "Quick", jump) { Image(systemName: QuickTask.symbol) }
                 item(.journey, "Journey", jump) { CometGlyph().stroke(style: StrokeStyle(lineWidth: 2.2, lineCap: .round)).frame(width: 24, height: 21) }
             }
             .background { if !isCalm { TabHighlight(jump: jump) } }
@@ -94,11 +95,11 @@ struct BottomBar: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tabsWidth = $0 }
             .onGlass(in: .capsule)
             .offset(y: jump.barLift)
-            // Three tabs, the bin and the plus have to fit on the smallest iPhone.
+            // Four tabs, the bin and the plus have to fit on the smallest iPhone.
             .layoutPriority(1)
-            Spacer(minLength: 8)
+            Spacer(minLength: 6)
             BinButton()
-            Spacer(minLength: 8)
+            Spacer(minLength: 6)
             plus.offset(y: jump.plusLift)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
@@ -111,8 +112,18 @@ struct BottomBar: View {
         }
     }
 
+    /// What the plus adds on this page.
+    private var adds: (sheet: AppModel.Sheet, label: LocalizedStringKey) {
+        switch model.page {
+        case .todo: (.newTodo(folder: nil), "Add a to-do")
+        case .quick: (.newQuick(name: nil), "Add a quick task")
+        case .routine, .journey: (.newTask, "Add a task")
+        }
+    }
+
     private var plus: some View {
-        Button { model.sheet = model.page == .todo ? .newTodo(folder: nil) : .newTask } label: {
+        let adds = adds
+        return Button { model.sheet = adds.sheet } label: {
             Image(systemName: "plus")
                 .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(Palette.addInk)
@@ -123,8 +134,8 @@ struct BottomBar: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.press(0.9))
-        .opensPage(model.page == .todo ? "newTodo" : "newTask", radius: CGFloat(corners.square(62).radiusBehind), fill: Palette.add)
-        .accessibilityLabel(model.page == .todo ? "Add a to-do" : "Add a task")
+        .opensPage(adds.sheet.id, radius: CGFloat(corners.square(62).radiusBehind), fill: Palette.add)
+        .accessibilityLabel(adds.label)
         .accessibilityIdentifier("addButton")
     }
 
@@ -137,17 +148,27 @@ struct BottomBar: View {
         } label: {
             VStack(spacing: 1) {
                 icon.font(.system(size: 20, weight: .medium)).frame(height: 24)
-                Text(title).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                Group { if page == .quick { quickName } else { Text(title) } }.font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(isLit ? stage.tabInk(crystal) : Palette.ink)
             .offset(y: jump.lift(of: page.rawValue))
-            .frame(maxWidth: 82, minHeight: 52, maxHeight: 52)
+            .frame(maxWidth: 70, minHeight: 52, maxHeight: 52)
             .background { if isCalm { Capsule().fill(stage.tabFill(crystal)).opacity(on ? 1 : 0) } }
             .contentShape(.rect)
         }
         .buttonStyle(.press(0.94))
+        .accessibilityLabel(title)
         .accessibilityAddTraits(on ? .isSelected : [])
         .sensoryFeedback(.selection, trigger: on)
+    }
+
+    /// While something runs, it says how long the next one still has. So that can be seen from every page.
+    @ViewBuilder private var quickName: some View {
+        if let next = model.quick.first(where: { !model.quickDone.contains($0.id) }) {
+            TimelineView(.periodic(from: next.start, by: 1)) { time in Text(QuickTask.clock(next.remaining(at: time.date))).monospacedDigit() }
+        } else {
+            Text("Quick")
+        }
     }
 
     // MARK: XP that came in
@@ -171,7 +192,7 @@ struct BottomBar: View {
                                                                          removal: .opacity.combined(with: .offset(y: -18))))
                 }
             }
-            .offset(x: places.tabs[2], y: -26)
+            .offset(x: places.tabs[AppModel.Page.journey.rawValue], y: -26)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .task(id: gain) {

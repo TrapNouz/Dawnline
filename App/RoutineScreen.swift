@@ -562,9 +562,9 @@ private struct StartBottom: View {
             if asksForTime || model.notificationsBlocked || water(in: tasks) != nil {
                 VStack(spacing: 12) {
                     if asksForTime {
-                        card("Set a start time", "Be told when your routine starts") { model.sheet = .startTime }.opensPage("startTime").transition(.settle(reduceMotion))
+                        HintCard(title: "Set a start time", text: "Be told when your routine starts") { model.sheet = .startTime }.opensPage("startTime").transition(.settle(reduceMotion))
                     } else if model.notificationsBlocked {
-                        card("Turn on notifications", "They are off, so your start time can't reach you") {
+                        HintCard(title: "Turn on notifications", text: "They are off, so your start time can't reach you") {
                             if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                         }
                         .transition(.settle(reduceMotion))
@@ -580,24 +580,6 @@ private struct StartBottom: View {
         }
         .padding(.bottom, 8)
         .onChange(of: model.isRunning) { isMoving = false }
-    }
-
-    private func card(_ title: String, _ text: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                Badge(symbol: "bell.fill", fill: Tint.orange.fill, ink: Tint.orange.ink)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.body.weight(.medium)).foregroundStyle(Palette.ink)
-                    Text(text).font(.subheadline).foregroundStyle(Palette.soft)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.quietInk).accessibilityHidden(true)
-            }
-            .multilineTextAlignment(.leading)
-            .padding(14)
-            .onCard()
-        }
-        .buttonStyle(.press)
     }
 
     private func list(of tasks: [RoutineTask], canMove: Bool) -> some View {

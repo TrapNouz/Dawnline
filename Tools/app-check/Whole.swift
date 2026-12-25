@@ -3,7 +3,7 @@ import SwiftUI
 import DawnlineCore
 extension String { init(localized s: String) { self = s } }
 extension ClockReading { static var now: ClockReading { ClockReading(date: Date(), uptime: 0, boot: nil) } }
-enum Notifications { static func ask() async -> Bool { false }; static func isBlocked() async -> Bool { false }; static func clearAnswered() async {}; static func replace(_ old: [PlannedNotification]?, with plan: [PlannedNotification]) async {}
+enum Notifications { static func addButtons() {}; static func ask() async -> Bool { false }; static func isBlocked() async -> Bool { false }; static func clearAnswered() async {}; static func replace(_ old: [PlannedNotification]?, with plan: [PlannedNotification]) async {}
     static func isAllowed() async -> Bool { false }; static func send(_ item: PlannedNotification) async throws {} }
 actor AppleCalendar: EventSource { func hasAccess() -> Bool { false }; func askForAccess() async -> Bool { false }; func calendars() -> [CalendarInfo] { [] }; func events(in days: DateInterval, hiding hidden: Set<String>) -> [DayEvent] { [] }
     func write(_ events: [OwnEvent], to id: String?, within days: DateInterval) throws -> String? { nil }; func removeOwn(_ id: String, within days: DateInterval) throws {} }

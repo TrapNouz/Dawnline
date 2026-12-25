@@ -16,8 +16,18 @@ enum Notifications {
         await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
     }
 
-    /// Once the app is open, the ones about the routine have been seen.
-    static func clearAnswered() async { await clear([NotificationPlan.morningPrefix, NotificationPlan.runPrefix]) }
+    /// Once the app is open, the ones about the routine and about quick tasks have been seen.
+    static func clearAnswered() async { await clear([NotificationPlan.morningPrefix, NotificationPlan.runPrefix, NotificationPlan.quickPrefix]) }
+
+    private static let quick = "quick"
+    static let moreTime = "quick.more", isDone = "quick.done"
+
+    /// The buttons under the notification of a quick task. They work without opening the app.
+    static func addButtons() {
+        let more = UNNotificationAction(identifier: moreTime, title: String(localized: "5 more minutes"), icon: UNNotificationActionIcon(systemImageName: "plus"))
+        let done = UNNotificationAction(identifier: isDone, title: String(localized: "Done"), icon: UNNotificationActionIcon(systemImageName: "checkmark"))
+        UNUserNotificationCenter.current().setNotificationCategories([UNNotificationCategory(identifier: quick, actions: [more, done], intentIdentifiers: [])])
+    }
 
     private static func clear(_ prefixes: [String]) async {
         let center = UNUserNotificationCenter.current()
@@ -57,6 +67,7 @@ enum Notifications {
         content.title = item.title
         content.body = item.body
         content.sound = .default
+        if item.id.hasPrefix(NotificationPlan.quickPrefix) { content.categoryIdentifier = quick }
         // Like Calendar's: a start time, a reminder or a forgotten pause should not wait for a summary or the end of a Focus.
         // iOS treats it as a normal one in a build that is signed without that permission.
         let isStep = item.id.hasPrefix(NotificationPlan.runPrefix) && !item.id.hasPrefix(NotificationPlan.pausedPrefix)
@@ -68,16 +79,27 @@ enum Notifications {
 final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        // While the routine is on screen, its changes only make a sound. On the to-do page or under a sheet they would be missed.
-        let isRun = notification.request.identifier.hasPrefix(NotificationPlan.runPrefix)
-        let isSeen = isRun && Thread.isMainThread && MainActor.assumeIsolated { AppModel.shared.page == .routine && AppModel.shared.sheet == nil }
+        // While the routine is on screen, its changes only make a sound. On another page or under a sheet they would be missed. The same goes for quick tasks.
+        let id = notification.request.identifier
+        let page: AppModel.Page? = id.hasPrefix(NotificationPlan.runPrefix) ? .routine : id.hasPrefix(NotificationPlan.quickPrefix) ? .quick : nil
+        let isSeen = page != nil && Thread.isMainThread && MainActor.assumeIsolated { AppModel.shared.page == page && AppModel.shared.sheet == nil }
         completionHandler(isSeen ? [.sound] : [.banner, .list, .sound])
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
-        let id = response.notification.request.identifier
-        Task { @MainActor in AppModel.shared.openNotification(id) }
-        completionHandler()
+        let id = response.notification.request.identifier, button = response.actionIdentifier
+        guard let task = NotificationPlan.quickTask(in: id), [Notifications.moreTime, Notifications.isDone].contains(button) else {
+            Task { @MainActor in AppModel.shared.openNotification(id) }
+            return completionHandler()
+        }
+        let finish = Finish(call: completionHandler)
+        Task { @MainActor in
+            await AppModel.shared.answerQuick(task, wantsMore: button == Notifications.moreTime)
+            finish.call()
+        }
     }
+
+    /// iOS wants to hear when all is done, on the main thread, which is where it is called.
+    private struct Finish: @unchecked Sendable { let call: () -> Void }
 }

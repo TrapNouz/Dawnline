@@ -10,6 +10,7 @@ struct DawnlineApp: App {
 
     init() {
         UNUserNotificationCenter.current().delegate = notifications
+        Notifications.addButtons()
         // Ready before the first editor opens.
         Task.detached(priority: .utility) { IconCatalog.prepare() }
     }
@@ -64,7 +65,7 @@ struct RootView: View {
         .onOpenURL { url in
             if url.isFileURL { return model.openPack(url) }
             guard let place = url.host(), url.scheme == "dawnline" else { return }
-            model.open(place == "todo" ? .todo : .routine)
+            model.open(place == "todo" ? .todo : place == "quick" ? .quick : .routine)
         }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: DispatchQueue.main)) { _ in
             model.storeChanged()
@@ -104,6 +105,8 @@ struct RootView: View {
             case .newList(let folder): TodoEditor(folderID: folder, makesList: true)
             case .editList(let list, let adds): TodoEditor(list: list, addsItem: adds)
             case .editFolder(let folder): TodoEditor(folder: folder)
+            case .newQuick(let name): QuickEditor(name: name ?? "")
+            case .editQuick(let task): QuickEditor(task: task)
             case .bin: BinSheet()
             case .preset(let preset):
                 NavigationStack { PresetPage(preset: preset).toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } } }
@@ -125,7 +128,8 @@ struct RootView: View {
     private func barGround(isDawn: Bool) -> Color {
         switch model.page {
         case .todo where isDawn && model.hasTodos: model.barIsLit ? model.land(scheme).page : DawnColors.nightPage
-        case .todo: Palette.page
+        case .quick where isDawn: DawnColors.nightPage
+        case .todo, .quick: Palette.page
         // The veil lies only on the page.
         case .routine where isDawn && scheme == .dark && model.routineScheme == .light: DawnColors.softGround
         case .routine, .journey: Palette.ground
@@ -137,6 +141,7 @@ struct RootView: View {
         switch model.page {
         case .routine: return standsOnRun ? (model.isEveningRun ? .dark : .light) : model.routineScheme ?? scheme
         case .todo: return model.hasTodos ? (model.barIsLit ? model.land(scheme).scheme : .dark) : scheme
+        case .quick: return .dark
         case .journey: return scheme
         }
     }
@@ -149,6 +154,7 @@ struct RootView: View {
             switch model.page {
             case .routine: RoutineScreen().transition(slide(.routine))
             case .todo: TodoScreen(start: model.todoScroll).transition(slide(.todo))
+            case .quick: QuickScreen().transition(slide(.quick))
             case .journey: JourneyScreen().transition(slide(.journey))
             }
         }
@@ -240,7 +246,7 @@ enum TestSupport {
         let hour = arguments.firstIndex(of: "-hour").flatMap { arguments.dropFirst($0 + 1).first }.flatMap(Int.init) ?? 9
         return calendar.date(bySettingHour: hour, minute: 0, second: 0, of: .now)
     }
-    static var page: AppModel.Page { has("-todo") ? .todo : has("-journey") ? .journey : .routine }
+    static var page: AppModel.Page { has("-todo") ? .todo : has("-quickPage") ? .quick : has("-journey") ? .journey : .routine }
     /// "-level 12" starts there, in the middle of the level.
     static var level: Int? {
         let arguments = ProcessInfo.processInfo.arguments
