@@ -26,9 +26,9 @@ for path in sorted(glob.glob(os.path.join(app, '*.swift'))):
         start = text.index(first)
         end = text.index(last, start)
         text = text[:start] + '\n' * text.count('\n', start, end) + text[end:]
-    # Brings Foundation along on a Mac.
-    text = text.replace('import AppIntents\n', 'import Foundation\n')
-    for module in ('EventKit', 'CoreMotion', 'UserNotifications', 'UniformTypeIdentifiers'):
+    # These bring Foundation along on a Mac.
+    text = text.replace('import AppIntents\n', 'import Foundation\n').replace('import AVFoundation\n', 'import Foundation\n')
+    for module in ('EventKit', 'CoreMotion', 'SoundAnalysis', 'UserNotifications', 'UniformTypeIdentifiers'):
         text = text.replace(f'import {module}\n', '\n')
     text = text.replace(' as CFArray', '.withoutActuallyArray')
     text = text.replace('{ SentTransferredFile(try $0.write()) }', '{ (p: PackFile) in SentTransferredFile(try p.write()) }')

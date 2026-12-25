@@ -94,6 +94,7 @@ extension AppData {
             var copy = RoutineTask(name: task.name, symbol: task.symbol, minutes: task.minutes, kind: task.kind, weekdays: task.weekdays)
             copy.profileID = new == RoutineProfile.mainID ? nil : new
             copy.cooldown = task.cooldown
+            copy.isHandsFree = task.isHandsFree
             return copy
         }
     }

@@ -1079,6 +1079,104 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 15), "a tap must start the routine")
     }
 
+    // MARK: Hands-free
+
+    private func ear(_ text: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'ear' AND label == %@", text)).firstMatch }
+
+    /// In the tests the ear hears nothing for three seconds, then water for nine, and then silence.
+    func testAShowerEndsByItself() {
+        launch("-handsFree", "-dark")
+        app.buttons["start"].tap()
+        XCTAssertTrue(ear("Listening for water").waitForExistence(timeout: 5))
+        XCTAssertTrue(ear("Water is running").waitForExistence(timeout: 10))
+        shot("W1 water is running")
+        XCTAssertTrue(ear("Water is off").waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["notYet"].waitForExistence(timeout: 20), "someone can still say no")
+        XCTAssertTrue(app.buttons["done"].exists, "until then it is not over")
+        shot("W2 it is quiet")
+        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 30), "the cooldown has to start by itself")
+        shows("Cooldown")
+        XCTAssertFalse(app.buttons["confirm"].exists, "it counts as done, and not as a task whose time ran out")
+        XCTAssertFalse(app.descendants(matching: .any)["ear"].firstMatch.exists, "nothing is listened for any more")
+        shot("W3 done by itself")
+    }
+
+    func testBrushingEndsByItself() {
+        launch("-handsFree", "-teeth")
+        app.buttons["start"].tap()
+        XCTAssertTrue(ear("Listening for brushing").waitForExistence(timeout: 5))
+        XCTAssertTrue(ear("You're brushing").waitForExistence(timeout: 10))
+        shot("W8 brushing")
+        XCTAssertTrue(ear("You stopped brushing").waitForExistence(timeout: 20))
+        shot("W9 stopped brushing")
+        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 45))
+    }
+
+    func testNotYetKeepsTheTaskGoing() {
+        launch("-handsFree")
+        app.buttons["start"].tap()
+        let notYet = app.buttons["notYet"], pause = app.buttons["Pause"]
+        XCTAssertTrue(notYet.waitForExistence(timeout: 40))
+        // Paused in the last seconds. While it is paused, nobody listens.
+        pause.tap()
+        XCTAssertTrue(app.buttons["resume"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["ear"].firstMatch.exists)
+        Thread.sleep(forTimeInterval: 8)
+        app.buttons["resume"].tap()
+        XCTAssertTrue(ear("Water is off").waitForExistence(timeout: 5), "whoever comes back is not done yet")
+        XCTAssertFalse(notYet.exists)
+        // The water comes back, and goes off again.
+        XCTAssertTrue(ear("Water is running").waitForExistence(timeout: 10))
+        XCTAssertTrue(notYet.waitForExistence(timeout: 40))
+        shot("W4 it is quiet by day")
+        notYet.tap()
+        XCTAssertTrue(ear("Water is off").waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 5)
+        XCTAssertTrue(app.buttons["done"].exists, "it goes on")
+        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 60), "and still ends by itself")
+    }
+
+    /// Someone locks their iPhone on the way to the shower. iOS would not open the microphone then, so it is open already.
+    func testTheMicrophoneIsReadyBeforeTheShower() {
+        launch("-handsFree", "-before", "-dark")
+        app.buttons["start"].tap()
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["ear"].firstMatch.exists, "stretching makes no sound")
+        app.buttons["done"].tap()
+        XCTAssertTrue(ear("Ready to listen").waitForExistence(timeout: 5))
+        shot("W7 ready before the shower")
+        XCTAssertTrue(ear("Listening for water").waitForExistence(timeout: 15))
+        XCTAssertTrue(ear("Water is running").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 60), "it ends by itself like any other")
+        XCTAssertFalse(app.descendants(matching: .any)["ear"].firstMatch.exists, "getting dressed makes no sound")
+    }
+
+    /// Only a task that can be heard has the switch, and it is off at first.
+    func testMakingATaskHandsFree() {
+        launch("-dark")
+        task("Stretch").tap()
+        XCTAssertTrue(app.buttons["closeTasks"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.switches["handsFree"].firstMatch.exists, "stretching makes no sound")
+        app.buttons["strip Shower"].firstMatch.tap()
+        XCTAssertTrue(toggle("handsFree").waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle("handsFree").value as? String, "0")
+        turnOn("handsFree")
+        shot("W5 hands-free on its card")
+        app.buttons["closeTasks"].tap()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
+        launch("-handsFree", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL")
+        app.buttons["start"].tap()
+        XCTAssertTrue(ear("Water is running").waitForExistence(timeout: 15))
+        shot("W6 water with large text")
+    }
+
+    func testMotionOfAShower() {
+        launch("-handsFree", "-motion")
+        app.buttons["start"].tap()
+        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 60))
+        Thread.sleep(forTimeInterval: 2.5)
+    }
+
     /// What tells the app that someone got up, and how to set it up.
     func testWhenSomeoneGetsUp() {
         func openPage(_ flags: String...) {
