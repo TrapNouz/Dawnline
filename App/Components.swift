@@ -65,6 +65,7 @@ extension View {
 private struct PageOrigin: ViewModifier {
     @Environment(\.pageSpace) private var space
     @Environment(\.corners) private var corners
+    @Environment(\.cardGround) private var ground
     let id: String
     let radius: CGFloat?
     let fill: Color
@@ -74,7 +75,7 @@ private struct PageOrigin: ViewModifier {
             if let space {
                 // Not quite clear: iOS doesn't find an empty view, and lets the page grow out of the middle of the screen.
                 // In the colour of the page, so that nothing of it shows.
-                let radius = radius ?? CGFloat(corners.card().radiusBehind)
+                let radius = radius ?? CGFloat(corners.card().radiusBehind), fill = Palette.card(fill, on: ground)
                 Palette.page.opacity(0.01).matchedTransitionSource(id: id, in: space) { $0.background(fill).clipShape(.rect(cornerRadius: radius)) }
             }
         }
