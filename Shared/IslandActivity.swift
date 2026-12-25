@@ -27,6 +27,7 @@ struct IslandPress: LiveActivityIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        NSLog("ISLAND perform %@", button)
         if let button = IslandButton(rawValue: button) { await Self.handle?(button, subject.flatMap { UUID(uuidString: $0) }) }
         return .result()
     }

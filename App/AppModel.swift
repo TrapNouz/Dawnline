@@ -595,13 +595,17 @@ final class AppModel {
 
     /// A button in the Dynamic Island or on the Lock Screen. The app was only woken for this, so what follows from it has to be done before iOS puts it to sleep again.
     func press(_ button: IslandButton, on subject: UUID?) async {
+        NSLog("ISLAND press %@ begins", button.rawValue)
         let time = ExtraTime()
         tick()
         change { $0.press(button, on: subject, at: .now) }
         followQuick()
+        NSLog("ISLAND press %@ changed", button.rawValue)
         await saveTask?.value
         await syncTask?.value
+        NSLog("ISLAND press %@ saved", button.rawValue)
         await island?.settle()
+        NSLog("ISLAND press %@ settled", button.rawValue)
         time.end()
     }
 

@@ -11,6 +11,7 @@ struct DawnlineApp: App {
     init() {
         UNUserNotificationCenter.current().delegate = notifications
         Notifications.addButtons()
+        NSLog("ISLAND the app starts")
         IslandPress.handle = { await AppModel.shared.press($0, on: $1) }
         if TestSupport.hasIsland { AppModel.shared.island = IslandKeeper() }
         // Ready before the first editor opens.

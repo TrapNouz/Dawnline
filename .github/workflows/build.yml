@@ -165,6 +165,14 @@ jobs:
       - name: Export the screenshots
         if: always()
         run: python3 Tools/test_results.py save Screenshots TestResults.xcresult SecondTry.xcresult
+      - name: What iOS wrote down
+        if: always()
+        run: |
+          mkdir -p Screenshots
+          xcrun simctl spawn "$SIMULATOR" log show --last 25m --info --debug --style compact --predicate 'eventMessage CONTAINS "ISLAND"' > Screenshots/island.txt || true
+          grep "ISLAND" Screenshots/island.txt | cut -c1-220 | tail -200 || true
+          xcrun simctl spawn "$SIMULATOR" log show --last 25m --info --debug --style compact --predicate '(process == "SpringBoard" OR process == "liveactivitiesd" OR process == "chronod" OR process == "linkd" OR process == "runningboardd" OR process == "Dawnline" OR process == "DawnlineWidgets") AND (eventMessage CONTAINS[c] "IslandPress" OR eventMessage CONTAINS[c] "app.dawnline.ios" OR subsystem CONTAINS "appintents")' > Screenshots/system.txt || true
+          wc -l Screenshots/system.txt; gzip -f Screenshots/system.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

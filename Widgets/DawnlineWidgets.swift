@@ -13,12 +13,14 @@ struct IslandWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: IslandActivity.self) { context in
             let face = IslandFace(context.state, isOutdated: context.isStale)
+            let _ = NSLog("ISLAND drawn as a card: %@", String(describing: context.state.kind).prefix(80).description)
             LockCard(face: face)
                 .activityBackgroundTint(Night.card)
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(face.link)
         } dynamicIsland: { context in
             let face = IslandFace(context.state, isOutdated: context.isStale)
+            NSLog("ISLAND drawn beside the camera: %@", String(describing: context.state.kind).prefix(80).description)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) { IslandBadge(face: face, size: 46).padding(.leading, 4) }
                 DynamicIslandExpandedRegion(.trailing) { IslandClock(clock: face.clock, size: 34).padding(.trailing, 4) }

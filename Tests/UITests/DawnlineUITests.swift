@@ -2572,6 +2572,39 @@ final class DawnlineUITests: XCTestCase {
         shows("Cooldown")
     }
 
+    /// A trial: how long every press takes, on the Lock Screen and in the open island.
+    func testHowLongAPressTakes() {
+        launch("-island", "-running", "-dark")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 15))
+        XCUIDevice.shared.press(.home)
+        lock()
+        allowIsland()
+        func press(_ name: String, until next: String) {
+            let button = board.buttons[name].firstMatch
+            guard button.waitForExistence(timeout: 30) else { return print("PRESS \(name) is not there") }
+            let begin = Date.now
+            print("PRESS \(name) at \(begin)")
+            button.tap()
+            let isThere = board.buttons[next].firstMatch.waitForExistence(timeout: 120)
+            print("PRESS \(name): \(next) \(isThere) after \(Date.now.timeIntervalSince(begin))")
+        }
+        press("Pause", until: "Go on")
+        press("Go on", until: "Pause")
+        press("Pause", until: "Go on")
+        press("Go on", until: "Pause")
+        press("Done", until: "Start now")
+        press("Start now", until: "Pause")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 4)
+        openIsland()
+        press("Pause", until: "Go on")
+        if !board.buttons["Go on"].firstMatch.exists { openIsland() }
+        press("Go on", until: "Pause")
+        if !board.buttons["Done"].firstMatch.exists { openIsland() }
+        press("Done", until: "Start now")
+        screen("Z1 after all of it")
+    }
+
     /// Nobody touches the iPhone and the app sleeps, while one task follows the other.
     func testTheLockScreenGoesOnWithoutTheApp() {
         let begin = Date.now

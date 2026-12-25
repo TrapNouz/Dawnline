@@ -56,7 +56,9 @@ final class IslandKeeper {
         }
         for old in live where old.id != going.first?.id { await old.end(nil, dismissalPolicy: .immediate) }
         if let first = going.first {
+            NSLog("ISLAND update begins, state %@", String(describing: first.activityState))
             await first.update(content)
+            NSLog("ISLAND update over")
             return .there
         }
         if isThere { return .wiped }
