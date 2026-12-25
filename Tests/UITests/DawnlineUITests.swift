@@ -2502,6 +2502,63 @@ final class DawnlineUITests: XCTestCase {
         shot("77 folders hidden")
     }
 
+    // MARK: Dynamic Island and Lock Screen
+
+    private var board: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.springboard") }
+
+    /// All of the screen, with what iOS shows on top of the app.
+    private func screen(_ name: String) {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
+    private func openIsland() {
+        board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.2)
+        Thread.sleep(forTimeInterval: 1.2)
+    }
+
+    /// Off, and on again: then the Lock Screen is there.
+    private func lock() {
+        let button = NSSelectorFromString("pressLockButton")
+        XCUIDevice.shared.perform(button)
+        Thread.sleep(forTimeInterval: 2)
+        XCUIDevice.shared.perform(button)
+        Thread.sleep(forTimeInterval: 2)
+    }
+
+    /// Someone leaves the app in the middle of the routine, and goes on without opening it.
+    func testTheRoutineInTheDynamicIsland() {
+        launch("-island", "-running", "-dark")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 15))
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        screen("X1 beside the camera")
+        openIsland()
+        screen("X2 opened")
+        let pause = board.buttons["Pause"].firstMatch
+        XCTAssertTrue(pause.waitForExistence(timeout: 5))
+        pause.tap()
+        XCTAssertTrue(board.buttons["Go on"].firstMatch.waitForExistence(timeout: 20), "paused without opening the app")
+        screen("X3 paused")
+        board.buttons["Go on"].firstMatch.tap()
+        XCTAssertTrue(board.buttons["Done"].firstMatch.waitForExistence(timeout: 20))
+        board.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(board.buttons["Start now"].firstMatch.waitForExistence(timeout: 20), "the cooldown has begun")
+        screen("X4 cooldown")
+        app.activate()
+        shows("Cooldown")
+    }
+
+    func testTheRoutineOnTheLockScreen() {
+        launch("-island", "-running", "-dark")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 15))
+        XCUIDevice.shared.press(.home)
+        lock()
+        screen("X5 locked")
+    }
+
     // MARK: Taking the time of a task
 
     /// Someone chooses a task, does it, and keeps the time it had.

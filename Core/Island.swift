@@ -37,12 +37,14 @@ public struct Island: Codable, Hashable, Sendable {
         public var name: String
         public var symbol: String
         public var isWater = false
+        /// A cooldown.
+        public var isRest = false
         public var start: Date
         public var end: Date
 
         /// The whole island has to fit into 4 KB, so a long name is cut.
-        init(name: String, symbol: String, isWater: Bool = false, start: Date, end: Date) {
-            (self.name, self.symbol, self.isWater, self.start, self.end) = (name.count > 40 ? name.prefix(39) + "…" : name, symbol, isWater, start, max(start, end))
+        public init(name: String, symbol: String, isWater: Bool = false, isRest: Bool = false, start: Date, end: Date) {
+            (self.name, self.symbol, self.isWater, self.isRest, self.start, self.end) = (name.count > 40 ? name.prefix(39) + "…" : name, symbol, isWater, isRest, start, max(start, end))
         }
     }
 
@@ -139,7 +141,7 @@ extension Island {
     init(_ run: RoutineRun) {
         let task = run.current, kind: Kind = run.pausedAt.map { .paused(since: $0) } ?? (run.isResting ? .cooldown : .task)
         self.kind = kind
-        now = run.isResting ? Step(name: "Cooldown", symbol: "cup.and.saucer.fill", start: run.startedAt, end: run.endsAt) : Step(task, start: run.startedAt, end: run.endsAt)
+        now = run.isResting ? Step(name: "Cooldown", symbol: "cup.and.saucer.fill", isRest: true, start: run.startedAt, end: run.endsAt) : Step(task, start: run.startedAt, end: run.endsAt)
         later = run.upcoming.prefix(Self.most).map { Step($0.task, start: $0.start, end: $0.start.addingTimeInterval($0.task.duration)) }
         before = run.index + (run.isResting ? 1 : 0)
     }

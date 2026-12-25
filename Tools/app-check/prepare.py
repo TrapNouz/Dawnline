@@ -16,7 +16,7 @@ CUTS = {
 os.makedirs(to, exist_ok=True)
 for old in glob.glob(os.path.join(to, '*.swift')):
     os.remove(old)
-for path in sorted(glob.glob(os.path.join(app, '*.swift')) + glob.glob(os.path.join(app, '..', 'Shared', '*.swift'))):
+for path in sorted(glob.glob(os.path.join(app, '*.swift')) + [f for part in ('Shared', 'Widgets') for f in glob.glob(os.path.join(app, '..', part, '*.swift'))]):
     name = os.path.basename(path)
     if name in SKIP:
         continue
@@ -26,9 +26,12 @@ for path in sorted(glob.glob(os.path.join(app, '*.swift')) + glob.glob(os.path.j
         start = text.index(first)
         end = text.index(last, start)
         text = text[:start] + '\n' * text.count('\n', start, end) + text[end:]
+    # The widgets are a program of their own. Here they are checked together with the app, which can only start in one place.
+    if name == 'DawnlineWidgets.swift':
+        text = text.replace('@main\n', '\n')
     # These bring Foundation along on a Mac.
     text = text.replace('import AppIntents\n', 'import Foundation\n').replace('import AVFoundation\n', 'import Foundation\n')
-    for module in ('EventKit', 'CoreMotion', 'SoundAnalysis', 'UserNotifications', 'UniformTypeIdentifiers', 'ActivityKit'):
+    for module in ('EventKit', 'CoreMotion', 'SoundAnalysis', 'UserNotifications', 'UniformTypeIdentifiers', 'ActivityKit', 'WidgetKit'):
         text = text.replace(f'import {module}\n', '\n')
     text = text.replace(' as CFArray', '.withoutActuallyArray')
     text = text.replace('{ SentTransferredFile(try $0.write()) }', '{ (p: PackFile) in SentTransferredFile(try p.write()) }')

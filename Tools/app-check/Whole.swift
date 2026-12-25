@@ -57,6 +57,19 @@ final class Activity<A: ActivityAttributes>: Identifiable { let id = ""; var act
     static func request(attributes: A, content: ActivityContent<A.ContentState>, pushType: PushType? = nil) throws -> Activity<A> { fatalError() }
     func update(_ c: ActivityContent<A.ContentState>) async {}; func end(_ c: ActivityContent<A.ContentState>?, dismissalPolicy: ActivityUIDismissalPolicy = .default) async {} }
 final class ActivityAuthorizationInfo { init() {}; var areActivitiesEnabled: Bool { true } }
+@MainActor protocol WidgetConfiguration {}
+@MainActor protocol Widget { associatedtype Body: WidgetConfiguration; init(); @MainActor var body: Body { get } }
+@MainActor protocol WidgetBundle { associatedtype Body; init(); @MainActor var body: Body { get } }
+struct ActivityViewContext<A: ActivityAttributes> { let state: A.ContentState; let attributes: A; let isStale: Bool }
+struct ActivityConfiguration<A: ActivityAttributes>: WidgetConfiguration { init<V: View>(for: A.Type, @ViewBuilder content: @escaping (ActivityViewContext<A>) -> V, dynamicIsland: @escaping (ActivityViewContext<A>) -> DynamicIsland) {} }
+struct DynamicIslandExpandedRegionPosition { static let leading = Self(), trailing = Self(), center = Self(), bottom = Self() }
+struct DynamicIslandExpandedRegion<C: View> { init(_ p: DynamicIslandExpandedRegionPosition, priority: Double = 0, @ViewBuilder content: () -> C) {} }
+@resultBuilder enum IslandRegions { static func buildBlock<A, B, C, D>(_ a: DynamicIslandExpandedRegion<A>, _ b: DynamicIslandExpandedRegion<B>, _ c: DynamicIslandExpandedRegion<C>, _ d: DynamicIslandExpandedRegion<D>) -> Int { 0 } }
+@MainActor struct DynamicIsland { init<L: View, T: View, M: View>(@IslandRegions expanded: @escaping () -> Int, @ViewBuilder compactLeading: @escaping () -> L, @ViewBuilder compactTrailing: @escaping () -> T, @ViewBuilder minimal: @escaping () -> M) {}
+    func widgetURL(_ u: URL?) -> Self { self }; func keylineTint(_ c: Color?) -> Self { self } }
+extension View { func activityBackgroundTint(_ c: Color?) -> some View { EmptyView() }; func activitySystemActionForegroundColor(_ c: Color?) -> some View { EmptyView() }; func widgetURL(_ u: URL?) -> some View { EmptyView() } }
+extension Text { init(timerInterval: ClosedRange<Date>, pauseTime: Date? = nil, countsDown: Bool = true, showsHours: Bool = true) { self.init("") } }
+extension Button { init<I: AppIntent>(intent: I, @ViewBuilder label: () -> L) { fatalError() } }
 enum CMAuthorizationStatus { case notDetermined, restricted, denied, authorized }
 final class CMPedometerData { var numberOfSteps: NSNumber { 0 } }
 final class CMPedometer { static func isStepCountingAvailable() -> Bool { false }; static func authorizationStatus() -> CMAuthorizationStatus { .denied }; func queryPedometerData(from: Date, to: Date, withHandler: @escaping (CMPedometerData?, (any Error)?) -> Void) {} }
