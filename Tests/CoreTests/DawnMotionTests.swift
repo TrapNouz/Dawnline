@@ -204,6 +204,27 @@ private func tasks(_ minutes: [Int]) -> [RoutineTask] { minutes.enumerated().map
         }
     }
 
+    /// The first picture takes half a second, and one in the middle more than a second. All of it is still seen, only later.
+    @Test func aSlowPictureSkipsNothing() throws {
+        let run = try #require(RoutineRun(tasks: tasks([1, 2]), now: start)), clock = DawnClock()
+        var motion = DawnMotion(run: nil), real = start, tops: [Double] = []
+        motion.follow(run, in: frame, at: clock.start(at: real))
+        for step in 0..<110 {
+            real += step == 0 ? 0.5 : step == 20 ? 1.2 : 1.0 / 60
+            tops.append(motion.pose(at: clock.picture(at: real), in: frame).top)
+        }
+        #expect(tops[0] < 100, "the night is still at the top: \(tops[0])")
+        #expect(zip(tops, tops.dropFirst()).allSatisfy { abs($0 - $1) < 130 }, "it never leaves out a large piece")
+        #expect(abs(clock.lag - 0.45 - 1.15) < 0.001)
+        #expect(clock.time(real) == real - clock.lag)
+        clock.rest()
+        #expect(clock.lag == 0 && clock.picture(at: real + 9) == real + 9, "at rest it is the real time")
+        // Quick pictures make no difference, and one that is asked for twice does not either.
+        let quick = DawnClock(), begin = quick.start(at: start)
+        #expect(begin == start)
+        for step in 1...60 { for _ in 0..<2 { #expect(quick.picture(at: start + Double(step) / 60) == start + Double(step) / 60) } }
+    }
+
     /// In the introduction the line goes from page to page. Sent on before it is there, it goes on from where it is.
     @Test func theLineGlidesFromPageToPage() {
         let low = DawnGlide.Place(top: 700, sun: 0.1), high = DawnGlide.Place(top: 300, sun: 0.9), top = DawnGlide.Place(top: -160, sun: 0.9)

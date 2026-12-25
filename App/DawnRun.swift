@@ -16,6 +16,7 @@ struct DawnRunPage: View {
     let isEvening: Bool
     /// What is on the page, and everything that moves on it.
     @State private var motion: DawnMotion
+    @State private var clock = DawnClock()
     /// Counts the suns that have landed.
     @State private var landings = 0
     /// Where the drops of a water task are, from the top of the screen.
@@ -45,19 +46,18 @@ struct DawnRunPage: View {
             .onChange(of: run) { _, new in
                 // The words and the buttons change softly. The light has a pace of its own.
                 withAnimation(.smooth(duration: 0.4)) {
-                    if isCalm { motion = DawnMotion(run: new) } else { motion.follow(new, isDone: isDone, in: frame, at: .now) }
+                    if isCalm { motion = DawnMotion(run: new) } else { motion.follow(new, isDone: isDone, in: frame, at: clock.start(at: .now)) }
                 }
             }
         }
         .task(id: motion.movedAt) {
-            guard motion.movedAt != nil else { return }
-            try? await Task.sleep(for: .seconds(DawnMotion.length))
-            if !Task.isCancelled { motion.rest() }
+            guard let moved = motion.movedAt, await clock.waits(until: moved + DawnMotion.length) else { return }
+            motion.rest()
+            clock.rest()
         }
         .task(id: motion.landsAt) {
-            guard let lands = motion.landsAt else { return }
-            try? await Task.sleep(for: .seconds(max(0, lands.timeIntervalSinceNow)))
-            if !Task.isCancelled { landings += 1 }
+            guard let lands = motion.landsAt, await clock.waits(until: lands) else { return }
+            landings += 1
         }
         // It can be felt when the sun lands.
         .sensoryFeedback(.success, trigger: landings)
@@ -72,7 +72,7 @@ struct DawnRunPage: View {
             Color.black.opacity(0.001).ignoresSafeArea()
             TimelineView(.animation(minimumInterval: pace, paused: isStill)) { time in
                 // While nothing moves, the timeline stands still and its date is an old one.
-                picture(run, frame, at: isStill ? .now : time.date)
+                picture(run, frame, at: isStill ? .now : isMoving && !isCalm ? clock.picture(at: time.date) : time.date)
             }
             .inside(frame)
         }
@@ -130,6 +130,18 @@ private extension View {
     /// What changes with every picture must not be animated on top of that.
     func still() -> some View { transaction { $0.animation = nil } }
     func shows(_ part: Double) -> some View { animation(nil) { $0.opacity(part) } }
+}
+
+private extension DawnClock {
+    /// Until it is that late on this clock, which can fall behind. False when something else came first.
+    @MainActor func waits(until date: Date) async -> Bool {
+        while !Task.isCancelled {
+            let left = date.timeIntervalSince(time(.now))
+            guard left > 0 else { return true }
+            try? await Task.sleep(for: .seconds(left))
+        }
+        return false
+    }
 }
 
 extension DawnFrame {
@@ -325,6 +337,7 @@ struct GlidingDawn: View {
     let isSoft: Bool
     let isCalm: Bool
     @State private var glide: DawnGlide
+    @State private var clock = DawnClock()
     @State private var isMoving = false
 
     init(place: DawnGlide.Place, isSoft: Bool, isCalm: Bool) {
@@ -338,7 +351,7 @@ struct GlidingDawn: View {
         GeometryReader { geo in
             let arc = DawnArc(width: Double(geo.size.width))
             TimelineView(.animation(paused: !isMoving)) { time in
-                let now = glide.place(at: isMoving ? time.date : .distantFuture), x = 34 + now.sun * (arc.width - 68)
+                let now = glide.place(at: isMoving ? clock.picture(at: time.date) : .distantFuture), x = 34 + now.sun * (arc.width - 68)
                 ZStack {
                     DawnScene(top: now.top, here: 1, sun: Spot(x, arc.y(at: x, top: now.top) - 5), up: 1, glow: 0.78, flash: 0, promise: 0, isEvening: false, isSoft: isSoft)
                     DawnStars(top: now.top, isBelow: false, seconds: 0)
@@ -347,13 +360,14 @@ struct GlidingDawn: View {
         }
         .onChange(of: place) { _, new in
             guard !isCalm else { return glide = DawnGlide(to: new) }
-            glide = DawnGlide(from: glide.place(at: .now), to: new, since: .now)
+            let now = clock.start(at: .now)
+            glide = DawnGlide(from: glide.place(at: now), to: new, since: now)
             isMoving = true
         }
         .task(id: glide) {
-            guard isMoving else { return }
-            try? await Task.sleep(for: .seconds(DawnGlide.length))
-            if !Task.isCancelled { isMoving = false }
+            guard isMoving, await clock.waits(until: glide.endsAt) else { return }
+            isMoving = false
+            clock.rest()
         }
         .accessibilityHidden(true)
     }

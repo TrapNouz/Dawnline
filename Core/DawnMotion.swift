@@ -71,6 +71,9 @@ public struct DawnGlide: Equatable, Sendable {
         self.since = since
     }
 
+    /// When it has come to rest.
+    public var endsAt: Date { since + Self.length }
+
     public func place(at now: Date) -> Place {
         let part = DawnMotion.settle(now.timeIntervalSince(since), over: 1.05)
         return Place(top: mix(from.top, to.top, part), sun: mix(from.sun, to.sun, part))
@@ -292,5 +295,40 @@ public struct DawnMotion: Equatable, Sendable {
     private func glow(at now: Date) -> Double {
         let goal = run?.isPaused == true ? 0.45 : 0.72
         return dim.map { mix($0.glow, goal, easeBoth(now.timeIntervalSince($0.since) / 0.5)) } ?? goal
+    }
+}
+
+/// The time for everything that moves on the page. When one picture takes long, it waits for it, instead of skipping what should have been seen.
+public final class DawnClock {
+    /// The most that may pass from one picture to the next.
+    public static let step = 0.05
+    /// How far it is behind the real time.
+    public private(set) var lag = 0.0
+    private var last: Date?
+
+    public init() {}
+
+    /// The same moment on this clock.
+    public func time(_ real: Date) -> Date { real.addingTimeInterval(-lag) }
+
+    /// Something is set off. Nothing has been seen of it yet, so the first picture shows its beginning, however late it comes.
+    public func start(at real: Date) -> Date {
+        if last == nil { last = real }
+        return time(real)
+    }
+
+    /// A picture is about to be drawn.
+    public func picture(at real: Date) -> Date {
+        if let last {
+            lag += max(0, real.timeIntervalSince(last) - Self.step)
+            self.last = max(last, real)
+        }
+        return time(real)
+    }
+
+    /// Nothing moves any more, so it shows the real time again.
+    public func rest() {
+        lag = 0
+        last = nil
     }
 }
