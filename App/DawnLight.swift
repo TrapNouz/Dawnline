@@ -232,7 +232,7 @@ private struct EdgePicture: View {
 }
 
 /// The first time a new kind of shape is drawn, iOS has to get ready for it, and everything that moves stops for that long.
-/// So each kind is drawn once behind the first page, right after the app opened and while nothing moves. The first sun then does not stop in the air.
+/// So each kind is drawn once behind the first page, right after the app opened and while nothing moves. The first night then falls without a stop, and the first sun does not stop in the air.
 struct DrawingWarmUp: View {
     /// Seconds until nothing moves any more.
     let wait: Double
@@ -241,11 +241,17 @@ struct DrawingWarmUp: View {
     var body: some View {
         ZStack {
             if isOn {
-                Canvas { context, _ in
-                    let leap = SunLeap(from: Spot(40, 100), to: Spot(110, 100))
-                    for time in [0.4, SunLeap.landing + 0.12] { context.paint(leap.marks(at: time)) }
-                    context.paint(SunRise.marks(at: 0.5, around: Spot(110, 100)))
-                    context.paintSun(at: Spot(110, 100), radius: SunLeap.size)
+                ZStack {
+                    // Night over the land, words that the line cuts through, and a sun that jumps.
+                    DawnScene(top: 110, here: 1, sun: Spot(110, 104), up: 1, glow: 1, flash: 0, promise: 0.5, isEvening: false, isSoft: false)
+                    DawnStars(top: 110, isBelow: false, seconds: 0)
+                    BigNumber(text: "0:00", size: 80).foregroundStyle(.white).shadow(color: .black.opacity(0.4), radius: 5).mask { DawnCut(top: 50, isBelow: false) }.opacity(0.9)
+                    Canvas { context, _ in
+                        let leap = SunLeap(from: Spot(40, 100), to: Spot(110, 100))
+                        for time in [0.4, SunLeap.landing + 0.12] { context.paint(leap.marks(at: time)) }
+                        context.paint(SunRise.marks(at: 0.5, around: Spot(110, 100)))
+                        context.paintSun(at: Spot(110, 100), radius: SunLeap.size)
+                    }
                 }
                 .frame(width: 220, height: 200)
             }
