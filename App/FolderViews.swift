@@ -151,6 +151,7 @@ private struct FolderFrame: View {
 struct FolderTag: View {
     @Environment(AppModel.self) private var model
     @Environment(\.corners) private var corners
+    @Environment(\.colorScheme) private var scheme
     /// The folder it is in.
     let id: UUID?
     /// Lies outside of its folder, and says which one that is even when the tags are switched off.
@@ -167,7 +168,8 @@ struct FolderTag: View {
             .foregroundStyle(folder?.tint.ink ?? Palette.soft)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(folder?.tint.fill ?? Palette.ink.opacity(0.09), in: CornerShape(corners.button(height: 21)))
+            // In the dark it is a glow of its own colour. The usual dark fill would melt into the lighter rows of Upcoming.
+            .background(folder.map { scheme == .dark ? $0.tint.ink.opacity(0.17) : $0.tint.fill } ?? Palette.ink.opacity(0.09), in: CornerShape(corners.button(height: 21)))
         }
     }
 }
