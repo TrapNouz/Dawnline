@@ -50,6 +50,19 @@ extension TestSupport {
             add("Pack the bags", "suitcase.fill", .green, in: trip, after: 3)
             add("Find the passport", "magnifyingglass", .orange, in: trip, after: nil)
         }
+        // Folders with a bit of everything: tasks, a list that is still empty, something for later, and nothing at all.
+        if arguments.contains("-sorted") {
+            let personal = TodoFolder(name: "Personal", symbol: "person.fill", tint: .orange)
+            data.folders = [personal, TodoFolder(name: "Work", symbol: "briefcase.fill", tint: .orange, isOpen: false), TodoFolder(name: "Travel", symbol: "suitcase.fill", tint: .gray)]
+            data.todos.removeAll { $0.title != "Call the dentist" && $0.title != "Return the parcel" }
+            data.todos.append(TodoItem(title: "Renew the passport", symbol: "person.text.rectangle.fill", tint: .violet, due: calendar.date(byAdding: .day, value: 83, to: today)))
+            data.lists = [TodoList(name: "Groceries", symbol: "cart.fill", tint: .orange),
+                          TodoList(name: "Movies to watch", symbol: "film.fill", tint: .pink, entries: [ListEntry(title: "Interstellar", isDone: true), ListEntry(title: "Inside Out"), ListEntry(title: "The Martian")])]
+            for index in data.todos.indices { data.todos[index].folderID = personal.id }
+            data.lists[0].folderID = personal.id
+            data.todos.append(TodoItem(title: "Water the plants", symbol: "leaf.fill", tint: .green, due: today))
+            data.todos.append(TodoItem(title: "Book the train", symbol: "tram.fill", tint: .violet, due: calendar.date(byAdding: .day, value: 1, to: today)))
+        }
         // Someone who plans a lot: ten folders, sixty to-dos for later.
         if arguments.contains("-busy") {
             let symbols = ["person.fill", "briefcase.fill", "suitcase.fill", "house.fill", "heart.fill", "book.fill", "car.fill", "gift.fill", "leaf.fill", "music.note"]

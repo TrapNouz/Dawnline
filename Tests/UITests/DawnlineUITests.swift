@@ -71,6 +71,9 @@ final class DawnlineUITests: XCTestCase {
     }
 
     private func folder(_ name: String) -> XCUIElement { app.descendants(matching: .any)["folder \(name)"].firstMatch }
+    private func list(_ name: String) -> XCUIElement { app.buttons["list \(name)"].firstMatch }
+    /// The title of a part of the to-do page, or the small one in a folder.
+    private func title(_ part: String, inFolder: Bool = false) -> XCUIElement { app.descendants(matching: .any)["\(inFolder ? "inside" : "title") \(part)"].firstMatch }
 
     private func toggle(_ identifier: String) -> XCUIElement {
         let row = app.switches[identifier].firstMatch
@@ -651,7 +654,7 @@ final class DawnlineUITests: XCTestCase {
     /// What is ticked goes down into the light, the last one first, and comes back when it is unticked.
     func testTickedTodosLieInTheLight() {
         launch("-todo")
-        let list = app.staticTexts["Groceries"].firstMatch
+        let list = list("Groceries")
         XCTAssertLessThan(rest(done("Return the parcel")), rest(list), "what is to be done is above the lists")
         done("Return the parcel").tap()
         XCTAssertTrue(undone("Return the parcel").waitForExistence(timeout: 5))
@@ -826,7 +829,7 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["look classic"].isSelected)
         app.navigationBars["Light and glass"].buttons["Done"].tap()
         app.buttons["To-do"].tap()
-        let list = app.staticTexts["Groceries"].firstMatch
+        let list = list("Groceries")
         done("Return the parcel").tap()
         XCTAssertTrue(undone("Return the parcel").waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
@@ -976,8 +979,8 @@ final class DawnlineUITests: XCTestCase {
         shot("12 new list")
         app.buttons["save"].tap()
         app.swipeUp()
-        shows("Packing")
-        shows("0 of 1")
+        XCTAssertTrue(list("Packing").waitForExistence(timeout: 5))
+        XCTAssertEqual(list("Packing").value as? String, "List, 0 of 1 done, open")
     }
 
     func testAListThatRemovesWhatIsDone() {
@@ -999,12 +1002,12 @@ final class DawnlineUITests: XCTestCase {
         let chicken = app.buttons["Chicken"]
         XCTAssertTrue(chicken.waitForExistence(timeout: 5))
         reach(chicken)
-        shows("2 left")
+        XCTAssertEqual(list("Shopping").value as? String, "List, 2 left, open")
         chicken.tap()
         XCTAssertTrue(chicken.waitForNonExistence(timeout: 10), "a ticked item must leave this list")
         shot("81 item gone")
         XCTAssertTrue(app.buttons["Rice"].waitForExistence(timeout: 5), "only the ticked item may leave")
-        shows("1 left")
+        XCTAssertEqual(list("Shopping").value as? String, "List, 1 left, open")
         XCTAssertFalse(chicken.exists)
         // The other list keeps its ticked items.
         XCTAssertTrue(app.buttons["Oat milk"].exists)
@@ -1361,7 +1364,7 @@ final class DawnlineUITests: XCTestCase {
 
     func testTheTodoPageStaysWhereItWas() {
         launch("-todo", "-upcoming")
-        let list = app.staticTexts["Groceries"].firstMatch
+        let list = list("Groceries")
         XCTAssertTrue(list.waitForExistence(timeout: 10))
         let top = list.frame.minY
         app.swipeUp()
@@ -1438,7 +1441,7 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["List"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 1)
         // The page behind has a button with the same name.
-        app.segmentedControls.firstMatch.buttons["To-do"].tap()
+        app.segmentedControls.firstMatch.buttons["Task"].tap()
         Thread.sleep(forTimeInterval: 1)
         app.swipeUp()
         toggle("dateToggle").tap()
@@ -1472,11 +1475,10 @@ final class DawnlineUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         folder("Personal").tap()
         Thread.sleep(forTimeInterval: 1.5)
-        for place in ["Personal", nil] {
-            let later = upcoming(place)
-            reach(later)
+        for opener in [list("Groceries"), upcoming()] {
+            reach(opener)
             for _ in 0..<2 {
-                later.tap()
+                opener.tap()
                 Thread.sleep(forTimeInterval: 1.5)
             }
         }
@@ -1760,7 +1762,7 @@ final class DawnlineUITests: XCTestCase {
         folder("Home").tap()
         shows("Fix the lamp")
         // It opened near the end of the page. So the page moves up, and what is in it does not stay behind the tab bar.
-        let list = app.staticTexts["Groceries"].firstMatch, height = app.frame.height
+        let list = list("Groceries"), height = app.frame.height
         XCTAssertTrue(list.waitForExistence(timeout: 5))
         for _ in 0..<10 where list.frame.midY > height * 0.75 { Thread.sleep(forTimeInterval: 0.3) }
         XCTAssertLessThan(list.frame.midY, height * 0.75, "the page does not move up for what was opened")
@@ -1777,8 +1779,9 @@ final class DawnlineUITests: XCTestCase {
         shot("34 new folder")
         app.buttons["save"].tap()
         folder("Home").tap()
-        XCTAssertTrue(app.buttons["Add to Groceries"].waitForExistence(timeout: 5))
-        app.buttons["Add to Groceries"].tap()
+        XCTAssertTrue(app.buttons["Add a task to Groceries"].waitForExistence(timeout: 5))
+        reach(app.buttons["Add a task to Groceries"])
+        app.buttons["Add a task to Groceries"].tap()
         typeName("Buy eggs")
         app.buttons["save"].tap()
         shows("Buy eggs")
@@ -2216,37 +2219,98 @@ final class DawnlineUITests: XCTestCase {
         return formatter.string(from: Calendar.current.date(byAdding: .day, value: days, to: .now) ?? .now)
     }
 
+    /// In a folder and on the page, everything stands under a title that says what it is. A list looks like one, even when it is empty.
+    func testEverythingHasItsPlace() {
+        launch("-todo", "-sorted", "-corners", "round", "-dark")
+        let groceries = list("Groceries"), parcel = app.staticTexts["Return the parcel"].firstMatch
+        XCTAssertTrue(groceries.waitForExistence(timeout: 10))
+        XCTAssertEqual(groceries.value as? String, "Empty list, open")
+        XCTAssertLessThan(title("today").frame.maxY, title("folders").frame.minY)
+        XCTAssertLessThan(title("today", inFolder: true).frame.maxY, parcel.frame.minY)
+        XCTAssertLessThan(parcel.frame.maxY, title("lists", inFolder: true).frame.minY)
+        XCTAssertLessThan(title("lists", inFolder: true).frame.maxY, groceries.frame.midY)
+        shot("O1 sorted")
+
+        // It closes and opens like a folder.
+        let add = app.buttons["Add an item to Groceries"]
+        groceries.tap()
+        XCTAssertTrue(add.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(groceries.value as? String, "Empty list, closed")
+        groceries.tap()
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        // Whoever adds an item can type right away.
+        reach(add)
+        add.tap()
+        XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        app.typeText("Oat milk")
+        shot("O2 adding an item")
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.buttons["Oat milk"].waitForExistence(timeout: 5))
+        XCTAssertEqual(groceries.value as? String, "List, 0 of 1 done, open")
+        app.buttons["Oat milk"].tap()
+        XCTAssertEqual(groceries.value as? String, "List, all done, open")
+
+        // A folder takes a list just as easily as a task.
+        let addList = app.buttons["Add a list to Travel"]
+        reach(addList)
+        addList.tap()
+        typeName("Packing")
+        shot("O3 a list for a folder")
+        app.buttons["save"].tap()
+        XCTAssertTrue(list("Packing").waitForExistence(timeout: 5))
+        XCTAssertEqual(folder("Travel").value as? String, "1 empty list, open")
+        shot("O4 a list in a folder")
+        reach(upcoming())
+        upcoming().tap()
+        shows("Renew the passport")
+        shot("O5 the end of the page")
+    }
+
+    /// The same page with other corners, and with the look of before in the light.
+    func testTheSortedPageInOtherLooks() {
+        launch("-todo", "-sorted")
+        XCTAssertTrue(list("Groceries").waitForExistence(timeout: 10))
+        shot("O6 smooth corners")
+        launch("-todo", "-sorted", "-classic", "-corners", "round")
+        XCTAssertTrue(list("Groceries").waitForExistence(timeout: 10))
+        shot("O7 in the light")
+        app.swipeUp()
+        reach(upcoming())
+        upcoming().tap()
+        shows("Renew the passport")
+        shot("O8 the end in the light")
+    }
+
     func testLaterTasksWaitInUpcoming() {
         launch("-todo", "-upcoming")
         shows("Return the parcel")
         for later in ["Pay rent", "Pack the bags", "Book the train"] { XCTAssertFalse(app.staticTexts[later].exists, "\(later) is not for today") }
-        XCTAssertEqual(folder("Personal").value as? String, "Nothing today, open", "how many wait is said once, in the row below")
-        let personal = upcoming("Personal"), rentDay = dayFromNow(2, "EEEE")
-        XCTAssertEqual(personal.value as? String, "2 tasks, next on \(rentDay), closed")
-        XCTAssertEqual(upcoming("Vacation").value as? String, "1 task, on \(dayFromNow(3, "EEEE")), closed")
+        // All of it is in one place, and a folder only says how many wait.
+        XCTAssertEqual(folder("Personal").value as? String, "Nothing today, 2 upcoming, open")
+        XCTAssertFalse(upcoming("Personal").exists, "never twice")
+        let page = upcoming()
+        XCTAssertEqual(page.label, "Upcoming")
+        XCTAssertEqual(page.value as? String, "4 tasks, next tomorrow, closed")
         shot("74 today only")
 
         // It opens and closes where it was tapped.
-        reach(personal)
-        personal.tap()
-        XCTAssertTrue(app.staticTexts["Pay rent"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts[rentDay].exists)
+        reach(page)
+        page.tap()
+        for later in ["Book the train", "Pay rent", "Pack the bags", "Renew the passport"] {
+            XCTAssertTrue(app.staticTexts[later].waitForExistence(timeout: 5))
+            XCTAssertEqual(app.staticTexts.matching(identifier: later).count, 1, "never twice")
+        }
+        XCTAssertTrue(app.descendants(matching: .any)[dayFromNow(2, "EEEEdMMMM")].exists, "each day has its date")
         Thread.sleep(forTimeInterval: 1)
         shot("75 upcoming")
-        XCTAssertTrue(personal.isHittable, "it can be closed from the same place")
-        personal.tap()
+        XCTAssertTrue(page.isHittable, "it can be closed from the same place")
+        page.tap()
         XCTAssertTrue(app.staticTexts["Pay rent"].waitForNonExistence(timeout: 5))
-        XCTAssertEqual(personal.value as? String, "2 tasks, next on \(rentDay), closed")
+        XCTAssertEqual(page.value as? String, "4 tasks, next tomorrow, closed")
+        page.tap()
 
-        // Closed, the folder says it itself.
-        folder("Personal").tap()
-        XCTAssertTrue(personal.waitForNonExistence(timeout: 5))
-        XCTAssertEqual(folder("Personal").value as? String, "Nothing today, 2 upcoming, closed")
-        folder("Personal").tap()
-        XCTAssertTrue(personal.waitForExistence(timeout: 5))
-        personal.tap()
-
-        // Without its date it belongs to now, so it moves up into the folder.
+        // Without its date it belongs to now, so it goes up into its folder.
         let rent = app.staticTexts["Pay rent"]
         XCTAssertTrue(rent.waitForExistence(timeout: 5))
         reach(rent)
@@ -2257,32 +2321,26 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["save"].tap()
         XCTAssertTrue(app.buttons["save"].waitForNonExistence(timeout: 5))
         XCTAssertEqual(folder("Personal").value as? String, "1 left, open")
-        XCTAssertEqual(personal.value as? String, "1 task, on \(dayFromNow(45, "MMMd")), open")
+        XCTAssertEqual(page.value as? String, "3 tasks, next tomorrow, open")
         XCTAssertEqual(app.staticTexts.matching(identifier: "Pay rent").count, 1, "never twice")
     }
 
-    /// Every to-do and every Upcoming has a tag that says where it belongs. What has no folder says so, and is put into one from its menu.
+    /// Every task has a tag that says where it belongs. What has no folder says so, and is put into one from its menu.
     func testTagsSayWhereSomethingBelongs() {
         launch("-todo", "-upcoming", "-corners", "round")
-        let inFolder = upcoming("Personal")
-        XCTAssertTrue(inFolder.waitForExistence(timeout: 5))
-        XCTAssertEqual(inFolder.label, "Upcoming in Personal")
-        XCTAssertEqual(upcoming().label, "Upcoming in no folder")
-        XCTAssertTrue(app.staticTexts["In Vacation"].exists, "the one in Vacation for today")
+        let page = upcoming(), inVacation = app.staticTexts.matching(identifier: "In Vacation")
+        XCTAssertTrue(page.waitForExistence(timeout: 5))
+        XCTAssertEqual(inVacation.count, 1, "the one in Vacation for today")
         shot("37 tags")
-        reach(inFolder)
-        inFolder.tap()
-        XCTAssertTrue(app.staticTexts["Pay rent"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["In Personal"].firstMatch.exists)
-        Thread.sleep(forTimeInterval: 1)
-        shot("37b tags in upcoming")
-        inFolder.tap()
-        let page = upcoming(), train = app.staticTexts["Book the train"].firstMatch
         reach(page)
         page.tap()
+        let train = app.staticTexts["Book the train"].firstMatch
         XCTAssertTrue(train.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["In Personal"].firstMatch.exists)
+        XCTAssertEqual(inVacation.count, 2)
+        Thread.sleep(forTimeInterval: 1)
+        shot("37b tags in upcoming")
         reach(train)
-        shot("38 no folder")
         train.press(forDuration: 1.2)
         XCTAssertTrue(app.buttons["Move to"].waitForExistence(timeout: 5))
         app.buttons["Move to"].tap()
@@ -2290,31 +2348,34 @@ final class DawnlineUITests: XCTestCase {
         shot("39 move to")
         // The folder itself lies below the menu.
         app.buttons.matching(NSPredicate(format: "label == 'Vacation'")).allElementsBoundByIndex.first { $0.isHittable }?.tap()
-        XCTAssertTrue(page.waitForNonExistence(timeout: 5), "nothing later is left without a folder")
-        XCTAssertEqual(upcoming("Vacation").value as? String, "2 tasks, next tomorrow, closed")
+        for _ in 0..<10 where inVacation.count < 3 { Thread.sleep(forTimeInterval: 0.3) }
+        XCTAssertEqual(inVacation.count, 3, "it says so right away")
+        XCTAssertEqual(page.value as? String, "4 tasks, next tomorrow, open", "it still waits in the same place")
         shot("40 moved")
-        app.swipeDown()
-        app.buttons["sectionMenu"].tap()
+        // In its folder the name on top says enough for those who switch the tags off. Outside of it, they stay.
+        let menu = app.buttons["sectionMenu"]
+        for _ in 0..<6 where !(menu.exists && menu.isHittable) { app.swipeDown() }
+        menu.tap()
         XCTAssertTrue(app.buttons["Folder tags"].waitForExistence(timeout: 5))
         app.buttons["Folder tags"].tap()
-        XCTAssertTrue(app.staticTexts["In Vacation"].waitForNonExistence(timeout: 5), "the tags can be switched off")
+        for _ in 0..<10 where inVacation.count > 2 { Thread.sleep(forTimeInterval: 0.3) }
+        XCTAssertEqual(inVacation.count, 2)
     }
 
-    func testLaterTasksWithoutAFolder() {
+    func testTickingAheadOfTime() {
         launch("-todo", "-upcoming", "-dark")
         let page = upcoming()
         XCTAssertTrue(page.waitForExistence(timeout: 10))
-        XCTAssertEqual(page.value as? String, "1 task, tomorrow, closed")
         reach(page)
         page.tap()
-        XCTAssertTrue(app.staticTexts["Book the train"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Tomorrow"].exists)
-        XCTAssertFalse(app.staticTexts["Pay rent"].exists, "that one waits in its folder")
-        // Ticked ahead of time it drops into the light, and then nothing is left to wait for.
+        XCTAssertTrue(done("Book the train").waitForExistence(timeout: 5))
+        // It drops into the light, and the next one is the first.
+        reach(done("Book the train"))
         done("Book the train").tap()
         XCTAssertTrue(undone("Book the train").waitForExistence(timeout: 5))
-        XCTAssertTrue(page.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(undone("Book the train").exists)
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertEqual(page.value as? String, "3 tasks, next on \(dayFromNow(2, "EEEE")), open")
+        XCTAssertGreaterThan(rest(undone("Book the train")), rest(page))
         shot("79 upcoming on the page")
         // With the look of before it stays in there for the day.
         launch("-todo", "-upcoming", "-dark", "-classic")
@@ -2323,35 +2384,43 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(done("Book the train").waitForExistence(timeout: 5))
         done("Book the train").tap()
         XCTAssertTrue(undone("Book the train").waitForExistence(timeout: 5))
-        XCTAssertEqual(page.value as? String, "All done, open")
+        XCTAssertEqual(page.value as? String, "3 tasks, next on \(dayFromNow(2, "EEEE")), open")
     }
 
-    func testAllUpcomingInOnePlace() {
+    /// For those who want what comes later in its folder.
+    func testUpcomingInsideFolders() {
         launch("-todo", "-upcoming", "-dark")
-        XCTAssertTrue(upcoming("Personal").waitForExistence(timeout: 10))
-        chooseAllInOnePlace()
-        XCTAssertTrue(upcoming("Personal").waitForNonExistence(timeout: 5))
-        XCTAssertEqual(folder("Personal").value as? String, "Nothing today, 2 upcoming, open")
-        let page = upcoming()
-        XCTAssertEqual(page.value as? String, "4 tasks, next tomorrow, closed")
-        reach(page)
-        page.tap()
-        for later in ["Book the train", "Pay rent", "Pack the bags"] {
-            XCTAssertTrue(app.staticTexts[later].waitForExistence(timeout: 5))
-            XCTAssertEqual(app.staticTexts.matching(identifier: later).count, 1, "never twice")
-        }
+        XCTAssertTrue(upcoming().waitForExistence(timeout: 10))
+        chooseUpcomingInFolders()
+        let personal = upcoming("Personal"), rentDay = dayFromNow(2, "EEEE")
+        XCTAssertTrue(personal.waitForExistence(timeout: 5))
+        XCTAssertEqual(folder("Personal").value as? String, "Nothing today, open", "how many wait is said once, in the title below")
+        XCTAssertEqual(personal.value as? String, "2 tasks, next on \(rentDay), closed")
+        XCTAssertEqual(upcoming("Vacation").value as? String, "1 task, on \(dayFromNow(3, "EEEE")), closed")
+        reach(personal)
+        personal.tap()
+        XCTAssertTrue(app.staticTexts["Pay rent"].waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
-        shot("78 all in one place")
-        app.swipeDown()
-        chooseAllInOnePlace()
-        XCTAssertTrue(upcoming("Personal").waitForExistence(timeout: 5), "and back again")
+        shot("78 upcoming in folders")
+        reach(upcoming())
+        XCTAssertEqual(upcoming().label, "Upcoming in no folder")
+        XCTAssertEqual(upcoming().value as? String, "1 task, tomorrow, closed")
+        // Closed, the folder says it itself.
+        for _ in 0..<6 where !(folder("Personal").exists && folder("Personal").isHittable) { app.swipeDown() }
+        folder("Personal").tap()
+        XCTAssertTrue(personal.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(folder("Personal").value as? String, "Nothing today, 2 upcoming, closed")
+        folder("Personal").tap()
+        XCTAssertTrue(personal.waitForExistence(timeout: 5))
+        chooseUpcomingInFolders()
+        XCTAssertTrue(personal.waitForNonExistence(timeout: 5), "and back again")
     }
 
-    private func chooseAllInOnePlace() {
+    private func chooseUpcomingInFolders() {
         let menu = app.buttons["sectionMenu"]
         for _ in 0..<6 where !(menu.exists && menu.isHittable) { app.swipeDown() }
         menu.tap()
-        let choice = app.buttons["All upcoming in one place"].firstMatch
+        let choice = app.buttons["Upcoming inside folders"].firstMatch
         XCTAssertTrue(choice.waitForExistence(timeout: 5))
         choice.tap()
         // The menu stays open for the next choice.
@@ -2362,9 +2431,8 @@ final class DawnlineUITests: XCTestCase {
     /// The page is at its end, and can only move once it has become longer. On a slow Mac that takes a moment, so it is tried several times.
     func testOpeningAtTheEndOfThePage() {
         launch("-todo", "-busy")
-        XCTAssertTrue(upcoming("Folder 1").waitForExistence(timeout: 10))
-        chooseAllInOnePlace()
         let page = upcoming(), height = app.frame.height
+        XCTAssertTrue(folder("Folder 1").waitForExistence(timeout: 10))
         for turn in 1...4 {
             for _ in 0..<8 where !(page.exists && page.isHittable && page.frame.maxY < app.buttons["addButton"].frame.minY) { app.swipeUp() }
             XCTAssertGreaterThan(page.frame.midY, height * 0.5, "it has to start at the end")
@@ -2383,8 +2451,9 @@ final class DawnlineUITests: XCTestCase {
     /// Someone who plans a lot: ten folders, sixty to-dos for later.
     func testMotionOfManyLaterTasks() {
         launch("-motion", "-todo", "-busy")
+        XCTAssertTrue(folder("Folder 1").waitForExistence(timeout: 10))
+        chooseUpcomingInFolders()
         let first = upcoming("Folder 1")
-        XCTAssertTrue(first.waitForExistence(timeout: 10))
         reach(first)
         for _ in 0..<2 {
             Thread.sleep(forTimeInterval: 1.5)
@@ -2392,7 +2461,7 @@ final class DawnlineUITests: XCTestCase {
         }
         Thread.sleep(forTimeInterval: 1.5)
         app.swipeDown()
-        chooseAllInOnePlace()
+        chooseUpcomingInFolders()
         let page = upcoming()
         for _ in 0..<8 where !(page.exists && page.isHittable && page.frame.maxY < app.buttons["addButton"].frame.minY) { app.swipeUp() }
         XCTAssertTrue((page.value as? String ?? "").hasPrefix("61 tasks, next tomorrow"))
@@ -2420,7 +2489,7 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["Lists"].tap()
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.95)).tap()
         XCTAssertTrue(folder("Personal").waitForNonExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Groceries"].exists)
+        XCTAssertFalse(list("Groceries").exists)
         shows("Return the parcel")
         XCTAssertEqual(app.buttons["sectionMenu"].value as? String, "2 hidden")
         shot("77 folders hidden")
