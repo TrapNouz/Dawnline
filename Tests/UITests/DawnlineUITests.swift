@@ -2588,7 +2588,8 @@ final class DawnlineUITests: XCTestCase {
         shot("Q9 more")
         app.buttons["Remove the reminder after 10 min"].tap()
         XCTAssertTrue(app.buttons["reminder 10"].waitForNonExistence(timeout: 5))
-        app.swipeDown()
+        // At the top of the page, a swipe down would close it.
+        if !app.segmentedControls.firstMatch.isHittable { app.swipeDown() }
         app.segmentedControls.firstMatch.buttons["Ends at"].tap()
         shot("Q10 ends at")
         app.segmentedControls.firstMatch.buttons["Ends in"].tap()

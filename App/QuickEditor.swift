@@ -105,7 +105,8 @@ struct QuickEditor: View {
                 }
             }
             StepRow(title: "Exactly", value: QuickTask.text(minutes), amount: Binding(get: { minutes }, set: { set($0) }), range: QuickTask.shortest...QuickTask.longest, step: minutes < 60 ? 1 : 15)
-                .padding(.horizontal, -8)
+                // It has room of its own around it.
+                .padding([.horizontal, .bottom], -8)
         }
         .padding(14)
         .tile()

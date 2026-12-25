@@ -198,6 +198,8 @@ private struct QuickRow: View {
             }
         }
         .multilineTextAlignment(.leading)
+        // The rings stay in line at the edge, however wide the text is.
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
     }
 
