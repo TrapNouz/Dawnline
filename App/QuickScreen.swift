@@ -15,7 +15,7 @@ struct QuickScreen: View {
             VStack(alignment: .leading, spacing: 26) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Quick").font(.largeTitle.weight(.bold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
-                    Text("Gone when their time is up").foregroundStyle(Palette.soft)
+                    Text("Gone when the time is up").foregroundStyle(Palette.soft)
                 }
                 .padding(.leading, 16)
                 .padding(.top, 20)
@@ -138,6 +138,7 @@ private struct QuickStarter: View {
 /// One that is running, like a to-do whose empty tick runs out.
 private struct QuickRow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.cardGround) private var ground
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let task: QuickTask
 
@@ -175,7 +176,8 @@ private struct QuickRow: View {
             .padding(.leading, 14)
             .padding(.trailing, 4)
             .padding(.vertical, 9)
-            .background(Color.clear)
+            // Its buttons come out from behind this.
+            .background(Palette.card(Palette.tile, on: ground))
             .zIndex(1)
             if isOpen { buttons(isOver: isOver).transition(.unfold(0, reduceMotion: reduceMotion)) }
         }
@@ -214,9 +216,20 @@ private struct QuickRow: View {
         Text(QuickTask.clock(left)).font(.title3.weight(.medium)).monospacedDigit().foregroundStyle(isLast ? Tint.orange.ink : Palette.ink).lineLimit(1)
     }
 
-    /// Below the name, in line with it.
+    /// Below the name and in line with it, where there is room for that.
     private func buttons(isOver: Bool) -> some View {
-        HStack(spacing: 8) {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { choices(isOver: isOver) }.padding(.leading, 58)
+            HStack(spacing: 8) { choices(isOver: isOver) }
+            VStack(alignment: .leading, spacing: 0) { choices(isOver: isOver) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 9)
+    }
+
+    @ViewBuilder private func choices(isOver: Bool) -> some View {
+        Group {
             ForEach([1, 5], id: \.self) { minutes in
                 Button { withAnimation(.spring(duration: 0.45, bounce: 0.18)) { model.extendQuick(task.id, byMinutes: minutes) } } label: { CardChip(title: "\(minutes) min", symbol: "plus") }
                     .buttonStyle(.press(0.95))
@@ -228,12 +241,7 @@ private struct QuickRow: View {
                     .buttonStyle(.press(0.95))
                     .accessibilityLabel("Edit \(task.name)")
             }
-            Spacer(minLength: 0)
         }
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .padding(.leading, 72)
-        .padding(.trailing, 14)
-        .padding(.bottom, 9)
     }
 }
 

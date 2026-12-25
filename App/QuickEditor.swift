@@ -64,7 +64,7 @@ struct QuickEditor: View {
                     Text("Reminders").sectionTitle().padding(.horizontal, 4)
                     rows(at: now, length: length)
                 }
-                Text("It disappears by itself at \(end(at: now).formatted(date: .omitted, time: .shortened)).")
+                Text(goodbye(at: end(at: now), now: now))
                     .font(.subheadline)
                     .foregroundStyle(Palette.soft)
                     .multilineTextAlignment(.center)
@@ -76,6 +76,11 @@ struct QuickEditor: View {
             .animation(.smooth(duration: 0.3), value: reminders)
             .animation(.smooth(duration: 0.3), value: minutes)
         }
+    }
+
+    private func goodbye(at end: Date, now: Date) -> String {
+        let time = end.formatted(date: .omitted, time: .shortened)
+        return model.calendar.isDate(end, inSameDayAs: now) ? "It disappears by itself at \(time)." : "It disappears by itself tomorrow at \(time)."
     }
 
     private func change(_ new: Way) {
