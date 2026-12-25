@@ -75,10 +75,18 @@ struct FlightLayer: View {
     let trash: Trash
 
     var body: some View {
+        let early = TryOut.has("-bodyRead") ? trash.flights : []
         GeometryReader { geo in
             let origin = geo.frame(in: .global).origin
-            ForEach(trash.flights) { flight in
+            if TryOut.has("-label") { Text("F\(trash.flights.count) L\(trash.landings) \(Int(origin.x)) \(Int(origin.y))").font(.headline).foregroundStyle(.red).position(x: 200, y: 150) }
+            if TryOut.has("-ownClock") {
+                ForEach(trash.flights) { flight in
+                    ClockCard(flight: flight, start: flight.start.frame.offsetBy(dx: -origin.x, dy: -origin.y), bin: trash.bin.offsetBy(dx: -origin.x, dy: -origin.y))
+                }
+            } else {
+            ForEach(TryOut.has("-bodyRead") ? early : trash.flights) { flight in
                 FlyingCard(flight: flight, start: flight.start.frame.offsetBy(dx: -origin.x, dy: -origin.y), bin: trash.bin.offsetBy(dx: -origin.x, dy: -origin.y))
+            }
             }
         }
         .ignoresSafeArea()

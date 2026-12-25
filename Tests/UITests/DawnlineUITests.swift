@@ -1539,6 +1539,17 @@ final class DawnlineUITests: XCTestCase {
 
     // MARK: Bin
 
+    func testMotionTryTheFlight() {
+        for flags in [[], ["-noWarm"], ["-warmInBar"], ["-bodyRead"], ["-label"], ["-ownClock"], ["-motion"]] {
+            launch(["-todo"] + flags)
+            XCTAssertTrue(app.staticTexts["Return the parcel"].waitForExistence(timeout: 10))
+            Thread.sleep(forTimeInterval: 2.5)
+            app.staticTexts["Return the parcel"].press(forDuration: 1.2)
+            app.buttons["Delete"].tap()
+            Thread.sleep(forTimeInterval: 2)
+        }
+    }
+
     func testThrowingAwayAndGettingBack() {
         launch("-todo")
         app.staticTexts["Return the parcel"].press(forDuration: 1.2)

@@ -141,8 +141,6 @@ jobs:
             xcodebuild test-without-building -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
               -derivedDataPath TestBuild -parallel-testing-enabled NO -resultBundlePath "$1" CODE_SIGNING_ALLOWED=NO $(cat "$2")
           }
-          mkdir -p Screenshots
-          python3 Tools/watch.py Screenshots/watch.txt &
           run_tests TestResults.xcresult "$RUNNER_TEMP/chosen.txt" && exit 0
           # A Mac that is short of memory can trip a test. Up to three failed ones get a second try, with the simulator started anew and the app as new.
           python3 Tools/test_results.py again TestResults.xcresult "$RUNNER_TEMP/chosen.txt" > "$RUNNER_TEMP/again.txt"
