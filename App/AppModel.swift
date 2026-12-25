@@ -5,10 +5,10 @@ import DawnlineCore
 @MainActor @Observable
 final class AppModel {
     /// The tabs, from left to right.
-    enum Page: Int, CaseIterable { case routine, todo, journey }
+    enum Page: Int, CaseIterable { case routine, todo, quick, journey }
 
     enum Sheet: Identifiable {
-        case newTask, editTask(RoutineTask), profiles, newTodo(folder: UUID?), newList(folder: UUID), editTodo(TodoItem), editList(TodoList, adds: Bool = false), editFolder(TodoFolder), bin, preset(RoutinePreset), pack(OpenedPack), settings, startTime, xp
+        case newTask, editTask(RoutineTask), profiles, newTodo(folder: UUID?), newList(folder: UUID), editTodo(TodoItem), editList(TodoList, adds: Bool = false), editFolder(TodoFolder), newQuick(name: String?), editQuick(QuickTask), bin, preset(RoutinePreset), pack(OpenedPack), settings, startTime, xp
         var id: String {
             switch self {
             case .newTask: "newTask"
@@ -19,6 +19,9 @@ final class AppModel {
             case .editTodo(let item): item.id.uuidString
             case .editList(let list, _): list.id.uuidString
             case .editFolder(let folder): folder.id.uuidString
+            // From the plus, or with a name from the page itself.
+            case .newQuick(let name): name == nil ? "newQuick" : "newQuick more"
+            case .editQuick(let task): task.id.uuidString
             case .bin: "bin"
             case .preset(let preset): preset.id
             case .pack(let opened): opened.id.uuidString
@@ -219,6 +222,7 @@ final class AppModel {
             if new != sky { withAnimation(.smooth(duration: 1.2)) { sky = new } }
         }
         showEvents(at: now)
+        followQuick(at: now)
         leaving = leaving.filter { $0.value > now }
         if data.hasDoneEntriesToRemove(except: Set(leaving.keys)) {
             withAnimation(.smooth(duration: 0.4)) { change { $0.removeDoneEntries(except: Set(leaving.keys)) } }
@@ -322,7 +326,7 @@ final class AppModel {
 
     /// From a link in Calendar or a notification.
     func open(_ place: Page) {
-        wasSentElsewhere = place == .todo
+        wasSentElsewhere = place != .routine
         sheet = nil
         openTask = nil
         withAnimation(.smooth(duration: 0.4)) { page = place }
@@ -556,6 +560,64 @@ final class AppModel {
             // Long enough to take back a tick on the wrong one.
             if data.lists[l].removesDone { leaving[entry.id] = .now.addingTimeInterval(2) }
         }
+    }
+
+    // MARK: Quick tasks
+
+    /// Those in sight, the one that ends first on top. Follows the clock.
+    private(set) var quick: [QuickTask] = []
+    /// Ticked a moment ago. They stay until their tick has been seen.
+    private(set) var quickDone: [QuickTask] = []
+    /// The one that shows its buttons.
+    var openQuick: UUID?
+
+    private func followQuick(at now: Date = .now) {
+        let new = (data.quickTasks(at: now) + quickDone).sorted(by: QuickTask.inOrder)
+        if new != quick { withAnimation(.smooth(duration: 0.4)) { quick = new } }
+    }
+
+    func startQuick(name: String, minutes: Int) { saveQuick(QuickTask(name: name, minutes: minutes, now: .now)) }
+
+    func saveQuick(_ task: QuickTask) {
+        change { $0.save(task) }
+        followQuick()
+        Task { await askForNotifications() }
+    }
+
+    func extendQuick(_ id: UUID, byMinutes minutes: Int) {
+        change { $0.extendQuick(id, byMinutes: minutes, now: .now) }
+        followQuick()
+    }
+
+    func finishQuick(_ id: UUID) {
+        guard let task = data.quick.first(where: { $0.id == id }) else { return }
+        withAnimation(.smooth(duration: 0.3)) {
+            quickDone.append(task)
+            if openQuick == id { openQuick = nil }
+        }
+        change { $0.removeQuick(id) }
+        Task {
+            try? await Task.sleep(for: .seconds(0.65))
+            quickDone.removeAll { $0.id == id }
+            followQuick()
+        }
+    }
+
+    func removeQuick(_ id: UUID) {
+        change { $0.removeQuick(id) }
+        followQuick()
+    }
+
+    /// A button under its notification. The app was only woken for this, so what follows from it has to be done before iOS puts it to sleep again.
+    func answerQuick(_ id: UUID, wantsMore: Bool) async {
+        let time = ExtraTime()
+        change { data in
+            if wantsMore { data.extendQuick(id, byMinutes: 5, now: .now) } else { data.removeQuick(id) }
+        }
+        followQuick()
+        await saveTask?.value
+        await syncTask?.value
+        time.end()
     }
 
     // MARK: Folders
@@ -1087,6 +1149,10 @@ final class AppModel {
         if id.hasPrefix(NotificationPlan.morningPrefix) { startRoutine() }
         else if id.hasPrefix(NotificationPlan.runPrefix) { open(.routine) }
         else if id.hasPrefix(NotificationPlan.todoPrefix) { open(.todo) }
+        else if let task = NotificationPlan.quickTask(in: id) {
+            open(.quick)
+            openQuick = task
+        }
     }
 }
 

@@ -9,6 +9,7 @@ An iPhone app that walks you through your morning one task at a time, with a to-
 - **Ready-made routines:** ten to choose from in Settings. They are only suggested on the start screen if you switch that on.
 - **Packs:** your routines in a file, to share with anyone who has Dawnline. You see what is in a pack before anything is added.
 - **To-do:** tasks, folders and lists, each in a section of its own. A folder holds its tasks and lists on one card. What comes later waits in Upcoming, day by day, until its day. You choose which sections show.
+- **Quick:** a task for a few minutes. One tap starts it, a ring shows the time, and it is gone when the time is up.
 - **Apple's Reminders:** connect it, and each of its lists becomes a folder. Changes go both ways. Or copy your reminders once and use only Dawnline.
 - **Apple's Calendar:** today's events under your routine, with a word when the two would overlap, and your to-dos and mornings in a Dawnline calendar. Google and Outlook calendars on the iPhone work too.
 - **Obsidian:** connect your vault, and your to-dos and routine live in two notes there. Tick or edit them in either app.

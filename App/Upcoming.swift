@@ -1,9 +1,12 @@
 import SwiftUI
 import DawnlineCore
 
-/// The title of a part of the to-do page: what it is, and how much is in it.
+/// The title of a part of a page: what it is, and how much is in it.
 struct PartTitle: View {
-    let part: TodoPart
+    let title: LocalizedStringKey
+    let symbol: String
+    let tint: Tint
+    let id: String
     let count: Int
     /// On the card of a folder it is small, below a thin line.
     var isInside = false
@@ -13,6 +16,15 @@ struct PartTitle: View {
     var saysNoFolder = false
     /// Nil when it can't be closed.
     var isOpen: Bool?
+
+    init(_ title: LocalizedStringKey, symbol: String, tint: Tint, id: String, count: Int) {
+        (self.title, self.symbol, self.tint, self.id, self.count) = (title, symbol, tint, id, count)
+    }
+
+    init(part: TodoPart, count: Int, isInside: Bool = false, next: String? = nil, saysNoFolder: Bool = false, isOpen: Bool? = nil) {
+        self.init(part.title, symbol: part.symbol, tint: part.tint, id: part.rawValue, count: count)
+        (self.isInside, self.next, self.saysNoFolder, self.isOpen) = (isInside, next, saysNoFolder, isOpen)
+    }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -35,22 +47,27 @@ struct PartTitle: View {
         .overlay(alignment: .top) { if isInside { Palette.hairline.frame(height: 1).padding(.horizontal, 18) } }
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(part.title)
+        .accessibilityLabel(title)
         .accessibilityValue(count > 0 ? "\(count)" : "")
         .accessibilityAddTraits(.isHeader)
-        .accessibilityIdentifier("\(isInside ? "inside" : "title") \(part.rawValue)")
+        .accessibilityIdentifier("\(isInside ? "inside" : "title") \(id)")
     }
 
     private var name: some View {
         HStack(spacing: isInside ? 7 : 9) {
-            Image(systemName: part.symbol).font((isInside ? Font.footnote : .body).weight(.semibold)).foregroundStyle(part.tint.ink)
-            Text(part.title).font(isInside ? .subheadline.weight(.semibold) : .title2.weight(.bold)).foregroundStyle(Palette.ink).fixedSize()
+            Image(systemName: symbol).font((isInside ? Font.footnote : .body).weight(.semibold)).foregroundStyle(tint.ink)
+            Text(title).font(isInside ? .subheadline.weight(.semibold) : .title2.weight(.bold)).foregroundStyle(Palette.ink)
             if count > 0 { Text("\(count)").font((isInside ? Font.subheadline : .title3).weight(.semibold)).foregroundStyle(Palette.soft).contentTransition(.numericText()) }
         }
+        // Smaller only when the largest text does not fit the width. It comes before everything beside it, or the number would be squeezed to nothing.
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .fixedSize(horizontal: false, vertical: true)
+        .layoutPriority(1)
     }
 
     @ViewBuilder private var tag: some View { if saysNoFolder { FolderTag(id: nil) } }
-    @ViewBuilder private var when: some View { if let next { Text(next).font(.subheadline).foregroundStyle(Palette.soft).transition(.opacity) } }
+    @ViewBuilder private var when: some View { if let next { Text(next).font(.subheadline).foregroundStyle(Palette.soft).lineLimit(1).transition(.opacity) } }
 }
 
 /// All that comes later, day by day. Closed until someone wants to look ahead.
@@ -194,6 +211,8 @@ private struct DayGroup: View {
         .minimumScaleFactor(0.7)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .frame(width: 48)
+        // Only smaller where a word is too wide. In a folder it was squeezed from above as well.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.leading, 10)
         .padding(.top, 8)
     }

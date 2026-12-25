@@ -2403,6 +2403,7 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Pay rent"].waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
         shot("78 upcoming in folders")
+        let date = app.descendants(matching: .any)[dayFromNow(2, "EEEEdMMMM")].firstMatch, height = date.frame.height
         reach(upcoming())
         XCTAssertEqual(upcoming().label, "Upcoming in no folder")
         XCTAssertEqual(upcoming().value as? String, "1 task, tomorrow, closed")
@@ -2415,6 +2416,11 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(personal.waitForExistence(timeout: 5))
         chooseUpcomingInFolders()
         XCTAssertTrue(personal.waitForNonExistence(timeout: 5), "and back again")
+        reach(upcoming())
+        upcoming().tap()
+        XCTAssertTrue(date.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(date.frame.height, height, accuracy: 1, "a date is as large in a folder as on the page")
     }
 
     private func chooseUpcomingInFolders() {
@@ -2494,5 +2500,112 @@ final class DawnlineUITests: XCTestCase {
         shows("Return the parcel")
         XCTAssertEqual(app.buttons["sectionMenu"].value as? String, "2 hidden")
         shot("77 folders hidden")
+    }
+
+    // MARK: Quick tasks
+
+    private func quick(_ name: String) -> XCUIElement { app.buttons["quick \(name)"].firstMatch }
+    private var nothingRuns: XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Nothing is running'")).firstMatch }
+
+    /// One tap starts one. It can get more time, and is gone once it is ticked.
+    func testQuickTasks() {
+        launch("-quickPage", "-dark", "-corners", "round")
+        XCTAssertTrue(nothingRuns.waitForExistence(timeout: 10))
+        shot("Q1 nothing running")
+        app.buttons["quick 5"].tap()
+        let plain = quick("5 min timer"), oven = quick("Check the oven"), name = app.textFields["quickName"].firstMatch
+        XCTAssertTrue(plain.waitForExistence(timeout: 5), "it needs no name")
+        XCTAssertFalse(nothingRuns.exists)
+        name.tap()
+        name.typeText("Check the oven")
+        shot("Q2 typing")
+        app.buttons["quick 10"].tap()
+        XCTAssertTrue(oven.waitForExistence(timeout: 5))
+        XCTAssertNotEqual(name.value as? String, "Check the oven", "ready for the next one")
+        XCTAssertLessThan(plain.frame.minY, oven.frame.minY, "the one that ends first is on top")
+
+        plain.tap()
+        let more = app.buttons["more 5 5 min timer"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        shot("Q3 its buttons")
+        more.tap()
+        more.tap()
+        for _ in 0..<12 where plain.frame.minY < oven.frame.minY { Thread.sleep(forTimeInterval: 0.3) }
+        XCTAssertGreaterThan(plain.frame.minY, oven.frame.minY, "with more time it goes down")
+        done("Check the oven").tap()
+        XCTAssertTrue(oven.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(plain.exists)
+    }
+
+    func testQuickTasksInOtherLooks() {
+        launch("-quickPage", "-timers", "-dark", "-corners", "round")
+        XCTAssertTrue(quick("Call Mia back").waitForExistence(timeout: 10))
+        XCTAssertTrue(quick("Turn the pizza").frame.minY < quick("Call Mia back").frame.minY)
+        shot("Q4 running")
+        quick("Call Mia back").tap()
+        shot("Q5 one opened")
+        launch("-quickPage", "-timers", "-classic", "-bin")
+        XCTAssertTrue(quick("Call Mia back").waitForExistence(timeout: 10))
+        shot("Q6 in the light")
+        launch("-quickPage", "-timers", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL")
+        XCTAssertTrue(quick("Call Mia back").waitForExistence(timeout: 10))
+        shot("Q7 large text")
+    }
+
+    /// Its time runs out while someone looks at it. It says so for a moment, and is gone.
+    func testAQuickTaskEndsByItself() {
+        launch("-quickPage", "-ending", "-dark", "-motion")
+        let pizza = quick("Turn the pizza")
+        XCTAssertTrue(pizza.waitForExistence(timeout: 10))
+        for _ in 0..<40 where pizza.value as? String != "Time is up" { Thread.sleep(forTimeInterval: 0.4) }
+        XCTAssertEqual(pizza.value as? String, "Time is up")
+        shot("Q8 time is up")
+        XCTAssertTrue(pizza.waitForNonExistence(timeout: 15))
+        XCTAssertTrue(nothingRuns.waitForExistence(timeout: 5))
+        // The others are one tap away, and so is this page.
+        app.buttons["To-do"].tap()
+        XCTAssertTrue(app.buttons["sectionMenu"].waitForExistence(timeout: 5))
+        app.buttons["Quick"].tap()
+        XCTAssertTrue(app.buttons["quick 5"].waitForExistence(timeout: 5))
+    }
+
+    func testAQuickTaskWithReminders() {
+        launch("-quickPage", "-dark")
+        let name = app.textFields["quickName"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        name.typeText("Take out the laundry")
+        app.buttons["quickMore"].tap()
+        XCTAssertTrue(app.buttons["length 30"].waitForExistence(timeout: 5))
+        app.buttons["length 30"].tap()
+        XCTAssertTrue(app.buttons["length 30"].isSelected)
+        let add = app.buttons["addReminder"]
+        reach(add)
+        add.tap()
+        XCTAssertTrue(app.buttons["reminder 15"].waitForExistence(timeout: 5), "the first one comes in the middle")
+        add.tap()
+        XCTAssertTrue(app.buttons["reminder 10"].waitForExistence(timeout: 5))
+        shot("Q9 more")
+        app.buttons["Remove the reminder after 10 min"].tap()
+        XCTAssertTrue(app.buttons["reminder 10"].waitForNonExistence(timeout: 5))
+        // At the top of the page, a swipe down would close it.
+        if !app.segmentedControls.firstMatch.isHittable { app.swipeDown() }
+        app.segmentedControls.firstMatch.buttons["Ends at"].tap()
+        shot("Q10 ends at")
+        app.segmentedControls.firstMatch.buttons["Ends in"].tap()
+        XCTAssertTrue(app.buttons["length 30"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["length 30"].isSelected, "going back and forth changes nothing")
+        app.buttons["save"].tap()
+        let laundry = quick("Take out the laundry")
+        XCTAssertTrue(laundry.waitForExistence(timeout: 5))
+        // A new name leaves its time alone.
+        Thread.sleep(forTimeInterval: 2)
+        laundry.tap()
+        app.buttons["Edit Take out the laundry"].tap()
+        typeName(" now")
+        app.buttons["save"].tap()
+        let renamed = quick("Take out the laundry now")
+        XCTAssertTrue(renamed.waitForExistence(timeout: 5))
+        XCTAssertTrue((renamed.value as? String ?? "").hasPrefix("29:"), "\(renamed.value ?? "")")
     }
 }

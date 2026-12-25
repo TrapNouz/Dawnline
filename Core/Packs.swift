@@ -154,7 +154,7 @@ extension Pack {
     }
 }
 
-private extension String {
+extension String {
     /// One line, without characters that are invisible or turn the text around.
     func tidy(_ limit: Int) -> String {
         let visible = unicodeScalars.map { scalar -> Character in

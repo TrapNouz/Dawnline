@@ -27,6 +27,14 @@ Get moving in the morning without having to decide what comes next.
 **Water** is a kind of routine task: bottle size, daily goal, and a drop to tap for each bottle.
 Bottles can also be added outside the routine, from the start screen.
 
+**Quick**
+- For what only matters now: turn the pizza, call back in ten minutes. A task here always has an end, and then it is gone. It is in no list, not in the bin, and pays no XP: anyone could make as many as they like.
+- It has to be faster than doing it from memory. One tap on a time starts it, a name is optional (`QuickTask`).
+- It looks like the to-do page. The owner did not want a picture of its own here: a first idea with small setting suns had too many colours. Time shows in one place only, the ring around the empty tick. In the last minute the clock turns orange.
+- When the time is up it says so for 10 seconds, with the buttons for more time, and leaves. From its notification it can still be brought back for an hour ("5 more minutes").
+- The next one to end is on top, and its time stands in the tab bar instead of the word Quick, so it can be seen from every page.
+- Notifications: on the way and at the end, 16 at most for all quick tasks together, right after the routine's.
+
 **To-do**
 - To-dos have an icon, notes, date, time, reminder, repeat and priority.
 - The page has a section for each kind of thing, with a title, an icon and a number: Tasks, Folders, Lists, Upcoming, Done. The same icon and colour stand for the same thing everywhere, also in the menu at the top (`TodoPart`).

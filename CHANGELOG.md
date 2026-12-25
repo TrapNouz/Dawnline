@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.5.0
+
+- Quick, a new tab for things that only matter for a few minutes. Say what it is, or nothing at all, and tap 5, 10, 15 or 30 minutes. That starts it.
+- The ring of its tick runs out with the time. At the end you get a reminder, and the task is gone by itself.
+- As many as you need can run at once. A tap on one shows its buttons: one more minute, five more minutes, or Edit.
+- "More" sets any length or an end time, and as many reminders on the way as you like.
+- Hold its notification for "5 more minutes" or "Done", without opening the app.
+- While something runs, the tab shows how long the next one still has, whatever page you are on.
+
 ## 2.4.0
 
 - To-do, sorted: the page has four sections now, each with a title, an icon and a number: Tasks, Folders, Lists and Upcoming.
