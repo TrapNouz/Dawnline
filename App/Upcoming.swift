@@ -163,8 +163,24 @@ private struct DayGroup: View {
     private var name: UpcomingDay.Name { UpcomingDay.name(of: day.day, now: model.today, calendar: model.calendar) }
     private var hasYear: Bool { name == .dateWithYear }
 
-    /// The weekday for the week ahead, and the month for what is further away.
     private var date: some View {
+        Group { if typeSize.isAccessibilitySize { line } else { block } }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(day.day.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// Above its rows, where large text leaves no room beside them.
+    private var line: some View {
+        let short = Date.FormatStyle.dateTime.weekday(.abbreviated).month(.abbreviated).day()
+        return Text(day.day.formatted(hasYear ? short.year() : short)).font(.headline).foregroundStyle(Tint.violet.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+    }
+
+    /// The weekday for the week ahead, and the month for what is further away.
+    private var block: some View {
         let top = switch name {
         case .tomorrow, .weekday: day.day.formatted(.dateTime.weekday(.abbreviated))
         case .date, .dateWithYear: day.day.formatted(.dateTime.month(.abbreviated))
@@ -180,9 +196,6 @@ private struct DayGroup: View {
         .frame(width: 48)
         .padding(.leading, 10)
         .padding(.top, 8)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(day.day.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-        .accessibilityAddTraits(.isHeader)
     }
 }
 
