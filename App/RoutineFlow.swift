@@ -13,15 +13,24 @@ struct TasksTitle: View {
     @State private var y: CGFloat = 0
 
     var body: some View {
+        // With very large text, the symbol of the stopwatch says enough.
+        ViewThatFits(in: .horizontal) {
+            row(hasWords: true)
+            row(hasWords: false)
+        }
+        .sensoryFeedback(.selection, trigger: isMoving)
+        .onChange(of: canMove) { if !canMove { isMoving = false } }
+    }
+
+    private func row(hasWords: Bool) -> some View {
         HStack(spacing: 6) {
             Text("Tasks").sectionTitle()
             Spacer(minLength: 8)
             if let track, !isMoving {
                 Button { track(y) } label: {
-                    // With very large text, its symbol says enough.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 5) { Image(systemName: "stopwatch"); Text("Track time") }.fixedSize()
+                    HStack(spacing: 5) {
                         Image(systemName: "stopwatch")
+                        if hasWords { Text("Track time") }
                     }
                     .font(.body.weight(.semibold))
                     .foregroundStyle(Palette.tick)
@@ -52,8 +61,6 @@ struct TasksTitle: View {
                 .accessibilityIdentifier(id)
             }
         }
-        .sensoryFeedback(.selection, trigger: isMoving)
-        .onChange(of: canMove) { if !canMove { isMoving = false } }
     }
 }
 

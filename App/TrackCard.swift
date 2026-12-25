@@ -31,7 +31,8 @@ struct TrackCard: View {
                     .accessibilityIdentifier("cardPlace")
                 Badge(symbol: step == .done ? "checkmark" : task.symbol, size: 96, scalloped: true, fill: task.tint.fill, ink: task.tint.ink).padding(.top, -16)
                 title(step == .done ? "\(task.name) took" : task.name).padding(.top, 12)
-                time.frame(maxWidth: .infinity, minHeight: 178)
+                // On a small iPhone, everything still fits without scrolling.
+                time.frame(maxWidth: .infinity, minHeight: room < 580 ? 132 : 178)
                 buttons(step)
             }
             .padding(16)

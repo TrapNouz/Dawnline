@@ -220,7 +220,7 @@ struct RoutineEditor: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
-                    TasksTitle(isMoving: $isMoving, canMove: tasks.count > 1, id: "editRoutine", track: tasks.isEmpty ? nil : { y in
+                    TasksTitle(isMoving: $isMoving, canMove: tasks.count > 1, id: "editRoutine", track: tasks.isEmpty || model.isRunning ? nil : { y in
                         withAnimation(TaskDeckLayer.opening) { open = model.tracking(among: tasks, from: y) }
                     })
                     .padding(.horizontal, 16)
