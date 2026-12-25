@@ -2156,4 +2156,64 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertEqual(app.buttons["sectionMenu"].value as? String, "2 hidden")
         shot("77 folders hidden")
     }
+
+    // MARK: Only to look at, never part of the app's tests
+
+    /// How an automation is made in the Shortcuts app of this iOS.
+    func testLookAtShortcuts() {
+        launch()
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        let other = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
+        for (round, trigger) in ["Alarm", "Sleep", "Charger", "Time of Day"].enumerated() {
+            other.launch()
+            Thread.sleep(forTimeInterval: round == 0 ? 6 : 3)
+            look(other, "S\(round)0 opened")
+            for name in ["Continue", "Get Started", "Not Now", "OK"] where other.buttons[name].firstMatch.exists {
+                other.buttons[name].firstMatch.tap()
+                Thread.sleep(forTimeInterval: 2)
+                look(other, "S\(round)1 after \(name)")
+            }
+            if press(other, ["Automation", "Automations"]) { look(other, "S\(round)2 automation tab") }
+            if press(other, ["New Automation", "Create Shortcut", "New Shortcut", "Create Personal Automation", "Add", "Create"]) { look(other, "S\(round)3 plus") }
+            if press(other, ["Automation", "Automations", "Add Automation", "Add Trigger", "New Automation", "When"]) { look(other, "S\(round)4 automation") }
+            guard press(other, [trigger]) else { continue }
+            look(other, "S\(round)5 \(trigger)")
+            if press(other, ["Is Stopped", "Stopped", "Waking Up", "Is Disconnected", "Disconnected"]) { look(other, "S\(round)6 chosen") }
+            if press(other, ["Run Immediately"]) { look(other, "S\(round)7 run immediately") }
+            if press(other, ["Next", "Done", "Add"]) { look(other, "S\(round)8 next") }
+            if press(other, ["Create New Shortcut", "New Blank Automation", "Add Action", "Search Actions", "Search"]) { look(other, "S\(round)9 actions") }
+            let field = other.searchFields.firstMatch
+            if field.exists, field.isHittable {
+                field.tap()
+                field.typeText("Dawnline")
+                Thread.sleep(forTimeInterval: 3)
+                look(other, "S\(round)A search")
+            }
+        }
+    }
+
+    /// Taps the first of these that is there.
+    private func press(_ other: XCUIApplication, _ names: [String]) -> Bool {
+        for name in names {
+            for found in [NSPredicate(format: "label ==[c] %@", name), NSPredicate(format: "label BEGINSWITH[c] %@", name)] {
+                let one = other.descendants(matching: .any).matching(found).firstMatch
+                guard one.exists, one.isHittable else { continue }
+                one.tap()
+                Thread.sleep(forTimeInterval: 2.5)
+                return true
+            }
+        }
+        return false
+    }
+
+    private func look(_ other: XCUIApplication, _ name: String) {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+        let words = XCTAttachment(string: other.debugDescription)
+        words.name = "T " + name
+        words.lifetime = .keepAlways
+        add(words)
+    }
 }
