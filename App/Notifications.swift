@@ -16,8 +16,8 @@ enum Notifications {
         await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
     }
 
-    /// Once the app is open, the ones about the routine and about quick tasks have been seen.
-    static func clearAnswered() async { await clear([NotificationPlan.morningPrefix, NotificationPlan.runPrefix, NotificationPlan.quickPrefix]) }
+    /// Once the app is open, the ones about the routine, a tracked time and quick tasks have been seen.
+    static func clearAnswered() async { await clear([NotificationPlan.morningPrefix, NotificationPlan.runPrefix, NotificationPlan.quickPrefix, NotificationPlan.trackPrefix]) }
 
     private static let quick = "quick"
     static let moreTime = "quick.more", isDone = "quick.done"
@@ -81,7 +81,7 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         // While the routine is on screen, its changes only make a sound. On another page or under a sheet they would be missed. The same goes for quick tasks.
         let id = notification.request.identifier
-        let page: AppModel.Page? = id.hasPrefix(NotificationPlan.runPrefix) ? .routine : id.hasPrefix(NotificationPlan.quickPrefix) ? .quick : nil
+        let page: AppModel.Page? = id.hasPrefix(NotificationPlan.runPrefix) || id.hasPrefix(NotificationPlan.trackPrefix) ? .routine : id.hasPrefix(NotificationPlan.quickPrefix) ? .quick : nil
         let isSeen = page != nil && Thread.isMainThread && MainActor.assumeIsolated { AppModel.shared.page == page && AppModel.shared.sheet == nil }
         completionHandler(isSeen ? [.sound] : [.banner, .list, .sound])
     }

@@ -8,7 +8,7 @@ final class AppModel {
     enum Page: Int, CaseIterable { case routine, todo, quick, journey }
 
     enum Sheet: Identifiable {
-        case newTask, editTask(RoutineTask), profiles, newTodo(folder: UUID?), newList(folder: UUID), editTodo(TodoItem), editList(TodoList, adds: Bool = false), editFolder(TodoFolder), newQuick(name: String?), editQuick(QuickTask), bin, preset(RoutinePreset), pack(OpenedPack), settings, startTime, xp
+        case newTask, editTask(RoutineTask), profiles, newTodo(folder: UUID?), newList(folder: UUID), editTodo(TodoItem), editList(TodoList, adds: Bool = false), editFolder(TodoFolder), newQuick(name: String?), editQuick(QuickTask), quickHistory, bin, preset(RoutinePreset), pack(OpenedPack), settings, startTime, xp
         var id: String {
             switch self {
             case .newTask: "newTask"
@@ -22,6 +22,7 @@ final class AppModel {
             // From the plus, or with a name from the page itself.
             case .newQuick(let name): name == nil ? "newQuick" : "newQuick more"
             case .editQuick(let task): task.id.uuidString
+            case .quickHistory: "quickHistory"
             case .bin: "bin"
             case .preset(let preset): preset.id
             case .pack(let opened): opened.id.uuidString
@@ -129,13 +130,18 @@ final class AppModel {
     @ObservationIgnored private var skyMinute = 0
     private(set) var dayPart = DayPart(at: TestSupport.skyTime(.current) ?? .now, calendar: .current)
 
+    /// iOS hears nothing of what goes on here: no notifications, and no question whether it may send them.
+    @ObservationIgnored private let isSilent: Bool
+
     private init() {
+        isSilent = TestSupport.isSilent
         if TestSupport.isOn {
             file = nil
             reminders = SampleReminders()
             eventSource = SampleEvents()
             data = TestSupport.data()
             page = TestSupport.page
+            quick = data.quickTasks(at: .now)
             return
         }
         let store = DataFile(url: URL.applicationSupportDirectory.appending(path: "Dawnline/data.json"))
@@ -151,6 +157,8 @@ final class AppModel {
             data = AppData()
             problem = Self.startedFresh
         }
+        // There from the first moment, not only once the clock runs.
+        quick = data.quickTasks(at: .now)
     }
 
     private static let startedFresh = "Your saved tasks could not be read, so Dawnline started fresh. The old file was kept."
@@ -167,12 +175,14 @@ final class AppModel {
         isLocked = false
     }
 
-    /// For the app tests: nothing is saved.
+    /// For the app tests: nothing is saved, and nothing of it reaches the person or the next test.
     init(data: AppData, reminders: any ReminderSource, events: any EventSource = AppleCalendar()) {
+        isSilent = true
         self.data = data
         self.reminders = reminders
         eventSource = events
         file = nil
+        quick = data.quickTasks(at: .now)
     }
 
     // MARK: Changes
@@ -306,7 +316,13 @@ final class AppModel {
         isJustOpened = false
         // A tapped notification or link arrives right after opening, and may want something else.
         try? await Task.sleep(for: .milliseconds(300))
-        guard data.hasSeenIntro, sheet == nil, openTask == nil, !wasSentElsewhere, data.startsOnOpening(at: .now, calendar: calendar) else { return }
+        guard data.hasSeenIntro, sheet == nil, openTask == nil, !wasSentElsewhere else { return }
+        // Someone is in the middle of a task, and comes back to say that it is done.
+        if data.isTracking {
+            if page == .routine { openTracking(among: todaysTasks) }
+            return
+        }
+        guard data.startsOnOpening(at: .now, calendar: calendar) else { return }
         withAnimation(.smooth) { startRoutine() }
     }
 
@@ -393,7 +409,10 @@ final class AppModel {
         guard !tasks.isEmpty else { return }
         lastStep = .now
         withAnimation(.smooth(duration: 0.5)) {
+            openTask = nil
             change {
+                // The question about a time that was still running waits until later.
+                $0.finishTrack(now: .now)
                 $0.run = RoutineRun(tasks: tasks, cooldown: $0.running.cooldown, now: .now)
                 $0.morning.lastStart = TestSupport.skyTime(calendar) ?? .now
             }
@@ -562,21 +581,48 @@ final class AppModel {
         }
     }
 
+    // MARK: Taking the time of a task
+
+    /// The cards to take the time of one of these tasks. One that is already on its way comes first, and alone if it is none of these.
+    func tracking(among tasks: [RoutineTask], from y: CGFloat) -> OpenTask? {
+        let tracked = data.trackedTask?.id, ids = tasks.map(\.id)
+        guard let first = tracked ?? ids.first else { return nil }
+        return OpenTask(id: first, ids: ids.contains(first) ? ids : [first], y: y, tracks: true)
+    }
+
+    func openTracking(among tasks: [RoutineTask], from y: CGFloat = 400) {
+        guard !isRunning else { return }
+        withAnimation(TaskDeckLayer.opening) { openTask = tracking(among: tasks, from: y) }
+    }
+
+    func startTrack(of id: UUID) { track { $0.startTrack(of: id, now: .now) } }
+    func finishTrack() { track { $0.finishTrack(now: .now) } }
+    func answerTrack(uses: Bool) { track { $0.answerTrack(uses: uses, now: .now) } }
+    private func track(_ edit: @escaping (inout AppData) -> Void) { withAnimation(.smooth(duration: 0.4)) { step(edit) } }
+
     // MARK: Quick tasks
 
     /// Those in sight, the one that ends first on top. Follows the clock.
     private(set) var quick: [QuickTask] = []
-    /// Ticked a moment ago. They stay until their tick has been seen.
-    private(set) var quickDone: [QuickTask] = []
+    /// Those with a tick. It stays on them until they are out of sight.
+    private(set) var quickDone: Set<UUID> = []
+    /// Ticked a moment ago, and still in their place.
+    @ObservationIgnored private var quickLeaving: [QuickTask] = []
+    @ObservationIgnored private var lastQuickStart = Date.distantPast
     /// The one that shows its buttons.
     var openQuick: UUID?
 
     private func followQuick(at now: Date = .now) {
-        let new = (data.quickTasks(at: now) + quickDone).sorted(by: QuickTask.inOrder)
-        if new != quick { withAnimation(.smooth(duration: 0.4)) { quick = new } }
+        let new = (data.quickTasks(at: now) + quickLeaving).sorted(by: QuickTask.inOrder)
+        if new != quick { withAnimation(.smooth(duration: 0.3)) { quick = new } }
     }
 
-    func startQuick(name: String, minutes: Int) { saveQuick(QuickTask(name: name, minutes: minutes, now: .now)) }
+    /// The second half of a double tap must not start another one.
+    func startQuick(name: String, minutes: Int) {
+        guard abs(lastQuickStart.timeIntervalSinceNow) > 0.6 else { return }
+        lastQuickStart = .now
+        saveQuick(QuickTask(name: name, minutes: minutes, now: .now))
+    }
 
     func saveQuick(_ task: QuickTask) {
         change { $0.save(task) }
@@ -591,15 +637,18 @@ final class AppModel {
 
     func finishQuick(_ id: UUID) {
         guard let task = data.quick.first(where: { $0.id == id }) else { return }
-        withAnimation(.smooth(duration: 0.3)) {
-            quickDone.append(task)
-            if openQuick == id { openQuick = nil }
-        }
-        change { $0.removeQuick(id) }
+        quickDone.insert(id)
+        quickLeaving.append(task)
+        if openQuick == id { withAnimation(.smooth(duration: 0.25)) { openQuick = nil } }
+        change { $0.finishQuick(id, now: .now) }
         Task {
-            try? await Task.sleep(for: .seconds(0.65))
-            quickDone.removeAll { $0.id == id }
+            // Just long enough to see the tick. Anyone who has to wait for more thinks that the tap did not count.
+            try? await Task.sleep(for: .seconds(0.18))
+            quickLeaving.removeAll { $0.id == id }
             followQuick()
+            // It leaves with its tick on.
+            try? await Task.sleep(for: .seconds(1))
+            quickDone.remove(id)
         }
     }
 
@@ -608,11 +657,23 @@ final class AppModel {
         followQuick()
     }
 
+    /// What is over, day by day. It also follows the list on the page: what leaves that comes in here.
+    var quickDays: [QuickDay] {
+        _ = quick
+        return data.quickDays(at: .now, calendar: calendar)
+    }
+
+    /// The same one from the history, from now on.
+    func startAgain(_ record: QuickRecord) {
+        withAnimation(Motion.behindSheet) { saveQuick(QuickTask(name: record.name, symbol: record.symbol, minutes: record.minutes, now: .now)) }
+        sheet = nil
+    }
+
     /// A button under its notification. The app was only woken for this, so what follows from it has to be done before iOS puts it to sleep again.
     func answerQuick(_ id: UUID, wantsMore: Bool) async {
         let time = ExtraTime()
         change { data in
-            if wantsMore { data.extendQuick(id, byMinutes: 5, now: .now) } else { data.removeQuick(id) }
+            if wantsMore { data.extendQuick(id, byMinutes: 5, now: .now) } else { data.finishQuick(id, now: .now) }
         }
         followQuick()
         await saveTask?.value
@@ -1052,7 +1113,7 @@ final class AppModel {
         if new != heard { withAnimation(.smooth(duration: 0.4)) { heard = new } }
         guard isDone else { return }
         withAnimation(.smooth(duration: 0.5)) { finish(sound.task) }
-        guard let notice = data.heardNotice(for: sound.task, at: .now), !TestSupport.isSilent else { return }
+        guard let notice = data.heardNotice(for: sound.task, at: .now), !isSilent else { return }
         // While the page is on the screen it only makes its sound.
         Task { try? await Notifications.send(notice) }
         // Without the microphone iOS puts the app back to sleep. What comes next has to be planned before that.
@@ -1096,21 +1157,21 @@ final class AppModel {
 
     func sendUpSample() async {
         await askForNotifications()
-        guard !notificationsBlocked, !TestSupport.isSilent else { return }
+        guard !notificationsBlocked, !isSilent else { return }
         do { try await Notifications.send(upSample) } catch { problem = "The notification could not be sent: \(error.localizedDescription)" }
     }
 
     // MARK: Notifications
 
     func askForNotifications() async {
-        guard !TestSupport.isSilent else { return }
+        guard !isSilent else { return }
         setBlocked(!(await Notifications.ask()))
         updateNotifications(force: true)
     }
 
     /// Called when the app comes to the front: the permission may have changed in Settings.
     func refreshNotifications() async {
-        guard !TestSupport.isSilent else { return }
+        guard !isSilent else { return }
         // Something is waiting to be sent, but on a new iPhone nobody may have been asked yet.
         let isNeeded = data.hasSeenIntro && !NotificationPlan.make(for: data, now: .now, calendar: calendar).isEmpty
         setBlocked(isNeeded ? !(await Notifications.ask()) : await Notifications.isBlocked())
@@ -1124,7 +1185,7 @@ final class AppModel {
 
     /// Plans in the background, one at a time. `force` hands everything to iOS again, not only what is different.
     private func updateNotifications(force: Bool = false) {
-        guard !TestSupport.isSilent else { return }
+        guard !isSilent else { return }
         needsPlan = true
         if force { plansAll = true }
         guard syncTask == nil else { return }
@@ -1148,6 +1209,10 @@ final class AppModel {
     func openNotification(_ id: String) {
         if id.hasPrefix(NotificationPlan.morningPrefix) { startRoutine() }
         else if id.hasPrefix(NotificationPlan.runPrefix) { open(.routine) }
+        else if id.hasPrefix(NotificationPlan.trackPrefix) {
+            open(.routine)
+            openTracking(among: todaysTasks)
+        }
         else if id.hasPrefix(NotificationPlan.todoPrefix) { open(.todo) }
         else if let task = NotificationPlan.quickTask(in: id) {
             open(.quick)

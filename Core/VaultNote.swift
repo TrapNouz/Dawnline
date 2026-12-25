@@ -332,11 +332,12 @@ private extension String {
 
 // MARK: Routine lines
 
-/// "- Drink water (2 min, 500 ml, 4 bottles)" or "- Get dressed (5 min, weekdays)".
+/// "- Drink water (2 min, 500 ml, 4 bottles)", "- Get dressed (5 min, weekdays)" or "- Skincare (7 min 32 sec)".
 struct RoutineLine {
     private(set) var start: String
     var name: String
-    var minutes = 5
+    /// In seconds.
+    var length = 300
     var kind = TaskKind.timed
     var weekdays = RoutineTask.everyDay
 
@@ -361,7 +362,7 @@ struct RoutineLine {
     }
 
     var head: String {
-        var parts = ["\(minutes) min"]
+        var parts = [RunSettings.text(length)]
         if case .water(let bottleML, let goal) = kind { parts += ["\(bottleML) ml", goal == 1 ? "1 bottle" : "\(goal) bottles"] }
         switch weekdays {
         case RoutineTask.everyDay: break
@@ -378,12 +379,13 @@ struct RoutineLine {
 
     /// False when the brackets hold anything else, so "Call (mom)" keeps its name.
     private mutating func read(_ details: String) -> Bool {
-        var minutes: Int?, bottleML: Int?, goal: Int?, days: Set<Int>?
+        var length: Int?, bottleML: Int?, goal: Int?, days: Set<Int>?
         for part in details.lowercased().components(separatedBy: ",") {
             let words = part.split(separator: " ").map(String.init)
-            if words.count == 2, let number = Int(words[0]) {
+            if let seconds = Self.seconds(words) {
+                length = seconds == 0 ? 60 : min(RoutineTask.longest, max(RoutineTask.shortest, seconds))
+            } else if words.count == 2, let number = Int(words[0]) {
                 switch words[1] {
-                case "min", "mins", "minute", "minutes": minutes = min(180, max(1, number))
                 case "ml": bottleML = min(1500, max(100, number))
                 case "bottle", "bottles": goal = min(12, max(1, number))
                 default: return false
@@ -398,10 +400,24 @@ struct RoutineLine {
                 days = Set(found.map { $0 + 1 })
             }
         }
-        guard let minutes else { return false }
-        self.minutes = minutes
+        guard let length else { return false }
+        self.length = length
         if bottleML != nil || goal != nil { kind = .water(bottleML: bottleML ?? 500, goal: goal ?? 4) }
         weekdays = days ?? RoutineTask.everyDay
         return true
+    }
+
+    /// Of "5 min", "7 min 32 sec" or "40 sec". Nil for anything else.
+    private static func seconds(_ words: [String]) -> Int? {
+        let numbers = stride(from: 0, to: words.count, by: 2).compactMap { Int(words[$0]) }, units = stride(from: 1, to: words.count, by: 2).map { words[$0] }
+        func isMinutes(_ unit: String) -> Bool { ["min", "mins", "minute", "minutes"].contains(unit) }
+        func isSeconds(_ unit: String) -> Bool { ["sec", "secs", "second", "seconds"].contains(unit) }
+        guard numbers.count == units.count, numbers.allSatisfy({ (0...100_000).contains($0) }) else { return nil }
+        switch units.count {
+        case 1 where isMinutes(units[0]): return numbers[0] * 60
+        case 1 where isSeconds(units[0]): return numbers[0]
+        case 2 where isMinutes(units[0]) && isSeconds(units[1]): return numbers[0] * 60 + numbers[1]
+        default: return nil
+        }
     }
 }

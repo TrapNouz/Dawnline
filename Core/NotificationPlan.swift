@@ -20,6 +20,7 @@ public enum NotificationPlan {
     public static let morningPrefix = "morning."
     public static let todoPrefix = "todo."
     public static let quickPrefix = "quick."
+    public static let trackPrefix = "track."
     public static let repeatMinutes = 2
     public static let pausedMinutes = 5
     /// Two hours' worth. After that the routine was probably forgotten on purpose.
@@ -55,6 +56,9 @@ public enum NotificationPlan {
         }
 
         plan += quick(for: data, now: now)
+        if let track = data.track, let task = data.tasks.first(where: { $0.id == track.task }), let date = track.reminder(for: task), date > now {
+            plan.append(.init(id: trackPrefix + "still", title: "Still doing \(task.name)?", body: "Its time is being tracked. Tap when you are done.", trigger: .at(date)))
+        }
 
         let reminders = data.todos
             .flatMap { item in item.upcomingReminders(now: now, calendar: calendar).enumerated().map { (item: item, turn: $0.offset, date: $0.element) } }
@@ -83,7 +87,7 @@ public enum NotificationPlan {
                 plan.append(.init(id: runPrefix + last.id.uuidString + ".over", title: "\(last.name): time is up",
                                   body: "\(task.name) starts in \(RunSettings.text(rest)).", trigger: .at(end)))
             }
-            var body = "\(task.minutes) min, starting now."
+            var body = "\(task.lengthText), starting now."
             if let sign = task.soundSign, hearing != .never, hearing != .ready(task.id) { body += " Open Dawnline so it can hear \(sign.name)." }
             plan.append(.init(id: runPrefix + task.id.uuidString, title: task.name, body: body, trigger: .at(start)))
             (last, end) = (task, start.addingTimeInterval(task.duration))

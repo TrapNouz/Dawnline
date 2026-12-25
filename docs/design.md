@@ -27,8 +27,20 @@ Get moving in the morning without having to decide what comes next.
 **Water** is a kind of routine task: bottle size, daily goal, and a drop to tap for each bottle.
 Bottles can also be added outside the routine, from the start screen.
 
+**Track my time**
+
+- It answers one question: how long does this really take me? So it is its own thing, apart from the running routine, and one task at a time.
+- It uses the cards of the routine. First the time the task has now, then a clock that goes up, then both times beside each other and the question. All three are equally high, with the big button in the same place.
+- The routine only changes when someone says so. "Keep 10 min" is as easy as "Use this time".
+- The time is a start date (`TimeTrack`), so it goes on while the iPhone is locked or the app is closed. While it runs, the app opens with its card.
+- Stopped within 5 seconds, it was a slip and nothing is asked. After twice the time of the task, and at least 10 minutes more than it, a reminder comes. After 3 hours it is forgotten. An answer can wait for a day, in a row under Start.
+- When the routine starts in the middle of it, the clock stops there, and the question waits until the routine is over.
+- A task keeps whole minutes and, only after tracking, the seconds beside them (`RoutineTask.length`). Files and packs of earlier versions stay the same, and an earlier version reads the minutes of a new pack.
+
 **Quick**
-- For what only matters now: turn the pizza, call back in ten minutes. A task here always has an end, and then it is gone. It is in no list, not in the bin, and pays no XP: anyone could make as many as they like.
+- For what only matters now: turn the pizza, call back in ten minutes. A task here always has an end, and then it is gone. It leaves the page, is not in the bin, and pays no XP: anyone could make as many as they like.
+- What is over is in the history behind the round button (`QuickRecord`), for 30 days and at most 200. A tick on its badge means that someone finished it, without one its time ran out. One that was stopped is not in there. The button on each starts the same one again.
+- A tap on the ring has to count at once: the row leaves after 0.2 seconds, with its tick on all the way out. It used to wait 0.65 seconds and lost the tick before it went, and the owner thought it stayed.
 - It has to be faster than doing it from memory. One tap on a time starts it, a name is optional (`QuickTask`).
 - It looks like the to-do page. The owner did not want a picture of its own here: a first idea with small setting suns had too many colours. Time shows in one place only, the ring around the empty tick. In the last minute the clock turns orange.
 - When the time is up it says so for 10 seconds, with the buttons for more time, and leaves. From its notification it can still be brought back for an hour ("5 more minutes").

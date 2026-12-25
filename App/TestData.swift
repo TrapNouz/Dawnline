@@ -69,6 +69,15 @@ extension TestSupport {
                           QuickTask(name: "Call Mia back", end: now.addingTimeInterval(380), now: now.addingTimeInterval(-220)),
                           QuickTask(name: "Take out the laundry", end: now.addingTimeInterval(1661), reminders: [10, 20], now: now.addingTimeInterval(-139))]
         }
+        // What was done today, yesterday and last week.
+        if arguments.contains("-history") {
+            for (name, minutes, ago, took) in [("Check the oven", 10, 40.0, nil), ("Call Mia back", 10, 95, 3), ("Take out the laundry", 45, 1500, 41), ("Water the plants", 5, 1530, nil), ("Breathe", 1, 8200, nil)] as [(String, Int, Double, Double?)] {
+                let start = now.addingTimeInterval(-ago * 60), task = QuickTask(name: name, minutes: minutes, now: start)
+                data.save(task)
+                if let took { data.finishQuick(task.id, now: start.addingTimeInterval(took * 60)) }
+            }
+            _ = data.refresh(now: now, calendar: calendar)
+        }
         if arguments.contains("-ending") { data.quick = [QuickTask(name: "Turn the pizza", symbol: "fork.knife", end: now.addingTimeInterval(24), now: now.addingTimeInterval(-276))] }
         // Someone who plans a lot: ten folders, sixty to-dos for later.
         if arguments.contains("-busy") {
@@ -147,6 +156,13 @@ extension TestSupport {
             }
         }
         if arguments.contains("-onePage") { data.editStyle = .page }
+        // Seven and a half minutes into a task of ten, or that was how long it took.
+        if arguments.contains("-tracking") || arguments.contains("-tracked") {
+            let skincare = RoutineTask(name: "Skincare", symbol: IconCatalog.match("Skincare") ?? "sun.max.fill", minutes: 10)
+            data.tasks.insert(skincare, at: 1)
+            data.startTrack(of: skincare.id, now: now.addingTimeInterval(-448))
+            if arguments.contains("-tracked") { data.finishTrack(now: now.addingTimeInterval(4)) }
+        }
         // "-corners leaf" starts in that style.
         if let place = arguments.firstIndex(of: "-corners"), let style = arguments.dropFirst(place + 1).first.flatMap(CornerStyle.init) { data.corners = style }
 

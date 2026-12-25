@@ -107,6 +107,7 @@ struct RootView: View {
             case .editFolder(let folder): TodoEditor(folder: folder)
             case .newQuick(let name): QuickEditor(name: name ?? "")
             case .editQuick(let task): QuickEditor(task: task)
+            case .quickHistory: QuickHistoryPage()
             case .bin: BinSheet()
             case .preset(let preset):
                 NavigationStack { PresetPage(preset: preset).toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } } }
