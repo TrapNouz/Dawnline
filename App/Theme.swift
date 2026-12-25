@@ -27,6 +27,8 @@ enum Palette {
     static let addInk = dynamic(0x3D1A00, 0x3D1A00)
     static let line = dynamic(0xFF9238, 0xFF9A45)
     static let tick = dynamic(0xD9660F, 0xE8782A)
+    /// For what cannot be taken back.
+    static let danger = dynamic(0xC4281C, 0xFF968C)
     static let water = dynamic(0x1677E8, 0x4C9BFF)
     static let waterEmpty = dynamic(0xD5D8E0, 0x3A3D45)
     static let skyTop = dynamic(0xCFE2FB, 0x1A2A40)

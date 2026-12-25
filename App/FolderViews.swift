@@ -73,21 +73,22 @@ struct FolderGroup: View {
             .opensPage(folder.id.uuidString, radius: 20)
             .accessibilityLabel("Options for \(folder.name)")
             // Comes from the button that was tapped.
-            .confirmationDialog("Remove “\(folder.name)”?", isPresented: $confirmsRemove, titleVisibility: .visible) {
-                Button("Keep what's inside") { withAnimation(.smooth) { model.removeFolder(folder.id, throwingAwayContents: false) } }
-                if !section.isEmpty {
-                    Button("Throw everything in the bin", role: .destructive) { withAnimation(.smooth) { model.removeFolder(folder.id, throwingAwayContents: true) } }
-                }
-            } message: {
-                if (section.items + section.upcoming + section.finished).contains(where: { $0.reminderID != nil }) {
-                    Text("Throwing everything away also deletes its reminders from Apple's Reminders app.")
-                }
+            .asks("Remove “\(folder.name)”?", note: hasReminders ? "Throwing everything away also deletes its reminders from Apple's Reminders app." : nil, when: $confirmsRemove) {
+                Button("Keep what's inside") { remove(withContents: false) }
+                if !section.isEmpty { Button("Throw everything in the bin", role: .destructive) { remove(withContents: true) } }
             }
         }
         .padding(.leading, 14)
         .padding(.vertical, 9)
         .tile(0, of: folder.isOpen ? rowCount : 1, line: 72)
         .contextMenu { menu }
+    }
+
+    private var hasReminders: Bool { (section.items + section.upcoming + section.finished).contains { $0.reminderID != nil } }
+
+    private func remove(withContents: Bool) {
+        confirmsRemove = false
+        withAnimation(.smooth) { model.removeFolder(folder.id, throwingAwayContents: withContents) }
     }
 
     @ViewBuilder private var menu: some View {

@@ -181,9 +181,13 @@ struct RunTopBar: View {
     var body: some View {
         HStack {
             GlassIconButton(title: "End routine", symbol: "xmark") { confirmsEnd = true }
-                .confirmationDialog("End your routine?", isPresented: $confirmsEnd, titleVisibility: .visible) {
-                    Button("End routine", role: .destructive) { withAnimation(.smooth(duration: 0.5)) { model.closeRun() } }
-                    Button("Keep going", role: .cancel) {}
+                .asks("End your routine?", when: $confirmsEnd) {
+                    Button("End routine", role: .destructive) {
+                        confirmsEnd = false
+                        withAnimation(.smooth(duration: 0.5)) { model.closeRun() }
+                    }
+                    .accessibilityIdentifier("endRoutine")
+                    Button("Keep going") { confirmsEnd = false }
                 }
             Spacer()
             if !run.isPaused {

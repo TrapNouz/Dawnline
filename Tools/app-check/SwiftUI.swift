@@ -191,7 +191,7 @@ extension View { public func modifier<M: ViewModifier>(_ m: M) -> some View { An
 extension AnyTransition { public init<T: Transition>(_ t: T) {} }
 
 // MARK: To-do page
-public struct ButtonRole { public static let destructive = Self(), cancel = Self() }
+public struct ButtonRole: Equatable, Sendable { public static let destructive = Self(), cancel = Self() }
 extension Button where L == Text {
     public init(_ k: LocalizedStringKey, role: ButtonRole?, action: @escaping @MainActor () -> Void) {}
 }
@@ -293,7 +293,8 @@ public struct NavigationTransitionStyle { public static func zoom<ID: Hashable>(
 public struct SourceConfiguration { public func background(_ c: Color) -> Self { self }; public func clipShape(_ r: RoundedRectangle) -> Self { self } }
 public struct SearchPlacement { public enum D { case always }; public static func navigationBarDrawer(displayMode: D) -> Self { Self() } }
 public struct DismissesKeyboard { public static let interactively = Self() }
-public struct ButtonStyleConfiguration { public struct Label: View { public var body: Never { fatalError() } }; public var label: Label; public var isPressed: Bool }
+public struct ButtonStyleConfiguration { public struct Label: View { public var body: Never { fatalError() } }; public var label: Label; public var isPressed: Bool; public var role: ButtonRole? }
+public struct PresentationAdaptation { public static var popover: Self { Self() }; public static var sheet: Self { Self() }; public static var none: Self { Self() } }
 public struct ViewDimensions {}
 public struct UTType: Sendable { public static let folder = Self(), json = Self(); public init(exportedAs: String) {}; init() {} }
 extension GeometryProxy { public func frame(in: CoordinateSpaceKind) -> CGRect { .zero } }
@@ -303,6 +304,7 @@ extension View {
     public func alert<A: View, M: View>(_ k: LocalizedStringKey, isPresented: Binding<Bool>, @ViewBuilder actions: () -> A, @ViewBuilder message: () -> M) -> some View { AnyV() }
     public func alert<T, A: View, M: View>(_ k: LocalizedStringKey, isPresented: Binding<Bool>, presenting: T?, @ViewBuilder actions: (T) -> A, @ViewBuilder message: (T) -> M) -> some View { AnyV() }
     public func confirmationDialog<A: View>(_ k: LocalizedStringKey, isPresented: Binding<Bool>, titleVisibility: Visibility = .hidden, @ViewBuilder actions: () -> A) -> some View { AnyV() }
+    public func popover<C: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> C) -> some View { AnyV() }; public func presentationCompactAdaptation(_ a: PresentationAdaptation) -> some View { AnyV() }; public func presentationBackground<S: ShapeStyle>(_ s: S) -> some View { AnyV() }
     public func confirmationDialog<T, A: View, M: View>(_ k: LocalizedStringKey, isPresented: Binding<Bool>, titleVisibility: Visibility = .hidden, presenting: T?, @ViewBuilder actions: (T) -> A, @ViewBuilder message: (T) -> M) -> some View { AnyV() }
     public func sheet<C: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> C) -> some View { AnyV() }
     public func sheet<I: Identifiable, C: View>(item: Binding<I?>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping (I) -> C) -> some View { AnyV() }

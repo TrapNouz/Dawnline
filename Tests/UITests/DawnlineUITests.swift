@@ -165,8 +165,14 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["Add 1 minute"].tap()
         XCTAssertTrue(timer.label.hasPrefix("3 minutes"), timer.label)
         app.buttons["End routine"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Keep going"].waitForExistence(timeout: 5))
         shot("06 end routine")
-        app.buttons.matching(identifier: "End routine").allElementsBoundByIndex.last?.tap()
+        app.buttons["Keep going"].tap()
+        XCTAssertTrue(app.buttons["Keep going"].waitForNonExistence(timeout: 5))
+        shows("Stretch")
+        app.buttons["End routine"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["endRoutine"].waitForExistence(timeout: 5))
+        app.buttons["endRoutine"].tap()
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
     }
 
@@ -803,7 +809,7 @@ final class DawnlineUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 3)
         app.buttons["End routine"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 1.5)
-        app.buttons.matching(identifier: "End routine").allElementsBoundByIndex.last?.tap()
+        app.buttons["endRoutine"].tap()
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 2)
     }
@@ -1517,6 +1523,8 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["Options for Work"].tap()
         shot("36 folder menu")
         app.buttons["Remove folder"].tap()
+        XCTAssertTrue(app.buttons["Throw everything in the bin"].waitForExistence(timeout: 5))
+        shot("36 folder question")
         app.buttons["Throw everything in the bin"].tap()
         XCTAssertTrue(folder("Work").waitForNonExistence(timeout: 5))
         app.buttons["bin"].tap()
@@ -1736,7 +1744,8 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 10), "the routine did not start by itself")
         shows("Drink water")
         app.buttons["End routine"].firstMatch.tap()
-        app.buttons.matching(identifier: "End routine").allElementsBoundByIndex.last?.tap()
+        XCTAssertTrue(app.buttons["endRoutine"].waitForExistence(timeout: 5))
+        app.buttons["endRoutine"].tap()
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
         // Opening it again the same morning leaves it alone.
         XCUIDevice.shared.press(.home)
