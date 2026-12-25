@@ -11,7 +11,7 @@ protocol Ear: AnyObject {
 
 /// The microphone, for as long as one task runs. iOS looks at each second of sound once and then forgets it: nothing is recorded, and nothing leaves the iPhone.
 /// It goes on while the screen is off, or nobody could shower with it.
-final class Microphone: NSObject, Ear, SNResultsObserving, @unchecked Sendable {
+nonisolated final class Microphone: NSObject, Ear, SNResultsObserving, @unchecked Sendable {
     private let sign: SoundSign
     private let report: @MainActor @Sendable (Bool) -> Void
     /// Everything that can take a while happens here, one after the other.
@@ -19,6 +19,7 @@ final class Microphone: NSObject, Ear, SNResultsObserving, @unchecked Sendable {
     private var engine: AVAudioEngine?
     private var analyzer: SNAudioStreamAnalyzer?
     private var isWanted = false
+    private var watching: [any NSObjectProtocol] = []
 
     static var isAllowed: Bool { AVAudioApplication.shared.recordPermission == .granted }
     static var isBlocked: Bool { AVAudioApplication.shared.recordPermission == .denied }
@@ -29,11 +30,22 @@ final class Microphone: NSObject, Ear, SNResultsObserving, @unchecked Sendable {
         self.sign = sign
         self.report = report
         super.init()
-        let center = NotificationCenter.default
         // A phone call takes the microphone away. New headphones change what comes in.
-        center.addObserver(self, selector: #selector(interrupted), name: AVAudioSession.interruptionNotification, object: nil)
-        center.addObserver(self, selector: #selector(changed), name: .AVAudioEngineConfigurationChange, object: nil)
+        let center = NotificationCenter.default
+        watching = [
+            center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { [weak self] news in
+                let type = (news.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
+                guard let self else { return }
+                queue.async { if type == .ended { self.reopen() } else { self.close() } }
+            },
+            center.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: nil) { [weak self] _ in
+                guard let self else { return }
+                queue.async { self.reopen() }
+            }
+        ]
     }
+
+    deinit { watching.forEach(NotificationCenter.default.removeObserver) }
 
     func start() {
         queue.async {
@@ -50,14 +62,6 @@ final class Microphone: NSObject, Ear, SNResultsObserving, @unchecked Sendable {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
     }
-
-    @objc private func interrupted(_ notification: Notification) {
-        guard let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
-        let isOver = AVAudioSession.InterruptionType(rawValue: type) == .ended
-        queue.async { if isOver { self.reopen() } else { self.close() } }
-    }
-
-    @objc private func changed() { queue.async { self.reopen() } }
 
     private func reopen() {
         guard isWanted else { return }
@@ -86,7 +90,8 @@ final class Microphone: NSObject, Ear, SNResultsObserving, @unchecked Sendable {
                 // Handed over once, and never touched here again.
                 nonisolated(unsafe) let sound = buffer
                 let place = time.sampleTime
-                self?.queue.async { self?.analyzer?.analyze(sound, atAudioFramePosition: place) }
+                guard let self else { return }
+                queue.async { self.analyzer?.analyze(sound, atAudioFramePosition: place) }
             }
             engine.prepare()
             try engine.start()
