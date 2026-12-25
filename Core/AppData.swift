@@ -13,6 +13,10 @@ public struct MorningSettings: Codable, Equatable, Sendable {
     public var lastStart: Date?
     /// When the app was last open at or after the start time.
     public var lastAnswer: Date?
+    /// When someone was told today that they are up, see `AppData.gotUp`.
+    public var wakeUps: [Date] = []
+    /// When they opened the app after that.
+    public var sawWakeUp: Date?
 
     public init(minutes: Int = 7 * 60, reminds: Bool = false, repeats: Bool = false, startsOnOpen: Bool = false) {
         self.minutes = minutes
@@ -30,6 +34,8 @@ public struct MorningSettings: Codable, Equatable, Sendable {
         startsOnOpen = try values.decodeIfPresent(Bool.self, forKey: .startsOnOpen) ?? false
         lastStart = try values.decodeIfPresent(Date.self, forKey: .lastStart)
         lastAnswer = try values.decodeIfPresent(Date.self, forKey: .lastAnswer)
+        wakeUps = try values.decodeIfPresent([Date].self, forKey: .wakeUps) ?? []
+        sawWakeUp = try values.decodeIfPresent(Date.self, forKey: .sawWakeUp)
     }
 }
 
