@@ -11,7 +11,7 @@ import DawnlineCore
     /// In pieces, as an iPhone hands them over.
     private func play(_ samples: [Float], rate: Double, channels: AVAudioChannelCount, into ear: Microphone) throws {
         let format = try #require(AVAudioFormat(standardFormatWithSampleRate: rate, channels: channels))
-        try ear.prepare(for: format)
+        ear.start()
         var place = 0
         while place < samples.count {
             let length = min(8192, samples.count - place), piece = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 8192))
@@ -28,7 +28,7 @@ import DawnlineCore
 
     @Test(arguments: [(48_000.0, AVAudioChannelCount(1)), (44_100, 2), (16_000, 1)])
     func soundIsNamedAndMeasured(rate: Double, channels: AVAudioChannelCount) async throws {
-        let heard = Heard(), ear = Microphone { heard.reports.append($0) }
+        let heard = Heard(), ear = Microphone(opens: false) { heard.reports.append($0) }
         // Six seconds of a tone. Its strength is known: half of its height squared, which is 23 decibels below the loudest.
         try play((0..<Int(rate * 6)).map { 0.1 * sin(Float($0) / Float(rate) * 440 * 2 * .pi) }, rate: rate, channels: channels, into: ear)
         try await wait(20) { heard.reports.count >= 7 }
@@ -44,18 +44,19 @@ import DawnlineCore
         ear.stop()
     }
 
-    /// Without a microphone, with one, in a call: whatever this machine has, it must not end the app.
+    /// The real microphone, opened and closed at the worst moments. iOS ends an app that does this without care.
     @Test func openingAndClosingIsSafe() async throws {
         let heard = Heard()
-        for _ in 0..<3 {
+        for turn in 0..<8 {
             let ear = Microphone { heard.reports.append($0) }
             ear.start()
             ear.start()
-            try await Task.sleep(for: .milliseconds(700))
+            try await Task.sleep(for: .milliseconds(turn % 2 == 0 ? 700 : 30))
             NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: nil, userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.began.rawValue])
             NotificationCenter.default.post(name: AVAudioSession.interruptionNotification, object: nil, userInfo: [AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.ended.rawValue])
             NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: nil)
-            try await Task.sleep(for: .milliseconds(500))
+            NotificationCenter.default.post(name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
+            try await Task.sleep(for: .milliseconds(turn % 3 == 0 ? 1500 : 50))
             ear.stop()
         }
         try await Task.sleep(for: .milliseconds(500))

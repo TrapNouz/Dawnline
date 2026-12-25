@@ -24,8 +24,8 @@ import Testing
                 for _ in 0..<16 { samples += sound }
                 let end = Double(samples.count) / 44_100
                 samples += (0..<44_100 * 80).map { _ in Float.random(in: -0.0015...0.0015) }
-                let heard = Heard(), ear = Microphone { heard.reports.append($0) }
-                try ear.prepare(for: format)
+                let heard = Heard(), ear = Microphone(opens: false) { heard.reports.append($0) }
+                ear.start()
                 var at = 0
                 while at < samples.count {
                     let length = min(8192, samples.count - at), piece = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 8192))
