@@ -1959,13 +1959,22 @@ final class DawnlineUITests: XCTestCase {
     func testChoosingAnIcon() {
         launch()
         openSettings("App icon")
-        XCTAssertTrue(app.buttons["icon glass"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["icon dark"].isSelected, "the dark one is the app's own")
+        XCTAssertTrue(app.buttons["icon steps"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["icon dawn"].isSelected, "the sun behind the line is the app's own")
         XCTAssertFalse(app.buttons["icon comet"].exists, "the others stay out of the way")
         shot("69 app icons")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        for (number, name) in [("70", "light"), ("71", "glass"), ("72", "automatic"), ("73", "dark"), ("C2", "comet")] {
-            if name == "comet" {
+        // The last one is the app's own again.
+        for (number, name) in [("70", "white"), ("71", "steps"), ("72", "automatic"), ("73", "dark"), ("C2", "comet"), ("74", "dawn")] {
+            if name == "dawn" {
+                // One of the others is in use now, so the page opens with them.
+                app.navigationBars.buttons.firstMatch.tap()
+                app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'App icon'")).firstMatch.tap()
+                XCTAssertTrue(app.buttons["icon comet"].waitForExistence(timeout: 5))
+                XCTAssertTrue(app.buttons["icon comet"].isSelected)
+                shot("C3 comet chosen")
+            }
+            if name == "automatic" {
                 app.buttons["moreIcons"].tap()
                 XCTAssertTrue(app.buttons["icon sunrise"].waitForExistence(timeout: 5))
                 Thread.sleep(forTimeInterval: 1)
@@ -1987,12 +1996,6 @@ final class DawnlineUITests: XCTestCase {
             app.activate()
             XCTAssertTrue(app.buttons["icon \(name)"].waitForExistence(timeout: 5))
         }
-        // One of the others is in use now, so the page opens with them.
-        app.navigationBars.buttons.firstMatch.tap()
-        app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'App icon'")).firstMatch.tap()
-        XCTAssertTrue(app.buttons["icon comet"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["icon comet"].isSelected)
-        shot("C3 comet chosen")
     }
 
     // MARK: Upcoming

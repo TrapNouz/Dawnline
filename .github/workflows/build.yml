@@ -47,7 +47,7 @@ jobs:
           # The same compiler the app uses, to be sure all of them are accepted.
           mkdir Compiled
           xcrun actool App/*.icon App/Assets.xcassets --compile Compiled --platform iphoneos --minimum-deployment-target 26.0 --target-device iphone \
-            --app-icon AppIcon --include-all-app-icons --output-partial-info-plist Compiled/icons.plist --errors --warnings
+            --app-icon AppIconDawn --include-all-app-icons --output-partial-info-plist Compiled/icons.plist --errors --warnings
           plutil -p Compiled/icons.plist
           ls -l Compiled
           xcrun assetutil --info Compiled/Assets.car | python3 -c '
