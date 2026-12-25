@@ -139,7 +139,7 @@ struct IntroView: View {
     private var contents: some View {
         Rows(fill: Palette.card) {
             row(0, "sun.horizon.fill", .orange, "Routine", "Timed tasks, one after another")
-            row(1, "checklist", .green, "To-do", "Reminders, lists and folders")
+            row(1, "checklist", .green, "To-do", "Tasks, lists and folders")
             row(2, "drop.fill", .blue, "Water", "Count your bottles along the way")
             row(3, "link", .violet, "Your other apps", "Calendar, Reminders, Obsidian")
         }

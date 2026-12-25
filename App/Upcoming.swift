@@ -21,7 +21,8 @@ struct PartTitle: View {
                 HStack(spacing: 9) { name; tag; Spacer(minLength: 8); when }
                 VStack(alignment: .leading, spacing: 4) { name; tag; when }
             }
-            Spacer(minLength: 0)
+            // All of the width. With a second space beside it, it would only get half.
+            .frame(maxWidth: .infinity, alignment: .leading)
             if let isOpen {
                 Image(systemName: "chevron.down").font(.footnote.weight(.bold)).foregroundStyle(Palette.quietInk).rotationEffect(.degrees(isOpen ? 180 : 0))
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -43,13 +44,18 @@ struct PartTitle: View {
     private var name: some View {
         HStack(spacing: isInside ? 7 : 9) {
             Image(systemName: part.symbol).font((isInside ? Font.footnote : .body).weight(.semibold)).foregroundStyle(part.tint.ink)
-            Text(part.title).font(isInside ? .subheadline.weight(.semibold) : .title2.weight(.bold)).foregroundStyle(Palette.ink).fixedSize()
+            Text(part.title).font(isInside ? .subheadline.weight(.semibold) : .title2.weight(.bold)).foregroundStyle(Palette.ink)
             if count > 0 { Text("\(count)").font((isInside ? Font.subheadline : .title3).weight(.semibold)).foregroundStyle(Palette.soft).contentTransition(.numericText()) }
         }
+        // Smaller only when the largest text does not fit the width. It comes before everything beside it, or the number would be squeezed to nothing.
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .fixedSize(horizontal: false, vertical: true)
+        .layoutPriority(1)
     }
 
     @ViewBuilder private var tag: some View { if saysNoFolder { FolderTag(id: nil) } }
-    @ViewBuilder private var when: some View { if let next { Text(next).font(.subheadline).foregroundStyle(Palette.soft).transition(.opacity) } }
+    @ViewBuilder private var when: some View { if let next { Text(next).font(.subheadline).foregroundStyle(Palette.soft).lineLimit(1).transition(.opacity) } }
 }
 
 /// All that comes later, day by day. Closed until someone wants to look ahead.
@@ -139,6 +145,8 @@ private struct DayGroup: View {
     let count: Int
     let isLast: Bool
     let isAway: Bool
+    /// How high a date is.
+    @ScaledMetric(relativeTo: .title2) private var dateHeight = 41.0
 
     var body: some View {
         let isLarge = typeSize.isAccessibilitySize
@@ -153,15 +161,31 @@ private struct DayGroup: View {
         }
         // The days hang together on a thin line.
         .background(alignment: .topLeading) {
-            if !isLast, !isLarge, !hasYear { Capsule().fill(Tint.violet.ink.opacity(0.3)).frame(width: 2).padding(.leading, 33).padding(.top, 57).padding(.bottom, -5).accessibilityHidden(true) }
+            if !isLast, !isLarge, !hasYear { Capsule().fill(Tint.violet.ink.opacity(0.3)).frame(width: 2).padding(.leading, 33).padding(.top, dateHeight + 15).padding(.bottom, -5).accessibilityHidden(true) }
         }
     }
 
     private var name: UpcomingDay.Name { UpcomingDay.name(of: day.day, now: model.today, calendar: model.calendar) }
     private var hasYear: Bool { name == .dateWithYear }
 
-    /// The weekday for the week ahead, and the month for what is further away.
     private var date: some View {
+        Group { if typeSize.isAccessibilitySize { line } else { block } }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(day.day.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// Above its rows, where large text leaves no room beside them.
+    private var line: some View {
+        let short = Date.FormatStyle.dateTime.weekday(.abbreviated).month(.abbreviated).day()
+        return Text(day.day.formatted(hasYear ? short.year() : short)).font(.headline).foregroundStyle(Tint.violet.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+    }
+
+    /// The weekday for the week ahead, and the month for what is further away.
+    private var block: some View {
         let top = switch name {
         case .tomorrow, .weekday: day.day.formatted(.dateTime.weekday(.abbreviated))
         case .date, .dateWithYear: day.day.formatted(.dateTime.month(.abbreviated))
@@ -175,11 +199,10 @@ private struct DayGroup: View {
         .minimumScaleFactor(0.7)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .frame(width: 48)
+        // Only smaller where a word is too wide. In a folder it was squeezed from above as well.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.leading, 10)
         .padding(.top, 8)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(day.day.formatted(.dateTime.weekday(.wide).day().month(.wide)))
-        .accessibilityAddTraits(.isHeader)
     }
 }
 

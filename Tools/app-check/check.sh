@@ -10,5 +10,6 @@ if [ ! -f $out/SwiftUI.swiftmodule ] || [ $here/SwiftUI.swift -nt $out/SwiftUI.s
 fi
 core=$(find .build -name DawnlineCore.swiftmodule -path "*debug*" | head -1)
 python3 $here/prepare.py App $out/app
-errors=$(swiftc -typecheck -swift-version 6 -strict-concurrency=complete -module-name Dawnline -I $out -I "$(dirname "$core")" $here/Whole.swift $out/app/*.swift 2>&1 | grep -E "(error|warning):" | grep "^[/A-Za-z.]" | sort -u)
+# In batches: file by file it takes ten times as long.
+errors=$(swiftc -typecheck -enable-batch-mode -j4 -swift-version 6 -strict-concurrency=complete -module-name Dawnline -I $out -I "$(dirname "$core")" $here/Whole.swift $out/app/*.swift 2>&1 | grep -E "(error|warning):" | grep "^[/A-Za-z.]" | sort -u)
 [ -z "$errors" ] || { echo "$errors"; exit 1; }

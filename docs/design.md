@@ -29,14 +29,18 @@ Bottles can also be added outside the routine, from the start screen.
 
 **To-do**
 - To-dos have an icon, notes, date, time, reminder, repeat and priority.
-- Lists (such as groceries) have an icon and items to tick off.
+- The page has a section for each kind of thing, with a title, an icon and a number: Tasks, Folders, Lists, Upcoming, Done. The same icon and colour stand for the same thing everywhere, also in the menu at the top (`TodoPart`).
+- Whatever belongs together lies on one card, whatever the chosen corners do with single rows (`onOneCard`). An open folder is one card with small titles: Tasks, Lists. Before 2.4.0 the folder, its tasks, its Upcoming, its lists and its add button were all the same bar, and nobody could tell them apart.
+- A task is round, a list has corners: its icon, its ticks and the empty box where the next item goes. The ticks are in the colour of the list. An empty one says "Empty list". So a list can be told from a task without its title.
+- Folders and lists work the same way (`CardHeader`): a tap opens and closes them, the dots hold everything else. The names in a card begin at the same place, whatever the size of the icon.
+- A button says what it adds: Task or List in a folder, "Add an item" in a list, where the keyboard is there right away.
 - Repeating to-dos come back on their next date the day after they are ticked.
 - The page is called Today, so it shows what is for today, late or without a date.
-- A later to-do has one place: the Upcoming in its folder, or the one on the page when it has no folder. Upcoming looks like a folder with a calendar page instead of an icon, which shows the day that comes next. It is closed at first and says how many there are and when the next one is, but not which. Open, they are sorted by day for a week, next week, and by month. On its day a to-do moves up into its folder, at midnight if the app is open.
+- All that comes later is in one place, Upcoming, at the end of the page. A folder only says how many wait. It is closed at first and says how many there are and when the next one is, but not which. Open, every day has its date on the left, and the days hang together on a thin line. On its day a to-do moves up into its folder, at midnight if the app is open.
 - What opens near the end of the page moves the page up until it can be seen. Something long stops with its title in the upper third.
-- Two folders called Upcoming on one page were confusing. So everything has a tag with its folder (`FolderTag`), or "No folder". Without any folder there are no tags. The Upcoming in a folder is smaller than the folder, and a fine frame runs around an open folder where it is more than one card.
-- For planning ahead across folders, the menu at the top can gather all later to-dos in one Upcoming on the page. The folders then only say how many wait.
-- Folders are sections. The folder says how much is left and how much is for today. Closed, it also says how many are upcoming.
+- Everything has a tag with its folder (`FolderTag`), or "No folder". Without any folder there are no tags.
+- From 1.6.1 to 2.3.0 each folder had an Upcoming of its own, and two or three of them on one page were confusing. Who prefers it can switch it on in the menu at the top (`keepsUpcomingInFolders`). It then stands in the folder under its own small title.
+- A folder says how much is left and how much is for today, and with nothing for today how many are upcoming.
 - A list can remove its ticked items. They leave after 2 seconds, so a tick on the wrong one can be taken back, and do not go to the bin: a week of groceries would bury everything else in it.
 - The button at the top hides sections. Nothing in them changes, and their notifications still come. The button is orange while something is hidden.
 - Deleting puts things in the bin, with no question first, because they can be put back. The bin's place in the bottom bar is fixed, so the row can fly into it. A shorter time that would delete something at once asks first.

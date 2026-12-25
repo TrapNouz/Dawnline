@@ -139,6 +139,8 @@ struct TodoEditor: View {
                 .animation(.smooth(duration: 0.35), value: kind)
                 .animation(.smooth(duration: 0.3), value: removesDone)
             }
+            // All of the line someone types in stays above the keyboard, not only its words.
+            .safeAreaPadding(.bottom, 34)
             .editorPage(title: isNew ? kind.newTitle : kind.editTitle,
                         top: Palette.skyTop, canSave: !trimmed.isEmpty, save: save)
         }

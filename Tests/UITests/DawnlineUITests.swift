@@ -532,11 +532,12 @@ final class DawnlineUITests: XCTestCase {
             launch("-corners", style, "-dark", "-hour", "22")
             app.swipeUp()
             shot("J\(number) \(style) routine")
-            launch("-corners", style, "-todo", "-upcoming")
-            let later = upcoming("Personal")
-            XCTAssertTrue(later.waitForExistence(timeout: 10))
-            later.tap()
+            launch("-corners", style, "-todo", "-sorted")
+            XCTAssertTrue(list("Groceries").waitForExistence(timeout: 10))
             shot("K\(number) \(style) to-do")
+            reach(upcoming())
+            upcoming().tap()
+            shot("K\(number)b \(style) end of to-do")
             app.buttons["addButton"].tap()
             XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5))
             shot("M\(number) \(style) new to-do")
@@ -1328,7 +1329,7 @@ final class DawnlineUITests: XCTestCase {
         launch("-todo", size[0], size[1])
         shot("22 large text to-do")
         launch("-todo", "-upcoming", size[0], size[1])
-        let later = upcoming("Personal")
+        let later = upcoming()
         for _ in 0..<6 where !(later.exists && later.isHittable && later.frame.maxY < app.buttons["addButton"].frame.minY) { app.swipeUp() }
         later.tap()
         Thread.sleep(forTimeInterval: 1)
@@ -2402,6 +2403,7 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Pay rent"].waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
         shot("78 upcoming in folders")
+        let date = app.descendants(matching: .any)[dayFromNow(2, "EEEEdMMMM")].firstMatch, height = date.frame.height
         reach(upcoming())
         XCTAssertEqual(upcoming().label, "Upcoming in no folder")
         XCTAssertEqual(upcoming().value as? String, "1 task, tomorrow, closed")
@@ -2414,6 +2416,11 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(personal.waitForExistence(timeout: 5))
         chooseUpcomingInFolders()
         XCTAssertTrue(personal.waitForNonExistence(timeout: 5), "and back again")
+        reach(upcoming())
+        upcoming().tap()
+        XCTAssertTrue(date.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(date.frame.height, height, accuracy: 1, "a date is as large in a folder as on the page")
     }
 
     private func chooseUpcomingInFolders() {
