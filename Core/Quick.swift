@@ -111,11 +111,4 @@ extension AppData {
     }
 
     public mutating func removeQuick(_ id: UUID) { quick.removeAll { $0.id == id } }
-
-    /// Lets go of those that are long over. True when one went.
-    mutating func forgetQuick(now: Date) -> Bool {
-        let before = quick.count
-        quick.removeAll { now >= $0.end.addingTimeInterval(QuickTask.kept) }
-        return quick.count != before
-    }
 }

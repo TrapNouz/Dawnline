@@ -8,7 +8,7 @@ final class AppModel {
     enum Page: Int, CaseIterable { case routine, todo, quick, journey }
 
     enum Sheet: Identifiable {
-        case newTask, editTask(RoutineTask), profiles, newTodo(folder: UUID?), newList(folder: UUID), editTodo(TodoItem), editList(TodoList, adds: Bool = false), editFolder(TodoFolder), newQuick(name: String?), editQuick(QuickTask), bin, preset(RoutinePreset), pack(OpenedPack), settings, startTime, xp
+        case newTask, editTask(RoutineTask), profiles, newTodo(folder: UUID?), newList(folder: UUID), editTodo(TodoItem), editList(TodoList, adds: Bool = false), editFolder(TodoFolder), newQuick(name: String?), editQuick(QuickTask), quickHistory, bin, preset(RoutinePreset), pack(OpenedPack), settings, startTime, xp
         var id: String {
             switch self {
             case .newTask: "newTask"
@@ -22,6 +22,7 @@ final class AppModel {
             // From the plus, or with a name from the page itself.
             case .newQuick(let name): name == nil ? "newQuick" : "newQuick more"
             case .editQuick(let task): task.id.uuidString
+            case .quickHistory: "quickHistory"
             case .bin: "bin"
             case .preset(let preset): preset.id
             case .pack(let opened): opened.id.uuidString
@@ -140,6 +141,7 @@ final class AppModel {
             eventSource = SampleEvents()
             data = TestSupport.data()
             page = TestSupport.page
+            quick = data.quickTasks(at: .now)
             return
         }
         let store = DataFile(url: URL.applicationSupportDirectory.appending(path: "Dawnline/data.json"))
@@ -155,6 +157,8 @@ final class AppModel {
             data = AppData()
             problem = Self.startedFresh
         }
+        // There from the first moment, not only once the clock runs.
+        quick = data.quickTasks(at: .now)
     }
 
     private static let startedFresh = "Your saved tasks could not be read, so Dawnline started fresh. The old file was kept."
@@ -178,6 +182,7 @@ final class AppModel {
         self.reminders = reminders
         eventSource = events
         file = nil
+        quick = data.quickTasks(at: .now)
     }
 
     // MARK: Changes
@@ -599,17 +604,25 @@ final class AppModel {
 
     /// Those in sight, the one that ends first on top. Follows the clock.
     private(set) var quick: [QuickTask] = []
-    /// Ticked a moment ago. They stay until their tick has been seen.
-    private(set) var quickDone: [QuickTask] = []
+    /// Those with a tick. It stays on them until they are out of sight.
+    private(set) var quickDone: Set<UUID> = []
+    /// Ticked a moment ago, and still in their place.
+    @ObservationIgnored private var quickLeaving: [QuickTask] = []
+    @ObservationIgnored private var lastQuickStart = Date.distantPast
     /// The one that shows its buttons.
     var openQuick: UUID?
 
     private func followQuick(at now: Date = .now) {
-        let new = (data.quickTasks(at: now) + quickDone).sorted(by: QuickTask.inOrder)
-        if new != quick { withAnimation(.smooth(duration: 0.4)) { quick = new } }
+        let new = (data.quickTasks(at: now) + quickLeaving).sorted(by: QuickTask.inOrder)
+        if new != quick { withAnimation(.smooth(duration: 0.3)) { quick = new } }
     }
 
-    func startQuick(name: String, minutes: Int) { saveQuick(QuickTask(name: name, minutes: minutes, now: .now)) }
+    /// The second half of a double tap must not start another one.
+    func startQuick(name: String, minutes: Int) {
+        guard abs(lastQuickStart.timeIntervalSinceNow) > 0.6 else { return }
+        lastQuickStart = .now
+        saveQuick(QuickTask(name: name, minutes: minutes, now: .now))
+    }
 
     func saveQuick(_ task: QuickTask) {
         change { $0.save(task) }
@@ -624,15 +637,18 @@ final class AppModel {
 
     func finishQuick(_ id: UUID) {
         guard let task = data.quick.first(where: { $0.id == id }) else { return }
-        withAnimation(.smooth(duration: 0.3)) {
-            quickDone.append(task)
-            if openQuick == id { openQuick = nil }
-        }
-        change { $0.removeQuick(id) }
+        quickDone.insert(id)
+        quickLeaving.append(task)
+        if openQuick == id { withAnimation(.smooth(duration: 0.25)) { openQuick = nil } }
+        change { $0.finishQuick(id, now: .now) }
         Task {
-            try? await Task.sleep(for: .seconds(0.65))
-            quickDone.removeAll { $0.id == id }
+            // Just long enough to see the tick. Anyone who has to wait for more thinks that the tap did not count.
+            try? await Task.sleep(for: .seconds(0.18))
+            quickLeaving.removeAll { $0.id == id }
             followQuick()
+            // It leaves with its tick on.
+            try? await Task.sleep(for: .seconds(1))
+            quickDone.remove(id)
         }
     }
 
@@ -641,11 +657,23 @@ final class AppModel {
         followQuick()
     }
 
+    /// What is over, day by day. It also follows the list on the page: what leaves that comes in here.
+    var quickDays: [QuickDay] {
+        _ = quick
+        return data.quickDays(at: .now, calendar: calendar)
+    }
+
+    /// The same one from the history, from now on.
+    func startAgain(_ record: QuickRecord) {
+        withAnimation(Motion.behindSheet) { saveQuick(QuickTask(name: record.name, symbol: record.symbol, minutes: record.minutes, now: .now)) }
+        sheet = nil
+    }
+
     /// A button under its notification. The app was only woken for this, so what follows from it has to be done before iOS puts it to sleep again.
     func answerQuick(_ id: UUID, wantsMore: Bool) async {
         let time = ExtraTime()
         change { data in
-            if wantsMore { data.extendQuick(id, byMinutes: 5, now: .now) } else { data.removeQuick(id) }
+            if wantsMore { data.extendQuick(id, byMinutes: 5, now: .now) } else { data.finishQuick(id, now: .now) }
         }
         followQuick()
         await saveTask?.value
