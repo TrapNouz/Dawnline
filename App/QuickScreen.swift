@@ -13,12 +13,21 @@ struct QuickScreen: View {
         let isDawn = model.usesDawn(typeSize), tasks = model.quick
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Quick").font(.largeTitle.weight(.bold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
-                    Text("Gone when the time is up").foregroundStyle(Palette.soft)
+                // The round button is where the to-do page has its own.
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Quick").font(.largeTitle.weight(.bold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
+                        Text("Gone when the time is up").foregroundStyle(Palette.soft)
+                    }
+                    .padding(.leading, 16)
+                    .padding(.top, 12)
+                    Spacer(minLength: 8)
+                    GlassIconButton(title: "History", symbol: "clock.arrow.circlepath") { model.sheet = .quickHistory }
+                        .opensPage("quickHistory", radius: 23)
+                        .accessibilityIdentifier("quickHistory")
                 }
-                .padding(.leading, 16)
-                .padding(.top, 20)
+                .padding(.trailing, 4)
+                .padding(.top, 8)
                 QuickStarter()
                 // Without them nobody hears when the time is up.
                 if model.notificationsBlocked {

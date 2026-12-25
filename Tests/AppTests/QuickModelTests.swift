@@ -34,6 +34,20 @@ import Testing
         #expect(model.quick.isEmpty && model.quickDone.isEmpty)
     }
 
+    @Test func whatWasTickedStartsAgainFromTheHistory() throws {
+        let (model, tea) = model(since: 120)
+        #expect(model.quickDays.isEmpty)
+        model.finishQuick(tea.id)
+        let record = try #require(model.quickDays.first?.records.first)
+        #expect(record.name == "Tea" && record.isDone && (119...122).contains(record.seconds))
+        model.sheet = .quickHistory
+        model.startAgain(record)
+        #expect(model.sheet == nil)
+        let again = try #require(model.data.quick.first)
+        #expect(again.name == "Tea" && again.symbol == tea.symbol && again.id != tea.id && abs(again.end.timeIntervalSinceNow - 300) < 5)
+        #expect(model.quickDays.first?.records.count == 1, "the one from before stays in the history")
+    }
+
     /// The clock of the app stands still while iOS asks something. What runs is on the page anyway.
     @Test func whatRunsIsThereFromTheFirstMoment() {
         var data = AppData()

@@ -8,7 +8,7 @@ final class AppModel {
     enum Page: Int, CaseIterable { case routine, todo, quick, journey }
 
     enum Sheet: Identifiable {
-        case newTask, editTask(RoutineTask), profiles, newTodo(folder: UUID?), newList(folder: UUID), editTodo(TodoItem), editList(TodoList, adds: Bool = false), editFolder(TodoFolder), newQuick(name: String?), editQuick(QuickTask), bin, preset(RoutinePreset), pack(OpenedPack), settings, startTime, xp
+        case newTask, editTask(RoutineTask), profiles, newTodo(folder: UUID?), newList(folder: UUID), editTodo(TodoItem), editList(TodoList, adds: Bool = false), editFolder(TodoFolder), newQuick(name: String?), editQuick(QuickTask), quickHistory, bin, preset(RoutinePreset), pack(OpenedPack), settings, startTime, xp
         var id: String {
             switch self {
             case .newTask: "newTask"
@@ -22,6 +22,7 @@ final class AppModel {
             // From the plus, or with a name from the page itself.
             case .newQuick(let name): name == nil ? "newQuick" : "newQuick more"
             case .editQuick(let task): task.id.uuidString
+            case .quickHistory: "quickHistory"
             case .bin: "bin"
             case .preset(let preset): preset.id
             case .pack(let opened): opened.id.uuidString
@@ -639,7 +640,7 @@ final class AppModel {
         quickDone.insert(id)
         quickLeaving.append(task)
         if openQuick == id { withAnimation(.smooth(duration: 0.25)) { openQuick = nil } }
-        change { $0.removeQuick(id) }
+        change { $0.finishQuick(id, now: .now) }
         Task {
             // Just long enough to see the tick. Anyone who has to wait for more thinks that the tap did not count.
             try? await Task.sleep(for: .seconds(0.18))
@@ -656,11 +657,23 @@ final class AppModel {
         followQuick()
     }
 
+    /// What is over, day by day. It also follows the list on the page: what leaves that comes in here.
+    var quickDays: [QuickDay] {
+        _ = quick
+        return data.quickDays(at: .now, calendar: calendar)
+    }
+
+    /// The same one from the history, from now on.
+    func startAgain(_ record: QuickRecord) {
+        withAnimation(Motion.behindSheet) { saveQuick(QuickTask(name: record.name, symbol: record.symbol, minutes: record.minutes, now: .now)) }
+        sheet = nil
+    }
+
     /// A button under its notification. The app was only woken for this, so what follows from it has to be done before iOS puts it to sleep again.
     func answerQuick(_ id: UUID, wantsMore: Bool) async {
         let time = ExtraTime()
         change { data in
-            if wantsMore { data.extendQuick(id, byMinutes: 5, now: .now) } else { data.removeQuick(id) }
+            if wantsMore { data.extendQuick(id, byMinutes: 5, now: .now) } else { data.finishQuick(id, now: .now) }
         }
         followQuick()
         await saveTask?.value

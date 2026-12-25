@@ -2674,6 +2674,42 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(quick("10 min timer").exists)
     }
 
+    /// What is over, by day. One starts again, one is deleted, and then all of it is cleared.
+    func testTheHistoryOfQuick() {
+        launch("-quickPage", "-history", "-dark", "-corners", "round")
+        let button = app.buttons["quickHistory"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        shot("H1 its button")
+        button.tap()
+        let oven = app.buttons["Start Check the oven again"].firstMatch, mia = app.buttons["Start Call Mia back again"].firstMatch
+        XCTAssertTrue(oven.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Yesterday"].exists)
+        XCTAssertLessThan(oven.frame.minY, mia.frame.minY, "the last one first")
+        shot("H2 day by day")
+        mia.tap()
+        XCTAssertTrue(quick("Call Mia back").waitForExistence(timeout: 5), "it runs again")
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        XCTAssertTrue(done("Call Mia back").waitForExistence(timeout: 5))
+        done("Call Mia back").tap()
+        XCTAssertTrue(nothingRuns.waitForExistence(timeout: 5))
+        button.tap()
+        XCTAssertTrue(mia.waitForExistence(timeout: 5))
+        XCTAssertLessThan(mia.frame.minY, oven.frame.minY, "now it was the last one")
+        XCTAssertEqual(app.buttons.matching(identifier: "Start Call Mia back again").count, 2, "and the one from before is still there")
+        shot("H3 done again")
+        app.buttons["clearHistory"].tap()
+        XCTAssertTrue(app.buttons["Clear history"].waitForExistence(timeout: 5))
+        shot("H4 clear")
+        app.buttons["Clear history"].tap()
+        XCTAssertTrue(mia.waitForNonExistence(timeout: 5))
+        shot("H5 empty")
+        launch("-quickPage", "-history", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL")
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        button.tap()
+        XCTAssertTrue(oven.waitForExistence(timeout: 5))
+        shot("H6 large text")
+    }
+
     func testQuickTasksInOtherLooks() {
         launch("-quickPage", "-timers", "-dark", "-corners", "round")
         XCTAssertTrue(quick("Call Mia back").waitForExistence(timeout: 10))
