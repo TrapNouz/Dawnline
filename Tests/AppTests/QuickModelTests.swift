@@ -48,6 +48,14 @@ import Testing
         #expect(model.quickDays.first?.records.count == 1, "the one from before stays in the history")
     }
 
+    /// The clock of the app stands still while iOS asks something. What runs is on the page anyway.
+    @Test func whatRunsIsThereFromTheFirstMoment() {
+        var data = AppData()
+        let tea = QuickTask(name: "Tea", minutes: 5, now: .now)
+        data.save(tea)
+        #expect(AppModel(data: data, reminders: SampleReminders()).quick == [tea])
+    }
+
     @Test func aDoubleTapStartsOnlyOne() async throws {
         let model = AppModel(data: AppData(), reminders: SampleReminders())
         model.startQuick(name: "", minutes: 5)
