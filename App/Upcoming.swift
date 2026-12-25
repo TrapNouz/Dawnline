@@ -44,13 +44,18 @@ struct PartTitle: View {
     private var name: some View {
         HStack(spacing: isInside ? 7 : 9) {
             Image(systemName: part.symbol).font((isInside ? Font.footnote : .body).weight(.semibold)).foregroundStyle(part.tint.ink)
-            Text(part.title).font(isInside ? .subheadline.weight(.semibold) : .title2.weight(.bold)).foregroundStyle(Palette.ink).fixedSize()
+            Text(part.title).font(isInside ? .subheadline.weight(.semibold) : .title2.weight(.bold)).foregroundStyle(Palette.ink)
             if count > 0 { Text("\(count)").font((isInside ? Font.subheadline : .title3).weight(.semibold)).foregroundStyle(Palette.soft).contentTransition(.numericText()) }
         }
+        // Smaller only when the largest text does not fit the width. It comes before everything beside it, or the number would be squeezed to nothing.
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .fixedSize(horizontal: false, vertical: true)
+        .layoutPriority(1)
     }
 
     @ViewBuilder private var tag: some View { if saysNoFolder { FolderTag(id: nil) } }
-    @ViewBuilder private var when: some View { if let next { Text(next).font(.subheadline).foregroundStyle(Palette.soft).transition(.opacity) } }
+    @ViewBuilder private var when: some View { if let next { Text(next).font(.subheadline).foregroundStyle(Palette.soft).lineLimit(1).transition(.opacity) } }
 }
 
 /// All that comes later, day by day. Closed until someone wants to look ahead.
