@@ -18,9 +18,12 @@ enum Icons {
 }
 
 struct Badge: View {
+    @Environment(\.corners) private var corners
     let symbol: String
     var size: CGFloat = 44
     var scalloped = false
+    /// A list has corners where a task is round, so that nobody takes one for the other.
+    var isSquare = false
     var fill: Color = Palette.quiet
     var ink: Color = Palette.quietInk
 
@@ -30,7 +33,7 @@ struct Badge: View {
             .foregroundStyle(ink)
             .contentTransition(.symbolEffect(.replace))
             .frame(width: size, height: size)
-            .background { ScallopShape(amount: scalloped ? 1 : 0).fill(fill) }
+            .background { if isSquare { CornerShape(corners.box(Double(size))).fill(fill) } else { ScallopShape(amount: scalloped ? 1 : 0).fill(fill) } }
             .animation(.spring(duration: 0.5, bounce: 0.35), value: scalloped)
             .animation(.smooth(duration: 0.3), value: symbol)
             .animation(.smooth(duration: 0.3), value: fill)
@@ -93,6 +96,82 @@ struct TickMark: View {
         .frame(width: 28, height: 28)
         .animation(.spring(duration: 0.35, bounce: 0.4), value: on)
         .accessibilityHidden(true)
+    }
+}
+
+/// The tick of an item on a list. It has corners and the colour of its list, while the one of a task is round.
+struct BoxTick: View {
+    @Environment(\.corners) private var corners
+    let on: Bool
+    let tint: Tint
+
+    var body: some View {
+        let box = CornerShape(corners.box(24))
+        ZStack {
+            box.strokeBorder(on ? tint.ink : Palette.quietInk.opacity(0.6), lineWidth: 2)
+            box.fill(tint.ink).scaleEffect(on ? 1 : 0.2).opacity(on ? 1 : 0)
+            Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(tint.fill).opacity(on ? 1 : 0)
+        }
+        .frame(width: 24, height: 24)
+        .animation(.spring(duration: 0.35, bounce: 0.4), value: on)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The top of a folder or a list. A tap opens and closes it, and the dots hold everything else.
+struct CardHeader<Detail: View, Options: View>: View {
+    /// "folder" or "list".
+    let kind: String
+    let name: String
+    /// What VoiceOver says about it.
+    let state: String
+    let badge: Badge
+    let font: Font
+    let isOpen: Bool
+    let toggle: () -> Void
+    @ViewBuilder let detail: Detail
+    @ViewBuilder let options: Options
+
+    var body: some View {
+        // The names below each other begin at the same place, whatever the size of the icon.
+        HStack(spacing: 0) {
+            Button { withAnimation(.spring(duration: 0.45, bounce: 0.18)) { toggle() } } label: {
+                HStack(spacing: 36 - badge.size / 2) {
+                    badge
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(name).font(font).foregroundStyle(Palette.ink)
+                        detail
+                    }
+                    // Large text takes as many lines as it needs.
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.down")
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(Palette.quietInk)
+                        .rotationEffect(.degrees(isOpen ? 180 : 0))
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                }
+                .multilineTextAlignment(.leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.press(0.98))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(name)
+            .accessibilityValue("\(state), \(isOpen ? "open" : "closed")")
+            .accessibilityHint(isOpen ? "Closes the \(kind)" : "Opens the \(kind)")
+            .accessibilityAddTraits([.isButton, .isHeader])
+            .accessibilityIdentifier("\(kind) \(name)")
+            options
+        }
+        .padding(.leading, 36 - badge.size / 2)
+        .padding(.trailing, 6)
+    }
+}
+
+/// Opens the options of a folder or a list.
+struct OptionsDots: View {
+    var body: some View {
+        Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Palette.quietInk).dynamicTypeSize(...DynamicTypeSize.xxLarge).frame(width: 48, height: 52).contentShape(.rect)
     }
 }
 

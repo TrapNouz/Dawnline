@@ -45,7 +45,7 @@ private let now = calendar.date(from: DateComponents(year: 2026, month: 12, day:
         let data = data()
         let sections = TodoSections(data, now: now, calendar: calendar)
         #expect(sections.today.map(\.title) == ["Loose"])
-        #expect(sections.upcoming.isEmpty)
+        #expect(sections.upcoming.map(\.title) == ["Next week"], "what comes later is in one place, whatever folder it is in")
         #expect(sections.lists.map(\.name) == ["Packing"])
         #expect(sections.folders.map(\.folder.name) == ["Work", "Home"])
         let first = try #require(sections.folders.first)

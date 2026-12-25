@@ -81,9 +81,9 @@ struct TodoScreen: View {
         ContentUnavailableView {
             Label("Nothing to do yet", systemImage: "checklist")
         } description: {
-            Text("Add a reminder, a to-do, a list or a folder.")
+            Text("Add a task, a list or a folder.")
         } actions: {
-            Button("Add a to-do") { model.sheet = .newTodo(folder: nil) }.buttonStyle(MorphButtonStyle(kind: .tonal, height: 52)).frame(width: 200)
+            Button("Add a task") { model.sheet = .newTodo(folder: nil) }.buttonStyle(MorphButtonStyle(kind: .tonal, height: 52)).frame(width: 200)
         }
         .padding(.top, 60)
         .transition(.settle(reduceMotion))
@@ -146,7 +146,7 @@ struct TodoScreen: View {
                 }
                 .transition(.flight(reduceMotion))
             }
-            ForEach(sections.finishedLists) { ListGroup(list: $0, flies: true).transition(.settle(reduceMotion)) }
+            ForEach(sections.finishedLists) { ListGroup(list: $0, flies: true, isFinished: true).transition(.settle(reduceMotion)) }
             if showsOld { finishedBefore(sections) }
         }
         .padding(.top, sections.finishedCount == 0 && !showsOld ? 0 : 6)
@@ -199,25 +199,40 @@ struct TodoScreen: View {
         }
         if shown.contains(.today) {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Reminders").sectionTitle().padding(.horizontal, 16)
+                PartTitle(part: .today, count: sections.today.count { !$0.isDone })
                 rows(sections.today)
             }
             .transition(.settle(reduceMotion))
         }
         if shown.contains(.folders) {
-            VStack(spacing: 10) { ForEach(sections.folders) { FolderGroup(section: $0).transition(.settle(reduceMotion)) } }
-                .transition(.settle(reduceMotion))
+            VStack(alignment: .leading, spacing: 10) {
+                PartTitle(part: .folders, count: sections.folders.count)
+                ForEach(sections.folders) { FolderGroup(section: $0).transition(.settle(reduceMotion)) }
+            }
+            .transition(.settle(reduceMotion))
         }
-        if shown.contains(.lists) { ForEach(sections.lists) { list in ListGroup(list: list, flies: isDawn).transition(.settle(reduceMotion)) } }
-        if shown.contains(.upcoming) {
-            UpcomingFolder(items: sections.upcoming).transition(.settle(reduceMotion))
+        if shown.contains(.lists) {
+            VStack(alignment: .leading, spacing: 10) {
+                PartTitle(part: .lists, count: sections.lists.count)
+                ForEach(sections.lists) { ListGroup(list: $0, flies: isDawn).transition(.settle(reduceMotion)) }
+            }
+            .transition(.settle(reduceMotion))
         }
+        if shown.contains(.upcoming) { UpcomingSection(items: sections.upcoming).transition(.settle(reduceMotion)) }
         if shown.contains(.done) { finishedBefore(sections).transition(.settle(reduceMotion)) }
     }
 
     private func finishedBefore(_ sections: TodoSections) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            FoldingTitle(title: "Done", count: sections.done.count, isOpen: model.showsDone) { model.showsDone.toggle() }.zIndex(1)
+            Button { withAnimation(.spring(duration: 0.45, bounce: 0.18)) { model.showsDone.toggle() } } label: {
+                PartTitle(part: .done, count: sections.done.count, isOpen: model.showsDone).frame(minHeight: 44)
+            }
+            .buttonStyle(.press(0.98))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Done")
+            .accessibilityValue("\(sections.done.count), \(model.showsDone ? "open" : "closed")")
+            .accessibilityAddTraits([.isButton, .isHeader])
+            .zIndex(1)
             if model.showsDone {
                 // Months of finished to-dos at once would hold the page up.
                 let isCut = sections.done.count > 30 && !showsAllDone
@@ -288,7 +303,7 @@ struct TodoRow: View {
     let count: Int
     /// False under a heading that already names the day.
     var namesDay = true
-    /// True in Upcoming, where rows lie in a tile themselves.
+    /// On a card that holds more: in a folder, or in Upcoming.
     var isInside = false
     /// Outside of its folder: in the light, or among all that comes later.
     var isAway = false
@@ -300,7 +315,7 @@ struct TodoRow: View {
         if isPicture { row(isAlone: true) } else {
             row(isAlone: isFlying)
                 .shadow(color: .black.opacity(isFlying ? 0.3 : 0), radius: isFlying ? 14 : 0, y: isFlying ? 7 : 0)
-                .opensPage(item.id.uuidString, fill: isInside ? Palette.quiet : Palette.tile)
+                .opensPage(item.id.uuidString, fill: Palette.tile)
                 // In the night, a tick turns its row to day. Then it goes there.
                 .overlay { if ground == .night, item.isDone { lit.transition(.asymmetric(insertion: AnyTransition(FromTick()), removal: .opacity)) } }
                 .flies(item.id, in: space)
@@ -316,7 +331,7 @@ struct TodoRow: View {
     }
 
     private var lit: some View {
-        TodoRow(item: item, index: 0, count: 1, namesDay: namesDay, isAway: isAway, isPicture: true)
+        TodoRow(item: item, index: 0, count: 1, namesDay: namesDay, isInside: isInside, isAway: isAway, isPicture: true)
             .environment(\.colorScheme, land.scheme)
             .environment(\.cardGround, land.cards)
             .allowsHitTesting(false)
@@ -325,10 +340,10 @@ struct TodoRow: View {
 
     /// One that is alone has all its corners.
     private func row(isAlone: Bool) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: isInside ? 6 : 14) {
             Button { model.sheet = .editTodo(item) } label: {
-                HStack(spacing: 14) {
-                    Badge(symbol: item.symbol, scalloped: item.isDone, fill: item.tint.fill, ink: item.tint.ink)
+                HStack(spacing: isInside ? 16 : 14) {
+                    Badge(symbol: item.symbol, size: isInside ? 40 : 44, scalloped: item.isDone, fill: item.tint.fill, ink: item.tint.ink)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
                             if item.priority != .none {
@@ -356,15 +371,15 @@ struct TodoRow: View {
             .buttonStyle(.press(0.98))
             .accessibilityHint("Opens it to make changes")
             Button { withAnimation(.smooth(duration: 0.3)) { model.toggle(item) } } label: {
-                TickMark(on: item.isDone).frame(width: 52, height: 52).contentShape(.rect)
+                TickMark(on: item.isDone).frame(width: isInside ? 48 : 52, height: isInside ? 48 : 52).contentShape(.rect)
             }
             .buttonStyle(.press(0.8))
             .accessibilityLabel(item.isDone ? "Mark \(item.title) not done" : "Mark \(item.title) done")
         }
-        .padding(.leading, 14)
-        .padding(.trailing, 4)
-        .padding(.vertical, 9)
-        .tile(isAlone ? 0 : index, of: isAlone ? 1 : count, isDone: item.isDone, isInside: isInside, line: 72)
+        .padding(.leading, isInside ? 10 : 14)
+        .padding(.trailing, isInside ? 0 : 4)
+        .padding(.vertical, isInside ? 6 : 9)
+        .tile(isAlone ? 0 : index, of: isAlone ? 1 : count, isDone: item.isDone, isInside: isInside, isLifted: isAlone && !isPicture, line: isInside ? 66 : 72)
     }
 
     private var tag: some View { FolderTag(id: item.folderID, isAway: isAway) }
@@ -405,7 +420,7 @@ private struct FromTick: Transition {
     }
 }
 
-private extension View {
+extension View {
     /// The same row in the night and in the day is one row that flies from one to the other.
     @ViewBuilder func flies(_ id: UUID, in space: Namespace.ID?) -> some View {
         if let space { matchedGeometryEffect(id: id, in: space) } else { self }
@@ -432,72 +447,5 @@ extension Repeat {
         case .weekly: "Every \(calendar.weekdaySymbols[calendar.component(.weekday, from: date) - 1])"
         case .monthly: "Every month"
         }
-    }
-}
-
-struct ListGroup: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.rowSpace) private var space
-    let list: TodoList
-    /// Once all of it is ticked, it goes down into the light in one piece.
-    var flies = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Button { model.sheet = .editList(list) } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: list.symbol).font(.body.weight(.semibold)).foregroundStyle(list.tint.ink).accessibilityHidden(true)
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 8) { Text(list.name).sectionTitle(); FolderTag(id: list.folderID, isAway: flies) }
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(list.name).sectionTitle().multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                            FolderTag(id: list.folderID, isAway: flies)
-                        }
-                    }
-                    .layoutPriority(1)
-                    Spacer()
-                    Text(list.entries.isEmpty ? "Empty" : list.removesDone ? "\(list.entries.count - list.doneCount) left" : "\(list.doneCount) of \(list.entries.count)").font(.subheadline).foregroundStyle(Palette.soft).contentTransition(.numericText()).fixedSize()
-                }
-                .padding(.horizontal, 16)
-                .frame(minHeight: 32)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.press(0.98))
-            .accessibilityHint("Opens the list to make changes")
-            .contextMenu {
-                Button("Edit", systemImage: "pencil") { model.sheet = .editList(list) }
-                MoveMenu(current: list.folderID) { model.move(list.id, to: $0) }
-                Button("Delete list", systemImage: "trash", role: .destructive) { model.throwAway(list.id) }
-            }
-            .opensPage(list.id.uuidString, radius: 16)
-            .tracksPlace(of: list.id, in: model.trash)
-            Rows {
-                ForEach(Array(list.entries.enumerated()), id: \.element.id) { index, entry in
-                    Button { withAnimation(.smooth(duration: 0.3)) { model.toggle(entry, in: list) } } label: {
-                        HStack {
-                            Text(entry.title).foregroundStyle(Palette.ink).opacity(entry.isDone ? 0.65 : 1).multilineTextAlignment(.leading)
-                            Spacer(minLength: 8)
-                            TickMark(on: entry.isDone)
-                        }
-                        .padding(.leading, 20)
-                        .padding(.trailing, 16)
-                        .padding(.vertical, 13)
-                        .tile(index, of: list.entries.count, isDone: entry.isDone)
-                    }
-                    .buttonStyle(.press(0.98))
-                    .accessibilityAddTraits(entry.isDone ? .isSelected : [])
-                    .transition(reduceMotion ? .opacity : .asymmetric(insertion: .opacity, removal: .scale(scale: 0.9).combined(with: .opacity)))
-                }
-                if list.entries.isEmpty {
-                    Button("Add an item", systemImage: "plus") { model.sheet = .editList(list) }
-                        .padding(.horizontal, 20)
-                        .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
-                        .tile()
-                        .transition(.settle(reduceMotion))
-                }
-            }
-        }
-        .flies(list.id, in: flies ? space : nil)
     }
 }

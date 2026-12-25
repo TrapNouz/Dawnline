@@ -15,7 +15,7 @@ struct TodoEditor: View {
         }
         var label: LocalizedStringKey {
             switch self {
-            case .todo: "To-do"
+            case .todo: "Task"
             case .list: "List"
             case .folder: "Folder"
             }
@@ -29,14 +29,14 @@ struct TodoEditor: View {
         }
         var newTitle: LocalizedStringKey {
             switch self {
-            case .todo: "New to-do"
+            case .todo: "New task"
             case .list: "New list"
             case .folder: "New folder"
             }
         }
         var editTitle: LocalizedStringKey {
             switch self {
-            case .todo: "Edit to-do"
+            case .todo: "Edit task"
             case .list: "Edit list"
             case .folder: "Edit folder"
             }
@@ -50,6 +50,8 @@ struct TodoEditor: View {
     private let item: TodoItem?
     private let list: TodoList?
     private let folder: TodoFolder?
+    /// Someone wants to add something to the list, and can type right away.
+    private let addsItem: Bool
     @State private var kind: Kind
     @State private var name: String
     @State private var icon: AutoIcon
@@ -66,11 +68,12 @@ struct TodoEditor: View {
     @State private var entries: [ListEntry]
     @FocusState private var focused: UUID?
 
-    init(item: TodoItem? = nil, list: TodoList? = nil, folder: TodoFolder? = nil, folderID: UUID? = nil) {
+    init(item: TodoItem? = nil, list: TodoList? = nil, folder: TodoFolder? = nil, folderID: UUID? = nil, makesList: Bool = false, addsItem: Bool = false) {
         self.item = item
         self.list = list
         self.folder = folder
-        let kind: Kind = list != nil ? .list : folder != nil ? .folder : .todo
+        self.addsItem = addsItem
+        let kind: Kind = list != nil || makesList ? .list : folder != nil ? .folder : .todo
         let name = item?.title ?? list?.name ?? folder?.name ?? ""
         _kind = State(initialValue: kind)
         _name = State(initialValue: name)
@@ -136,11 +139,18 @@ struct TodoEditor: View {
                 .animation(.smooth(duration: 0.35), value: kind)
                 .animation(.smooth(duration: 0.3), value: removesDone)
             }
+            // All of the line someone types in stays above the keyboard, not only its words.
+            .safeAreaPadding(.bottom, 34)
             .editorPage(title: isNew ? kind.newTitle : kind.editTitle,
                         top: Palette.skyTop, canSave: !trimmed.isEmpty, save: save)
         }
         .onChange(of: kind) { icon.update(name: name, fallback: kind.fallback) }
         .onChange(of: name) { icon.update(name: name, fallback: kind.fallback) }
+        .task {
+            // Once the page is there. While it still opens, the keyboard would hold it up.
+            guard addsItem, (try? await Task.sleep(for: .seconds(0.5))) != nil else { return }
+            addEntry()
+        }
     }
 
     private var scheduleCount: Int { hasDate ? (hasTime ? 6 : 5) : 1 }
@@ -248,7 +258,7 @@ struct TodoEditor: View {
     /// No question first: it can be taken back out of the bin.
     private var deleteButton: some View {
         VStack(spacing: 10) {
-            Button(kind == .list ? "Delete list" : "Delete to-do", role: .destructive) {
+            Button(kind == .list ? "Delete list" : "Delete task", role: .destructive) {
                 if let id = item?.id ?? list?.id { model.throwAwayAfterClosing(id) }
                 dismiss()
             }
@@ -294,6 +304,7 @@ struct TodoEditor: View {
             var saved = TodoList(id: list?.id ?? UUID(), name: trimmed, symbol: icon.symbol, tint: tint, entries: kept)
             saved.folderID = folderID
             saved.removesDone = removesDone
+            saved.isOpen = list?.isOpen ?? true
             withAnimation(Motion.behindSheet) { model.saveList(saved) }
         case .folder:
             var saved = folder ?? TodoFolder(name: trimmed)

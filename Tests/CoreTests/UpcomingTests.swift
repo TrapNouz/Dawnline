@@ -26,8 +26,11 @@ private func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0) -> Date { calendar.
         var data = AppData(todos: [item("Pay rent", day(2026, 12, 25), in: personal)])
         data.folders = [personal]
 
+        #expect(sections(data).upcoming.map(\.title) == ["Pay rent"], "all that comes later is in one place")
+        #expect(sections(data).folders[0].upcomingCount == 1, "and the folder says that something waits")
+        data.todoView.keepsUpcomingInFolders = true
         let before = sections(data)
-        #expect(before.upcoming.isEmpty, "it has one place, and that is in its folder")
+        #expect(before.upcoming.isEmpty, "never twice")
         #expect(before.folders[0].upcoming.map(\.title) == ["Pay rent"])
         #expect(before.folders[0].items.isEmpty)
         #expect(before.folders[0].upcomingCount == 1)
@@ -55,6 +58,7 @@ private func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0) -> Date { calendar.
 
     @Test func laterTasksWithoutAFolderWaitOnThePage() {
         var data = AppData(todos: [item("Pack", day(2026, 12, 30), in: personal), item("Tickets", nil, in: personal), item("Loose", day(2026, 12, 24))])
+        data.todoView.keepsUpcomingInFolders = true
         #expect(sections(data).upcoming.map(\.title) == ["Loose", "Pack"], "without any folder, all of them")
         data.folders = [personal]
         let s = sections(data)
@@ -63,25 +67,24 @@ private func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0) -> Date { calendar.
         #expect(s.folders[0].upcoming.map(\.title) == ["Pack"])
     }
 
-    @Test func allLaterTasksCanBeInOnePlace() {
+    @Test func allLaterTasksAreInOnePlace() {
         var data = AppData(todos: [item("Pack", day(2026, 12, 30), in: personal), item("Loose", day(2027, 1, 24)), item("Rent", day(2026, 12, 24), in: personal)])
         data.folders = [personal]
-        #expect(data.todoView.upcomingIsInFolders)
-        data.todoView.gathersUpcoming = true
         #expect(!data.todoView.upcomingIsInFolders)
         let s = sections(data)
         #expect(s.upcoming.map(\.title) == ["Rent", "Pack", "Loose"], "by day, whatever folder they are in")
         #expect(s.folders[0].upcomingCount == 2, "the folder still says how many wait")
-        data.todoView.gathersUpcoming = false
+        data.todoView.keepsUpcomingInFolders = true
+        #expect(data.todoView.upcomingIsInFolders)
         data.todoView.show(.upcoming, false)
         #expect(!data.todoView.upcomingIsInFolders, "hidden is hidden everywhere")
     }
 
-    @Test(arguments: [false, true]) func nothingIsLostOrShownTwice(isGathered: Bool) {
+    @Test(arguments: [false, true]) func nothingIsLostOrShownTwice(inFolders: Bool) {
         var data = AppData()
         let other = TodoFolder(name: "Trip")
         data.folders = [personal, other]
-        data.todoView.gathersUpcoming = isGathered
+        data.todoView.keepsUpcomingInFolders = inFolders
         for (index, folder) in [nil, personal, other].enumerated() {
             for offset in -2...40 { data.todos.append(item("\(index) \(offset)", calendar.date(byAdding: .day, value: offset, to: day(2026, 12, 23)), in: folder)) }
         }
@@ -90,7 +93,7 @@ private func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0) -> Date { calendar.
         let shown = s.today + s.upcoming + s.done + inFolders
         #expect(shown.count == data.todos.count)
         #expect(Set(shown.map(\.id)) == Set(data.todos.map(\.id)))
-        #expect(UpcomingGroup.make(s.upcoming, now: now, calendar: calendar).flatMap(\.items) == s.upcoming, "the groups keep everything, in order")
+        #expect(UpcomingDay.make(s.upcoming, calendar: calendar).flatMap(\.items) == s.upcoming, "the days keep everything, in order")
     }
 
     @Test func aRepeatingTaskWaitsForItsNextDay() {
@@ -99,6 +102,7 @@ private func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0) -> Date { calendar.
         gym.setDone(true, at: now)
         var data = AppData(todos: [gym])
         data.folders = [personal]
+        data.todoView.keepsUpcomingInFolders = true
         #expect(sections(data).folders[0].finished.count == 1, "ticked, it lies in the light for the day")
         data.look = .classic
         #expect(sections(data).folders[0].items.count == 1, "or stays where it is, with the look of before")
@@ -107,22 +111,17 @@ private func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0) -> Date { calendar.
         #expect(sections(data, at: day(2026, 12, 30, 8)).folders[0].items.map(\.title) == ["Gym"])
     }
 
-    @Test func groupsByDayThenWeekThenMonth() {
-        // Weeks start on Sunday here, so next week is 27 December to 2 January.
-        var calendar = calendar
-        calendar.firstWeekday = 1
-        let dates = [day(2026, 12, 24), day(2026, 12, 25), day(2026, 12, 25, 9), day(2026, 12, 29), day(2026, 12, 30), day(2027, 1, 2), day(2027, 1, 3), day(2027, 2, 1), day(2028, 2, 1)]
-        let items = dates.enumerated().map { item("\($0.offset)", $0.element) }
-        let groups = UpcomingGroup.make(items, now: now, calendar: calendar)
-        #expect(groups.map(\.when) == [.tomorrow, .day(day(2026, 12, 25)), .day(day(2026, 12, 29)), .nextWeek, .month(day(2027, 1, 1)), .month(day(2027, 2, 1)), .month(day(2028, 2, 1))])
-        #expect(groups.map(\.items.count) == [1, 2, 1, 2, 1, 1, 1])
-        let early = UpcomingGroup.make([item("a", day(2026, 12, 28))], now: day(2026, 12, 2), calendar: calendar)
-        #expect(early.map(\.when) == [.laterThisMonth])
+    @Test func everyDayStandsOnItsOwn() {
+        let dates = [day(2026, 12, 24), day(2026, 12, 25), day(2026, 12, 25, 9), day(2026, 12, 25, 23), day(2027, 2, 1), day(2028, 2, 1)]
+        let days = UpcomingDay.make(dates.enumerated().map { item("\($0.offset)", $0.element) } + [item("Someday", nil)], calendar: calendar)
+        #expect(days.map(\.day) == [day(2026, 12, 24), day(2026, 12, 25), day(2027, 2, 1), day(2028, 2, 1)])
+        #expect(days.map { $0.items.map(\.title) } == [["0"], ["1", "2", "3"], ["4"], ["5"]])
+        #expect(Set(days.map(\.id)).count == days.count)
     }
 
     @Test func namesTheNextDay() {
         let dates = [day(2026, 12, 24), day(2026, 12, 25, 9), day(2026, 12, 29, 23), day(2026, 12, 30), day(2027, 10, 22), day(2027, 10, 23), day(2028, 2, 1)]
-        #expect(dates.map { UpcomingGroup.name(of: $0, now: now, calendar: calendar) } == [.tomorrow, .weekday, .weekday, .date, .date, .dateWithYear, .dateWithYear])
+        #expect(dates.map { UpcomingDay.name(of: $0, now: now, calendar: calendar) } == [.tomorrow, .weekday, .weekday, .date, .date, .dateWithYear, .dateWithYear])
     }
 
     @Test func removingAFolderTakesItsLaterTasksAlong() {
@@ -143,7 +142,7 @@ private func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0) -> Date { calendar.
         data.todoView.show(.lists, true)
         #expect(data.todoView.hidden == [.upcoming, .done])
         data.todoView.opensUpcoming = true
-        data.todoView.gathersUpcoming = true
+        data.todoView.keepsUpcomingInFolders = true
         let file = DataFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("dawnline-\(UUID().uuidString).json"))
         try file.save(data)
         #expect(try file.load() == data)
@@ -153,10 +152,10 @@ private func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0) -> Date { calendar.
         var folders = try #require(json["folders"] as? [[String: Any]])
         folders[0]["opensUpcoming"] = nil
         json["folders"] = folders
-        json["todoView"] = ["hidden": ["lists", "somethingNew"], "opensUpcoming": false]
+        json["todoView"] = ["hidden": ["lists", "somethingNew"], "opensUpcoming": false, "gathersUpcoming": false]
         try JSONSerialization.data(withJSONObject: json).write(to: file.url)
         #expect(try file.load()?.todoView.hidden == [.lists])
-        #expect(try file.load()?.todoView.gathersUpcoming == false)
+        #expect(try file.load()?.todoView.keepsUpcomingInFolders == false, "nobody chose that, it was only how it used to be")
         #expect(try file.load()?.folders.first?.opensUpcoming == false)
         // Until 1.6.0 a folder could be set to show its later tasks all the time. Those stay in sight.
         folders[0]["keepsUpcoming"] = true
@@ -166,5 +165,15 @@ private func day(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0) -> Date { calendar.
         json["todoView"] = nil
         try JSONSerialization.data(withJSONObject: json).write(to: file.url)
         #expect(try file.load()?.todoView == TodoView())
+    }
+
+    @Test func aListRemembersWhetherItIsOpen() throws {
+        var list = TodoList(name: "Groceries", entries: [ListEntry(title: "Eggs")])
+        #expect(list.isOpen, "a new one shows what is in it")
+        list.isOpen = false
+        #expect(try JSONDecoder().decode(TodoList.self, from: JSONEncoder().encode(list)) == list)
+        var old = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(list)) as? [String: Any])
+        old["isOpen"] = nil
+        #expect(try JSONDecoder().decode(TodoList.self, from: JSONSerialization.data(withJSONObject: old)).isOpen, "one from an earlier version stays as it was seen")
     }
 }
