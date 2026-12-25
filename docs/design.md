@@ -143,7 +143,7 @@ The look that is Dawnline's own: what lies ahead is night, what is done is dayli
 
 **Limits**
 - Very large text keeps the classic look, because those pages have to scroll. With Reduce Motion the line stands where it belongs and nothing flies.
-- On a dark iPhone the day is softer. On the to-do page it becomes warm lamplight from five in the evening, so that nothing glares in a dark room.
+- On a dark iPhone the day is softer, and the sky of a finished routine is deep blue at the top, so that the clock can be read on it. On the to-do page it becomes warm lamplight from five in the evening, so that nothing glares in a dark room.
 - Settings can switch to the classic look.
 
 ## Look

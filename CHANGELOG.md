@@ -10,7 +10,10 @@
 - To-do: what you tick drops below the line into the light. When everything is done, the whole page is day and the sun stays in the sky.
 - The introduction shows it too: night at first, and the line climbs with every page.
 - Light, under Settings > Customize: Dawn line, or Classic for the look of before.
+- On a dark iPhone the day is softer, with a deep blue sky. In the evening your to-dos lie in warm lamplight.
 - Smoother on iPhones with a 120 Hz screen.
+- Fixed: a double tap on Done at the last task could close the result at once, or start all over.
+- Fixed: with very large text, a folder's line was cut off, and the times on a card had no room.
 
 ## 1.8.0
 
