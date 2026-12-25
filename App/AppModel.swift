@@ -44,6 +44,8 @@ final class AppModel {
     var sheet: Sheet? { didSet { followPage() } }
     /// The routine task that is open as a card, over the Routine page.
     var openTask: OpenTask?
+    /// A question on the page that waits for an answer.
+    var question: Question?
     /// The page that is open, or still on its way back into its button. What it came from stays until then.
     private(set) var openPage: String?
     @ObservationIgnored private var pageTimer: Task<Void, Never>?

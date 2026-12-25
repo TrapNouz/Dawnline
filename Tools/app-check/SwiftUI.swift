@@ -9,6 +9,7 @@ public struct Many<each T: View>: View { init() {}; public var body: Never { fat
 public struct Either<A: View, B: View>: View { public var body: Never { fatalError() } }
 extension Optional: View where Wrapped: View { public var body: Never { fatalError() } }
 public struct AnyV: View { public init() {}; public var body: Never { fatalError() } }
+public struct AnyView: View { public init<V: View>(_ v: V) {}; public var body: Never { fatalError() } }
 @resultBuilder public enum ViewBuilder {
     public static func buildExpression<C: View>(_ c: C) -> C { c }
     public static func buildBlock() -> EmptyView { EmptyView() }
@@ -24,7 +25,7 @@ public struct LocalizedStringKey: ExpressibleByStringInterpolation, Equatable { 
 public struct Angle { public static func degrees(_ d: Double) -> Angle { fatalError() }; public static func radians(_ d: Double) -> Angle { fatalError() } }
 public struct UnitPoint: Sendable { public init(x: CGFloat, y: CGFloat) {}; public static let top = Self(x: 0, y: 0), bottom = top, leading = top, trailing = top, center = top }
 public enum ColorScheme { case light, dark }
-public struct Alignment { public static let top = Self(), bottom = Self(), leading = Self(), trailing = Self(), center = Self(), topLeading = Self(), bottomTrailing = Self() }
+public struct Alignment { public static let top = Self(), bottom = Self(), leading = Self(), trailing = Self(), center = Self(), topLeading = Self(), bottomTrailing = Self(), bottomLeading = Self() }
 public enum HorizontalAlignment { case leading, center, trailing }
 public enum VerticalAlignment { case top, center, bottom }
 public struct Edge { public struct Set: OptionSet { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let horizontal = Self(rawValue: 1), vertical = Self(rawValue: 2), top = Self(rawValue: 4), bottom = Self(rawValue: 8), leading = Self(rawValue: 16), trailing = Self(rawValue: 32), all = Self(rawValue: 63) } }
@@ -68,7 +69,7 @@ public struct Path: Sendable { public init() {}; public init(_ r: CGRect) {}; pu
 extension Path: Shape { nonisolated public func path(in rect: CGRect) -> Path { self } }
 public protocol Shape: View, Sendable { nonisolated func path(in rect: CGRect) -> Path }
 extension Shape { public var body: AnyV { AnyV() }
-    public func fill<S: ShapeStyle>(_ s: S) -> some View { AnyV() }; public func stroke(style: StrokeStyle) -> some Shape { Path() }; public func stroke<S: ShapeStyle>(_ s: S, style: StrokeStyle) -> some View { AnyV() }
+    public func fill<S: ShapeStyle>(_ s: S) -> some View { AnyV() }; public func stroke(style: StrokeStyle) -> some Shape { Path() }; public func stroke<S: ShapeStyle>(_ s: S, style: StrokeStyle) -> some View { AnyV() }; public func stroke<S: ShapeStyle>(_ s: S, lineWidth: CGFloat = 1) -> some View { AnyV() }
     public func strokeBorder<S: ShapeStyle>(_ s: S, lineWidth: CGFloat = 1) -> some View { AnyV() } }
 public struct Capsule: Sendable { public init() {} }
 extension Capsule: Shape { nonisolated public func path(in rect: CGRect) -> Path { Path() } }
@@ -294,7 +295,6 @@ public struct SourceConfiguration { public func background(_ c: Color) -> Self {
 public struct SearchPlacement { public enum D { case always }; public static func navigationBarDrawer(displayMode: D) -> Self { Self() } }
 public struct DismissesKeyboard { public static let interactively = Self() }
 public struct ButtonStyleConfiguration { public struct Label: View { public var body: Never { fatalError() } }; public var label: Label; public var isPressed: Bool; public var role: ButtonRole? }
-public struct PresentationAdaptation { public static var popover: Self { Self() }; public static var sheet: Self { Self() }; public static var none: Self { Self() } }
 public struct ViewDimensions {}
 public struct UTType: Sendable { public static let folder = Self(), json = Self(); public init(exportedAs: String) {}; init() {} }
 extension GeometryProxy { public func frame(in: CoordinateSpaceKind) -> CGRect { .zero } }
@@ -304,7 +304,6 @@ extension View {
     public func alert<A: View, M: View>(_ k: LocalizedStringKey, isPresented: Binding<Bool>, @ViewBuilder actions: () -> A, @ViewBuilder message: () -> M) -> some View { AnyV() }
     public func alert<T, A: View, M: View>(_ k: LocalizedStringKey, isPresented: Binding<Bool>, presenting: T?, @ViewBuilder actions: (T) -> A, @ViewBuilder message: (T) -> M) -> some View { AnyV() }
     public func confirmationDialog<A: View>(_ k: LocalizedStringKey, isPresented: Binding<Bool>, titleVisibility: Visibility = .hidden, @ViewBuilder actions: () -> A) -> some View { AnyV() }
-    public func popover<C: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> C) -> some View { AnyV() }; public func presentationCompactAdaptation(_ a: PresentationAdaptation) -> some View { AnyV() }; public func presentationBackground<S: ShapeStyle>(_ s: S) -> some View { AnyV() }
     public func confirmationDialog<T, A: View, M: View>(_ k: LocalizedStringKey, isPresented: Binding<Bool>, titleVisibility: Visibility = .hidden, presenting: T?, @ViewBuilder actions: (T) -> A, @ViewBuilder message: (T) -> M) -> some View { AnyV() }
     public func sheet<C: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> C) -> some View { AnyV() }
     public func sheet<I: Identifiable, C: View>(item: Binding<I?>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping (I) -> C) -> some View { AnyV() }
@@ -413,7 +412,7 @@ extension KeyframesBuilder { public static func buildExpression(_ t: CubicKeyfra
 extension SpringKeyframe { public init(_ v: V, duration: Double? = nil, spring: SpringKind) {} }
 public struct SpringKind { public static let bouncy = Self(), smooth = Self(), snappy = Self(); public static func bouncy(duration: Double = 0.5, extraBounce: Double = 0) -> Self { Self() } }
 extension ContentUnavailableView where A == EmptyView { public init(@ViewBuilder label: () -> L, @ViewBuilder description: () -> D) {} }
-@MainActor public enum UIAccessibility { public static var isReduceMotionEnabled: Bool { false } }
+@MainActor public enum UIAccessibility { public static var isReduceMotionEnabled: Bool { false }; public enum Notification { case screenChanged, layoutChanged }; public static func post(notification: Notification, argument: Any?) {} }
 public protocol VectorArithmetic {}
 extension Double: VectorArithmetic {}
 extension CGFloat: VectorArithmetic {}

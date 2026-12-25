@@ -37,6 +37,8 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var pageSpace
     @State private var width: CGFloat = 400
+    /// A running routine brings its own land. The bar takes on its colours when this land comes, not before.
+    @State private var standsOnRun = false
 
     var body: some View {
         @Bindable var model = model
@@ -46,6 +48,7 @@ struct RootView: View {
         .transition(.opacity)
         .background { if model.data.look == .dawn { DrawingWarmUp(wait: model.data.hasSeenIntro ? 0.5 : 2.6) } }
         .tint(Palette.tick)
+        .overlay { QuestionLayer(question: model.question) }
         .overlay { TaskDeckLayer(open: $model.openTask) }
         .overlay { FlightLayer(trash: model.trash) }
         .overlay { if model.showsDawn { DawnView().transition(.opacity) } }
@@ -130,7 +133,7 @@ struct RootView: View {
     private func barScheme(isDawn: Bool) -> ColorScheme {
         guard isDawn else { return scheme }
         switch model.page {
-        case .routine: return model.isRunning ? (model.isEveningRun ? .dark : .light) : model.routineScheme ?? scheme
+        case .routine: return standsOnRun ? (model.isEveningRun ? .dark : .light) : model.routineScheme ?? scheme
         case .todo: return model.hasTodos ? (model.barIsLit ? model.land(scheme).scheme : .dark) : scheme
         case .journey: return scheme
         }
@@ -148,6 +151,14 @@ struct RootView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onChange(of: model.isRunning, initial: true) { was, runs in
+            guard was != runs, model.usesDawn(typeSize), !reduceMotion, !TestSupport.isCalm else { return standsOnRun = runs }
+            let land = runs ? DawnMotion.landComes : DawnMotion.landGoes
+            Task {
+                try? await Task.sleep(for: .seconds(land.after))
+                withAnimation(.smooth(duration: land.over)) { standsOnRun = model.isRunning }
+            }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             let isDawn = model.usesDawn(typeSize)
             BottomBar().background {

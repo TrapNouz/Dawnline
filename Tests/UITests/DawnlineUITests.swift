@@ -169,6 +169,11 @@ final class DawnlineUITests: XCTestCase {
         shot("06 end routine")
         app.buttons["Keep going"].tap()
         XCTAssertTrue(app.buttons["Keep going"].waitForNonExistence(timeout: 5))
+        app.buttons["End routine"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Keep going"].waitForExistence(timeout: 5))
+        // A tap beside the question means no, and reaches nothing behind it.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.82)).tap()
+        XCTAssertTrue(app.buttons["Keep going"].waitForNonExistence(timeout: 5))
         shows("Stretch")
         app.buttons["End routine"].firstMatch.tap()
         XCTAssertTrue(app.buttons["endRoutine"].waitForExistence(timeout: 5))
