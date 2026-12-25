@@ -1195,6 +1195,7 @@ final class DawnlineUITests: XCTestCase {
 
     /// Dawnline's actions, run the way the Shortcuts app does it, while the app is asleep.
     /// Waiting for steps has to live longer than the half minute an action usually gets.
+    @available(iOS 27, *)
     func testActionsForShortcuts() async throws {
         launch("-notify")
         shows("5 tasks, 38 min with cooldowns")
