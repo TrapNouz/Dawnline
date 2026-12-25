@@ -99,14 +99,15 @@ struct GlassChoice: View {
         .background { SkyView(phase: .morning) }
         .overlay {
             HStack(spacing: 14) {
-                HStack(spacing: 26) {
+                HStack(spacing: 21) {
                     Image(systemName: "sun.horizon.fill")
                     Image(systemName: "checklist")
+                    Image(systemName: QuickTask.symbol)
                     CometGlyph().stroke(style: StrokeStyle(lineWidth: 2.2, lineCap: .round)).frame(width: 24, height: 21)
                 }
                 .font(.system(size: 20, weight: .medium))
                 .foregroundStyle(Palette.ink)
-                .padding(.horizontal, 26)
+                .padding(.horizontal, 22)
                 .frame(height: 60)
                 .onGlass(in: .capsule, reacts: false)
                 Image(systemName: "gearshape.fill")

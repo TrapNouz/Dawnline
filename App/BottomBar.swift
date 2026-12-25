@@ -164,7 +164,7 @@ struct BottomBar: View {
 
     /// While something runs, it says how long the next one still has. So that can be seen from every page.
     @ViewBuilder private var quickName: some View {
-        if let next = model.quick.first(where: { !model.quickDone.contains($0) }) {
+        if let next = model.quick.first(where: { !model.quickDone.contains($0.id) }) {
             TimelineView(.periodic(from: next.start, by: 1)) { time in Text(QuickTask.clock(next.remaining(at: time.date))).monospacedDigit() }
         } else {
             Text("Quick")

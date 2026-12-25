@@ -241,13 +241,24 @@ struct StepRow: View {
     @Binding var amount: Int
     let range: ClosedRange<Int>
     var step = 1
+    /// Takes the place of the title where a long value leaves no room for it.
+    var short: LocalizedStringKey?
 
     var body: some View {
         // Very large text needs a line of its own.
         let isLarge = typeSize.isAccessibilitySize, layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
         layout {
             // On a narrow card with a long number it gets a little smaller, and stays on one line.
-            Text(title).foregroundStyle(Palette.ink).lineLimit(isLarge ? nil : 1).minimumScaleFactor(0.8)
+            if let short, !isLarge {
+                ViewThatFits(in: .horizontal) {
+                    Text(title)
+                    Text(short)
+                }
+                .foregroundStyle(Palette.ink)
+                .lineLimit(1)
+            } else {
+                Text(title).foregroundStyle(Palette.ink).lineLimit(isLarge ? nil : 1).minimumScaleFactor(0.8)
+            }
             if !isLarge { Spacer(minLength: 0) }
             HStack(spacing: 10) {
                 Text(value).fontWeight(.semibold).monospacedDigit().foregroundStyle(Palette.ink).contentTransition(.numericText()).fixedSize()
@@ -292,7 +303,7 @@ struct LengthRow: View {
 
     var body: some View {
         StepRow(title: "Time to finish", value: RunSettings.text(length),
-                amount: Binding(get: { length }, set: { length = RoutineTask.wholeMinute(from: length, up: $0 > length) }), range: 60...RoutineTask.longest, step: 60)
+                amount: Binding(get: { length }, set: { length = RoutineTask.wholeMinute(from: length, up: $0 > length) }), range: 60...RoutineTask.longest, step: 60, short: "Time")
     }
 }
 

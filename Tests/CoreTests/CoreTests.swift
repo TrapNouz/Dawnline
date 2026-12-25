@@ -191,7 +191,7 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
         var run = newRun()
         run.markDone(stretch.id, at: after(5))
         #expect(run.current == shower)
-        #expect(run.finished.isEmpty)
+        #expect(run.finished == [stretch.id], "its time ran out in this moment, and the tap was meant for it")
         run.startNext(after: stretch.id, at: after(5.1))
         run.addMinute(to: stretch.id, at: after(5.1))
         #expect(run.current == shower)

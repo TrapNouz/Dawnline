@@ -481,3 +481,10 @@ extension ProcessInfo { public var isLowPowerModeEnabled: Bool { false } }
 extension View where Self: Equatable { public func equatable() -> some View { AnyV() } }
 public struct VariableColorEffect { public static let variableColor = Self(); public var iterative: Self { self } }
 extension View { public func symbolEffect(_ e: VariableColorEffect, isActive: Bool) -> some View { AnyV() } }
+
+extension Color { nonisolated public init(red: Double, green: Double, blue: Double) { self.init(.sRGB, red: red, green: green, blue: blue) } }
+public struct ProgressViewStyleKind { public static let circular = Self(), linear = Self() }
+extension ProgressView {
+    public init<L: View, C: View>(timerInterval: ClosedRange<Date>, countsDown: Bool = true, @ViewBuilder label: () -> L, @ViewBuilder currentValueLabel: () -> C) { fatalError() }
+}
+extension View { public func progressViewStyle(_ s: ProgressViewStyleKind) -> some View { AnyV() } }

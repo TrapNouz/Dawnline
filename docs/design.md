@@ -27,6 +27,16 @@ Get moving in the morning without having to decide what comes next.
 **Water** is a kind of routine task: bottle size, daily goal, and a drop to tap for each bottle.
 Bottles can also be added outside the routine, from the start screen.
 
+**Dynamic Island and Lock Screen**
+
+- One Live Activity, one thing at a time: the routine first, then a tracked time, then the quick task that ends first. The number of open tasks only when nothing runs, and only for those who switched it on.
+- There is no server, so nobody can change it while the app sleeps. Everything that follows by the clock is in it from the start (`Island`), and iOS counts. Fresh, it shows the current task with a big clock. Once that time is up and the app could not say what came then, it shows a ring for each task instead: each one waits and fills when it is its turn. That is right at any moment, however long nobody touches the iPhone. Never show a name as "now" there that could be wrong.
+- `IslandFace` decides about words, clock and buttons for all sizes, and is tested. `Widgets` only draws. The card on the Lock Screen may be 160 points high, more is cut off.
+- A button runs `IslandPress` inside of the app, without opening it. In a routine it counts for what is going on when it is pressed, not when the island was drawn. A quick task's button knows its task.
+- iOS lets an app start one only while it is open. Changing and ending works at any time. Wiped off the Lock Screen, it stays away until something new begins.
+- A finished routine leaves the island at once and stays on the Lock Screen for 5 minutes as "Routine complete".
+- The colours are those of the app at night, on every wallpaper. The island itself is always black.
+
 **Track my time**
 
 - It answers one question: how long does this really take me? So it is its own thing, apart from the running routine, and one task at a time.
@@ -38,7 +48,9 @@ Bottles can also be added outside the routine, from the start screen.
 - A task keeps whole minutes and, only after tracking, the seconds beside them (`RoutineTask.length`). Files and packs of earlier versions stay the same, and an earlier version reads the minutes of a new pack.
 
 **Quick**
-- For what only matters now: turn the pizza, call back in ten minutes. A task here always has an end, and then it is gone. It is in no list, not in the bin, and pays no XP: anyone could make as many as they like.
+- For what only matters now: turn the pizza, call back in ten minutes. A task here always has an end, and then it is gone. It leaves the page, is not in the bin, and pays no XP: anyone could make as many as they like.
+- What is over is in the history behind the round button (`QuickRecord`), for 30 days and at most 200. A tick on its badge means that someone finished it, without one its time ran out. One that was stopped is not in there. The button on each starts the same one again.
+- A tap on the ring has to count at once: the row leaves after 0.2 seconds, with its tick on all the way out. It used to wait 0.65 seconds and lost the tick before it went, and the owner thought it stayed.
 - It has to be faster than doing it from memory. One tap on a time starts it, a name is optional (`QuickTask`).
 - It looks like the to-do page. The owner did not want a picture of its own here: a first idea with small setting suns had too many colours. Time shows in one place only, the ring around the empty tick. In the last minute the clock turns orange.
 - When the time is up it says so for 10 seconds, with the buttons for more time, and leaves. From its notification it can still be brought back for an hour ("5 more minutes").

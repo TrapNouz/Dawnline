@@ -11,6 +11,8 @@ struct DawnlineApp: App {
     init() {
         UNUserNotificationCenter.current().delegate = notifications
         Notifications.addButtons()
+        IslandPress.handle = { await AppModel.shared.press($0, on: $1) }
+        if TestSupport.hasIsland { AppModel.shared.island = IslandKeeper() }
         // Ready before the first editor opens.
         Task.detached(priority: .utility) { IconCatalog.prepare() }
     }
@@ -49,7 +51,6 @@ struct RootView: View {
         .transition(.opacity)
         .tint(Palette.tick)
         .overlay { QuestionLayer(question: model.question) }
-        .onAppear { IslandTrial.start() }
         .showsCards($model.openTask)
         .overlay { FlightLayer(flights: model.trash.flights, bin: model.trash.bin) }
         .overlay { if model.showsDawn { DawnView().transition(.opacity) } }
@@ -108,6 +109,7 @@ struct RootView: View {
             case .editFolder(let folder): TodoEditor(folder: folder)
             case .newQuick(let name): QuickEditor(name: name ?? "")
             case .editQuick(let task): QuickEditor(task: task)
+            case .quickHistory: QuickHistoryPage()
             case .bin: BinSheet()
             case .preset(let preset):
                 NavigationStack { PresetPage(preset: preset).toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } } }
@@ -235,6 +237,8 @@ enum TestSupport {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-uiTest")
     /// Nothing moves by itself, so screenshots can be compared. "-motion" is for filming.
     static let isCalm = isOn && !has("-motion")
+    /// Only the tests that look at the Dynamic Island put something there.
+    static let hasIsland = !isOn || has("-island")
     /// Notifications stay off, except in the test that waits for one.
     static let isSilent = isOn && !has("-notify")
     private static func has(_ flag: String) -> Bool { ProcessInfo.processInfo.arguments.contains(flag) }

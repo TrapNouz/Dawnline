@@ -69,7 +69,16 @@ extension TestSupport {
                           QuickTask(name: "Call Mia back", end: now.addingTimeInterval(380), now: now.addingTimeInterval(-220)),
                           QuickTask(name: "Take out the laundry", end: now.addingTimeInterval(1661), reminders: [10, 20], now: now.addingTimeInterval(-139))]
         }
-        if arguments.contains("-ending") { data.quick = [QuickTask(name: "Turn the pizza", symbol: "fork.knife", end: now.addingTimeInterval(12), now: now.addingTimeInterval(-288))] }
+        // What was done today, yesterday and last week.
+        if arguments.contains("-history") {
+            for (name, minutes, ago, took) in [("Check the oven", 10, 40.0, nil), ("Call Mia back", 10, 95, 3), ("Take out the laundry", 45, 1500, 41), ("Water the plants", 5, 1530, nil), ("Breathe", 1, 8200, nil)] as [(String, Int, Double, Double?)] {
+                let start = now.addingTimeInterval(-ago * 60), task = QuickTask(name: name, minutes: minutes, now: start)
+                data.save(task)
+                if let took { data.finishQuick(task.id, now: start.addingTimeInterval(took * 60)) }
+            }
+            _ = data.refresh(now: now, calendar: calendar)
+        }
+        if arguments.contains("-ending") { data.quick = [QuickTask(name: "Turn the pizza", symbol: "fork.knife", end: now.addingTimeInterval(24), now: now.addingTimeInterval(-276))] }
         // Someone who plans a lot: ten folders, sixty to-dos for later.
         if arguments.contains("-busy") {
             let symbols = ["person.fill", "briefcase.fill", "suitcase.fill", "house.fill", "heart.fill", "book.fill", "car.fill", "gift.fill", "leaf.fill", "music.note"]
@@ -181,6 +190,15 @@ extension TestSupport {
             data.run = RoutineRun(tasks: data.tasks, cooldown: 60, now: begin)
             data.run?.markDone(first.id, at: begin.addingTimeInterval(60))
             data.run?.catchUp(to: now)
+        }
+        // A whole routine in three minutes, that began a moment ago.
+        if arguments.contains("-brief") {
+            data.tasks = [("Shower", 70), ("Get dressed", 50), ("Breakfast", 50)].map { name, seconds in
+                var task = RoutineTask(name: name, symbol: IconCatalog.match(name) ?? "sun.max.fill", minutes: 1)
+                task.length = seconds
+                return task
+            }
+            data.run = RoutineRun(tasks: data.tasks, cooldown: 10, now: now)
         }
         if arguments.contains("-water") { data.run = RoutineRun(tasks: data.tasks, cooldown: 60, now: now.addingTimeInterval(-36)) }
         // Five seconds into the cooldown after a task that ran out of time. With "-last" it was the last one.

@@ -3,8 +3,6 @@ import DawnlineCore
 
 /// Everything about a quick task: when it ends, and when it reminds on the way.
 struct QuickEditor: View {
-    private enum Way: CaseIterable { case length, time }
-
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -13,32 +11,22 @@ struct QuickEditor: View {
     private let task: QuickTask?
     @State private var name: String
     @State private var icon: AutoIcon
-    @State private var way: Way
-    @State private var minutes: Int
-    @State private var time: Date
+    @State private var timing: QuickTiming
     @State private var reminders: [Int]
-    /// Nothing about its time was touched, so it goes on as it is.
-    @State private var isSameTime = true
     private static let usual = [1, 5, 10, 15, 20, 30, 45, 60]
 
     init(task: QuickTask? = nil, name: String = "") {
         self.task = task
-        let name = task?.name ?? name, now = Date.now, left = Int(((task?.remaining(at: now) ?? 600) / 60).rounded(.up))
+        let name = task?.name ?? name
         _name = State(initialValue: name)
         _icon = State(initialValue: AutoIcon(symbol: task?.symbol ?? IconCatalog.match(name), name: name, fallback: QuickTask.symbol))
-        _way = State(initialValue: task == nil ? .length : .time)
-        _minutes = State(initialValue: max(1, left))
-        _time = State(initialValue: task?.end ?? now.addingTimeInterval(1800))
+        _timing = State(initialValue: QuickTiming(task, now: .now))
         _reminders = State(initialValue: task?.reminders ?? [])
     }
 
-    /// For an open page the clock goes on, so everything on it follows the time.
-    private func end(at now: Date) -> Date {
-        if let task, isSameTime { return task.end }
-        return way == .length ? now.addingTimeInterval(Double(minutes) * 60) : QuickTask.next(time, after: now, calendar: model.calendar)
-    }
-    private func start(at now: Date) -> Date { if let task, isSameTime { task.start } else { now } }
-    private func length(at now: Date) -> Int { max(1, Int((end(at: now).timeIntervalSince(start(at: now)) / 60).rounded())) }
+    private var minutes: Int { timing.minutes }
+    private func end(at now: Date) -> Date { timing.end(at: now, calendar: model.calendar) }
+    private func start(at now: Date) -> Date { timing.start(at: now) }
 
     var body: some View {
         NavigationStack {
@@ -49,17 +37,17 @@ struct QuickEditor: View {
     }
 
     private func page(at now: Date) -> some View {
-        let length = length(at: now)
+        let length = timing.length(at: now, calendar: model.calendar)
         return ScrollView {
             VStack(spacing: 18) {
                 EditorHeader(symbol: icon.symbol, tint: .orange, prompt: "What is it?", name: $name)
-                Picker("Ends", selection: Binding(get: { way }, set: { change($0) })) {
-                    Text("Ends in").tag(Way.length)
-                    Text("Ends at").tag(Way.time)
+                Picker("Ends", selection: Binding(get: { timing.way }, set: { timing.change(to: $0, now: .now, calendar: model.calendar) })) {
+                    Text("Ends in").tag(QuickTiming.Way.length)
+                    Text("Ends at").tag(QuickTiming.Way.time)
                 }
                 .pickerStyle(.segmented)
                 .controlSize(.large)
-                Group { if way == .length { lengths } else { endTime } }.transition(.swap(reduceMotion))
+                Group { if timing.way == .length { lengths } else { endTime } }.transition(.swap(reduceMotion))
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Reminders").sectionTitle().padding(.horizontal, 4)
                     rows(at: now, length: length)
@@ -72,7 +60,7 @@ struct QuickEditor: View {
                 IconPicker(name: name, icon: $icon)
             }
             .padding(16)
-            .animation(.smooth(duration: 0.3), value: way)
+            .animation(.smooth(duration: 0.3), value: timing.way)
             .animation(.smooth(duration: 0.3), value: reminders)
             .animation(.smooth(duration: 0.3), value: minutes)
         }
@@ -83,12 +71,6 @@ struct QuickEditor: View {
         return model.calendar.isDate(end, inSameDayAs: now) ? "It disappears by itself at \(time)." : "It disappears by itself tomorrow at \(time)."
     }
 
-    private func change(_ new: Way) {
-        // The other way starts with what was chosen before.
-        if new == .time { time = end(at: .now) } else { minutes = min(QuickTask.longest, max(1, Int((end(at: .now).timeIntervalSinceNow / 60).rounded()))) }
-        way = new
-    }
-
     // MARK: When it ends
 
     private var lengths: some View {
@@ -97,14 +79,14 @@ struct QuickEditor: View {
             ForEach(Array(stride(from: 0, to: Self.usual.count, by: columns)), id: \.self) { start in
                 HStack(spacing: 6) {
                     ForEach(Self.usual[start..<min(start + columns, Self.usual.count)], id: \.self) { length in
-                        Button { set(length) } label: { LengthFace(text: QuickTask.text(length), on: length == minutes) }
+                        Button { timing.set(minutes: length) } label: { LengthFace(text: QuickTask.text(length), on: length == minutes) }
                             .buttonStyle(.press(0.94))
                             .accessibilityAddTraits(length == minutes ? .isSelected : [])
                             .accessibilityIdentifier("length \(length)")
                     }
                 }
             }
-            StepRow(title: "Exactly", value: QuickTask.text(minutes), amount: Binding(get: { minutes }, set: { set($0) }), range: QuickTask.shortest...QuickTask.longest, step: minutes < 60 ? 1 : 15)
+            StepRow(title: "Exactly", value: QuickTask.text(minutes), amount: Binding(get: { minutes }, set: { timing.set(minutes: $0) }), range: QuickTask.shortest...QuickTask.longest, step: minutes < 60 ? 1 : 15)
                 // It has room of its own around it.
                 .padding([.horizontal, .bottom], -8)
         }
@@ -113,13 +95,8 @@ struct QuickEditor: View {
         .sensoryFeedback(.selection, trigger: minutes)
     }
 
-    private func set(_ length: Int) {
-        isSameTime = false
-        minutes = length
-    }
-
     private var endTime: some View {
-        DatePicker("Ends at", selection: Binding(get: { time }, set: { (time, isSameTime) = ($0, false) }), displayedComponents: .hourAndMinute)
+        DatePicker("Ends at", selection: Binding(get: { timing.time }, set: { timing.set(time: $0) }), displayedComponents: .hourAndMinute)
             .foregroundStyle(Palette.ink)
             .padding(.horizontal, 18)
             .padding(.vertical, 9)
