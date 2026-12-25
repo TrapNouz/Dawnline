@@ -44,6 +44,7 @@ struct RootView: View {
             if model.isLocked { Palette.page.ignoresSafeArea() } else if model.data.hasSeenIntro { screens.accessibilityHidden(model.openTask != nil) } else { IntroView() }
         }
         .transition(.opacity)
+        .background { if model.data.look == .dawn { DrawingWarmUp() } }
         .tint(Palette.tick)
         .overlay { TaskDeckLayer(open: $model.openTask) }
         .overlay { FlightLayer(trash: model.trash) }

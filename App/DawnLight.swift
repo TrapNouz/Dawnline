@@ -228,6 +228,34 @@ private struct EdgePicture: View {
     }
 }
 
+/// The first time a new kind of shape is drawn, iOS has to get ready for it, and everything that moves stops for that long.
+/// So each kind is drawn once behind the first page, right after the app opened and while nothing moves. The first sun then does not stop in the air.
+struct DrawingWarmUp: View {
+    @State private var isOn = false
+
+    var body: some View {
+        ZStack {
+            if isOn {
+                Canvas { context, _ in
+                    let leap = SunLeap(from: Spot(40, 100), to: Spot(110, 100))
+                    for time in [0.4, SunLeap.landing + 0.12] { context.paint(leap.marks(at: time)) }
+                    context.paint(SunRise.marks(at: 0.5, around: Spot(110, 100)))
+                    context.paintSun(at: Spot(110, 100), radius: SunLeap.size)
+                }
+                .frame(width: 220, height: 200)
+            }
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(0.7))
+            isOn = true
+            try? await Task.sleep(for: .seconds(1))
+            isOn = false
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: What follows from it
 
 extension AppModel {
