@@ -4,7 +4,7 @@ on:
     inputs:
       version:
         description: Version (MAJOR.MINOR.PATCH)
-        default: 2.1.0
+        default: 2.2.0
         type: string
       icons_only:
         description: Only draw the app icons, to look at them
@@ -16,6 +16,10 @@ on:
         type: string
       app_only:
         description: Build the app right away, without the tests. It can run beside a full build
+        default: false
+        type: boolean
+      large:
+        description: Test on the largest iPhone (Pro Max) instead of the usual one
         default: false
         type: boolean
 permissions:
@@ -102,6 +106,8 @@ jobs:
         if: ${{ !inputs.only && matrix.part == 1 }}
         run: swift test --parallel
       - name: Pick a simulator
+        env:
+          LARGE: ${{ inputs.large }}
         run: |
           xcrun simctl list devices available -j > "$RUNNER_TEMP/devices.json"
           python3 - <<'PY' >> "$GITHUB_ENV"
@@ -115,16 +121,19 @@ jobs:
           if not options:
               sys.exit('No iOS 27 iPhone simulator on this runner.')
           newest = max(version for version, _ in options)
-          device = min((d for version, d in options if version == newest), key=lambda d: (any(w in d['name'] for w in ('Max', 'Plus', 'Air')), 'Pro' in d['name'], d['name']))
+          # The usual size, or the largest one when that was asked for.
+          large = os.environ['LARGE'] == 'true'
+          device = min((d for version, d in options if version == newest), key=lambda d: (('Pro Max' in d['name']) != large, any(w in d['name'] for w in ('Max', 'Plus', 'Air')) and not large, 'Pro' in d['name'], d['name']))
           print('Testing on', device['name'], newest, file=sys.stderr)
           print('SIMULATOR=' + device['udid'])
           PY
       - name: Compile the app and its tests
         run: |
           # Optimised like the app people get, so the films show how smooth it really is. The simulator starts up in the background meanwhile.
+          # Signed by the Mac itself: without that, the Shortcuts app of the simulator does not know the app's actions.
           xcrun simctl boot "$SIMULATOR"
           xcodebuild build-for-testing -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
-            -derivedDataPath TestBuild CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O
+            -derivedDataPath TestBuild CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- SWIFT_OPTIMIZATION_LEVEL=-O
       - name: Run the app tests
         run: |
           APP=TestBuild/Build/Products/Debug-iphonesimulator/Dawnline.app
@@ -139,7 +148,7 @@ jobs:
             xcrun simctl privacy "$SIMULATOR" grant reminders app.dawnline.ios
             xcrun simctl privacy "$SIMULATOR" grant calendar app.dawnline.ios
             xcodebuild test-without-building -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
-              -derivedDataPath TestBuild -parallel-testing-enabled NO -resultBundlePath "$1" CODE_SIGNING_ALLOWED=NO $(cat "$2")
+              -derivedDataPath TestBuild -parallel-testing-enabled NO -resultBundlePath "$1" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- $(cat "$2")
           }
           run_tests TestResults.xcresult "$RUNNER_TEMP/chosen.txt" && exit 0
           # A Mac that is short of memory can trip a test. Up to three failed ones get a second try, with the simulator started anew and the app as new.

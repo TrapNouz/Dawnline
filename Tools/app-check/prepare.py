@@ -1,4 +1,4 @@
-"""Copies App/ to a folder, without the parts that talk to Calendar, Reminders, the vault, notifications and Shortcuts.
+"""Copies App/ to a folder, without the parts that talk to Calendar, Reminders, the vault and notifications.
 Whole.swift stands in for those. Lines keep their numbers. Usage: prepare.py <App> <to>"""
 import glob
 import os
@@ -6,7 +6,7 @@ import re
 import sys
 
 app, to = sys.argv[1:3]
-SKIP = {'Clock.swift', 'StartRoutineIntent.swift', 'Notifications.swift'}
+SKIP = {'Clock.swift', 'Notifications.swift'}
 CUTS = {
     'Calendars.swift': ("/// Apple's Calendar. Google and Outlook", '// MARK: On the start screen'),
     'Reminders.swift': ('actor AppleReminders: ReminderSource {', '// MARK: Settings'),
@@ -26,7 +26,9 @@ for path in sorted(glob.glob(os.path.join(app, '*.swift'))):
         start = text.index(first)
         end = text.index(last, start)
         text = text[:start] + '\n' * text.count('\n', start, end) + text[end:]
-    for module in ('EventKit', 'AppIntents', 'UserNotifications', 'UniformTypeIdentifiers'):
+    # Brings Foundation along on a Mac.
+    text = text.replace('import AppIntents\n', 'import Foundation\n')
+    for module in ('EventKit', 'CoreMotion', 'UserNotifications', 'UniformTypeIdentifiers'):
         text = text.replace(f'import {module}\n', '\n')
     text = text.replace(' as CFArray', '.withoutActuallyArray')
     text = text.replace('{ SentTransferredFile(try $0.write()) }', '{ (p: PackFile) in SentTransferredFile(try p.write()) }')

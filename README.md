@@ -16,6 +16,7 @@ An iPhone app that walks you through your morning one task at a time, with a to-
 - **Bin:** deleted to-dos drop into a bin, can be put back, and are deleted forever after a time you choose.
 - **Icons:** over 900, picked from the words you type: "clean my clothes" gets a washing machine.
 - **Start time:** a notification when your routine starts, repeated every 2 minutes until you open the app if you want that. The routine begins when you open it.
+- **You're up:** a notification as soon as you are out of bed, from your first steps, your alarm, waking up or your charger. Off until you set it up.
 - **App icons:** the sun behind a line of frosted glass, and nineteen others to choose from.
 - **Corners:** six styles for every card, row and button, from smooth like the iPhone to cut.
 
