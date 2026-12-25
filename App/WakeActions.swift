@@ -43,26 +43,26 @@ struct FirstStepsIntent: LongRunningIntent {
 
     static var parameterSummary: some ParameterSummary { Summary("Wait for my first steps, for up to \(\.$hours) hours") }
 
-    @MainActor
     func perform() async throws -> some IntentResult {
-        let model = AppModel.shared
-        try await model.checkWakeUp()
-        guard Pedometer.isThere else { throw WakeError.noSteps }
-        guard !Pedometer.isBlocked else { throw WakeError.stepsOff }
+        try await AppModel.shared.checkWakeUp()
+        guard await Pedometer.isThere else { throw WakeError.noSteps }
+        guard await !Pedometer.isBlocked else { throw WakeError.stepsOff }
         let wait = FirstSteps(start: .now, hours: hours)
-        guard model.waitsForSteps else { return .result() }
-        try await performBackgroundTask {
-            progress.totalUnitCount = Int64(wait.end.timeIntervalSince(wait.start))
-            progress.localizedDescription = String(localized: "Waiting for your first steps")
-            progress.localizedAdditionalDescription = String(localized: "Until \(wait.end.formatted(date: .omitted, time: .shortened))")
-            // It also ends when the routine was started without a word.
-            while model.waitsForSteps, !wait.isOver(at: .now) {
-                if FirstSteps.isWalking(steps: try await Pedometer.steps(since: wait.start)) { return try await model.gotUp() }
-                progress.completedUnitCount = Int64(wait.part(at: .now) * Double(progress.totalUnitCount))
-                try await Task.sleep(for: .seconds(FirstSteps.pause))
-            }
-        }
+        try await performBackgroundTask { try await look(for: wait) }
         return .result()
+    }
+
+    /// Looks every few seconds, and tells iOS each time that it goes on.
+    private func look(for wait: FirstSteps) async throws {
+        progress.totalUnitCount = Int64(wait.end.timeIntervalSince(wait.start))
+        progress.localizedDescription = String(localized: "Waiting for your first steps")
+        progress.localizedAdditionalDescription = String(localized: "Until \(wait.end.formatted(date: .omitted, time: .shortened))")
+        // It also ends when the routine was started without a word.
+        while await AppModel.shared.waitsForSteps, !wait.isOver(at: .now) {
+            if FirstSteps.isWalking(steps: try await Pedometer.steps(since: wait.start)) { return try await AppModel.shared.gotUp() }
+            progress.completedUnitCount = Int64(wait.part(at: .now) * Double(progress.totalUnitCount))
+            try await Task.sleep(for: .seconds(FirstSteps.pause))
+        }
     }
 }
 
