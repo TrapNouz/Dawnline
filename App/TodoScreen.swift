@@ -21,7 +21,8 @@ struct TodoScreen: View {
 
     var body: some View {
         // Reading the day makes the page sort itself again at midnight.
-        let today = model.today
+        // All of it is read out here: inside the reader alone, a change can be missed.
+        let today = model.today, opened = model.opened, land = model.land(scheme)
         let isDawn = model.usesDawn(typeSize) && !isEmpty, sections = TodoSections(model.data, now: .now, calendar: model.calendar, settling: model.settling, isDawn: isDawn)
         GeometryReader { geo in
             ScrollView {
@@ -42,11 +43,11 @@ struct TodoScreen: View {
             }
             .scrollPosition($position)
             .onGeometryChange(for: Double.self) { $0.size.height } action: { visible = $0 }
-            .onChange(of: model.opened) { show(model.opened) }
+            .onChange(of: opened) { show(opened) }
             .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in model.todoScroll = y }
             .scrollIndicators(.hidden)
-            .coversStatusBar(isDeep: isDawn && lit > 1 && model.land(scheme) == .soft)
-            .environment(\.colorScheme, isDawn ? (lit > 1 ? model.land(scheme).scheme : .dark) : scheme)
+            .coversStatusBar(isDeep: isDawn && lit > 1 && land == .soft)
+            .environment(\.colorScheme, isDawn ? (lit > 1 ? land.scheme : .dark) : scheme)
             .background {
                 ZStack {
                     if isDawn { NightSky() } else {
