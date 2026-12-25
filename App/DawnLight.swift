@@ -51,6 +51,9 @@ struct DawnCut: View {
     static let softDay = stops([(0xF6CB9A, 0), (0xF3DDC2, 0.2), (0xF1E7DA, 0.5), (0xF0E9E0, 1)])
     /// Lies over a page of the day on a dark iPhone, and makes its white exactly as soft as the land above.
     static let veil = Color(RGB(0x9B6C30)).opacity(0.15)
+    /// The sky of such a page: deep at the top, so that the clock can be read on it, and clear under the veil.
+    static let deepSky: [Gradient.Stop] = [(0x1C5CB9, 0.7, 0), (0x1C5CB9, 0.6, 0.08), (0x1F6ED8, 0.32, 0.21), (0x2F7AE0, 0.14, 0.37), (0x2F7AE0, 0, 0.62)]
+        .map { .init(color: Color(RGB($0.0)).opacity($0.1), location: $0.2) }
     /// White under the veil.
     static let softGround = Color(RGB(0xF0E9E0))
     /// The land in the evening, over 420 points.
@@ -229,7 +232,7 @@ private struct EdgePicture: View {
 }
 
 /// The first time a new kind of shape is drawn, iOS has to get ready for it, and everything that moves stops for that long.
-/// So each kind is drawn once behind the first page, right after the app opened and while nothing moves. The first sun then does not stop in the air.
+/// So each kind is drawn once behind the first page, right after the app opened and while nothing moves. The first night then falls without a stop, and the first sun does not stop in the air.
 struct DrawingWarmUp: View {
     /// Seconds until nothing moves any more.
     let wait: Double
@@ -238,13 +241,21 @@ struct DrawingWarmUp: View {
     var body: some View {
         ZStack {
             if isOn {
-                Canvas { context, _ in
-                    let leap = SunLeap(from: Spot(40, 100), to: Spot(110, 100))
-                    for time in [0.4, SunLeap.landing + 0.12] { context.paint(leap.marks(at: time)) }
-                    context.paint(SunRise.marks(at: 0.5, around: Spot(110, 100)))
-                    context.paintSun(at: Spot(110, 100), radius: SunLeap.size)
+                ZStack {
+                    // Night over the land, words that the line cuts through, and a sun that jumps.
+                    DawnScene(top: 110, here: 1, sun: Spot(110, 104), up: 1, glow: 1, flash: 0, promise: 0.5, isEvening: false, isSoft: false)
+                    DawnStars(top: 110, isBelow: false, seconds: 0)
+                    BigNumber(text: "0:00", size: 80).shadow(color: .black.opacity(0.4), radius: 5).mask { DawnCut(top: 50, isBelow: false) }.opacity(0.9)
+                    Canvas { context, _ in
+                        let leap = SunLeap(from: Spot(40, 100), to: Spot(110, 100))
+                        for time in [0.4, SunLeap.landing + 0.12] { context.paint(leap.marks(at: time)) }
+                        context.paint(SunRise.marks(at: 0.5, around: Spot(110, 100)))
+                        context.paintSun(at: Spot(110, 100), radius: SunLeap.size)
+                    }
                 }
                 .frame(width: 220, height: 200)
+                // So that nothing of it shines through while one page fades into another.
+                .overlay { Palette.page }
             }
         }
         .task {

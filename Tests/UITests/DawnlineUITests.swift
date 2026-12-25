@@ -8,7 +8,9 @@ final class DawnlineUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(_ arguments: String...) {
+    private func launch(_ arguments: String...) { launch(arguments) }
+
+    private func launch(_ arguments: [String]) {
         app = XCUIApplication()
         app.launchArguments = ["-uiTest"] + arguments
         app.launch()
@@ -129,6 +131,8 @@ final class DawnlineUITests: XCTestCase {
         launch("-done", "-dark")
         shows("Routine complete")
         shot("84 dark routine complete")
+        app.swipeUp()
+        shot("84 dark routine complete below")
         launch()
         XCTAssertTrue(greeting.waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["start"].label, "Start")
@@ -161,8 +165,19 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["Add 1 minute"].tap()
         XCTAssertTrue(timer.label.hasPrefix("3 minutes"), timer.label)
         app.buttons["End routine"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Keep going"].waitForExistence(timeout: 5))
         shot("06 end routine")
-        app.buttons.matching(identifier: "End routine").allElementsBoundByIndex.last?.tap()
+        app.buttons["Keep going"].tap()
+        XCTAssertTrue(app.buttons["Keep going"].waitForNonExistence(timeout: 5))
+        app.buttons["End routine"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Keep going"].waitForExistence(timeout: 5))
+        // A tap beside the question means no, and reaches nothing behind it.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.82)).tap()
+        XCTAssertTrue(app.buttons["Keep going"].waitForNonExistence(timeout: 5))
+        shows("Stretch")
+        app.buttons["End routine"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["endRoutine"].waitForExistence(timeout: 5))
+        app.buttons["endRoutine"].tap()
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
     }
 
@@ -657,19 +672,19 @@ final class DawnlineUITests: XCTestCase {
 
     /// On a dark iPhone the day is softer, and in the evening it is lamplight.
     func testTheLightOnADarkPhone() {
-        for (hour, name) in [("10", "J6 dark morning"), ("21", "J7 dark evening")] {
+        for (hour, name, wish) in [("10", "J6 dark morning", "Enjoy your day."), ("21", "J7 dark evening", "Enjoy your evening.")] {
             launch("-todo", "-few", "-dark", "-hour", hour)
             done("Return the parcel").tap()
             XCTAssertTrue(undone("Return the parcel").waitForExistence(timeout: 5))
             Thread.sleep(forTimeInterval: 1)
             shot(name)
+            for title in ["Call the dentist", "Buy flowers"] {
+                done(title).tap()
+                XCTAssertTrue(undone(title).waitForExistence(timeout: 5))
+            }
+            shows(wish)
+            shot("\(name) all done")
         }
-        for title in ["Call the dentist", "Buy flowers"] {
-            done(title).tap()
-            XCTAssertTrue(undone(title).waitForExistence(timeout: 5))
-        }
-        shows("Enjoy your evening.")
-        shot("J8 dark evening all done")
     }
 
     /// Ticked in a folder, it says in the light where it belongs.
@@ -799,7 +814,7 @@ final class DawnlineUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 3)
         app.buttons["End routine"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 1.5)
-        app.buttons.matching(identifier: "End routine").allElementsBoundByIndex.last?.tap()
+        app.buttons["endRoutine"].tap()
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 2)
     }
@@ -830,8 +845,14 @@ final class DawnlineUITests: XCTestCase {
         }
     }
 
-    func testMotionOfTheEvening() {
-        launch("-motion", "-short", "-hour", "21")
+    func testMotionOfTheEvening() { filmARoutine("-hour", "21") }
+
+    /// The day is softer there, and its sky is deep blue at the end.
+    func testMotionOnADarkPhone() { filmARoutine("-dark") }
+
+    /// Three short tasks, from the start page to the page after it.
+    private func filmARoutine(_ flags: String...) {
+        launch(["-motion", "-short"] + flags)
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 1.5)
         app.buttons["start"].tap()
@@ -1118,9 +1139,10 @@ final class DawnlineUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
         app.buttons["Routine"].tap()
         Thread.sleep(forTimeInterval: 1.5)
-        for _ in 0..<12 where app.buttons["Skip"].exists {
+        // Four are left. Asking whether there is still one to skip can hit the last one while it leaves.
+        for _ in 0..<4 {
             app.buttons["Skip"].tap()
-            Thread.sleep(forTimeInterval: 1.5)
+            Thread.sleep(forTimeInterval: 2)
         }
         XCTAssertTrue(app.buttons["Start again"].waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1.5)
@@ -1506,6 +1528,8 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["Options for Work"].tap()
         shot("36 folder menu")
         app.buttons["Remove folder"].tap()
+        XCTAssertTrue(app.buttons["Throw everything in the bin"].waitForExistence(timeout: 5))
+        shot("36 folder question")
         app.buttons["Throw everything in the bin"].tap()
         XCTAssertTrue(folder("Work").waitForNonExistence(timeout: 5))
         app.buttons["bin"].tap()
@@ -1725,7 +1749,8 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 10), "the routine did not start by itself")
         shows("Drink water")
         app.buttons["End routine"].firstMatch.tap()
-        app.buttons.matching(identifier: "End routine").allElementsBoundByIndex.last?.tap()
+        XCTAssertTrue(app.buttons["endRoutine"].waitForExistence(timeout: 5))
+        app.buttons["endRoutine"].tap()
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 5))
         // Opening it again the same morning leaves it alone.
         XCUIDevice.shared.press(.home)

@@ -95,6 +95,8 @@ public final class DawnFollower {
 public struct DawnMotion: Equatable, Sendable {
     /// After this long, everything that was set off has come to rest.
     public static let length = 1.75
+    /// When the land comes at the start and goes at the end, in seconds from there, and how long that takes.
+    public static let landComes = (after: 0.45, over: 0.4), landGoes = (after: 0.28, over: 0.34)
     /// So far above the last task that nothing of the night is left on the screen.
     static let gone = 1.25
 
@@ -295,10 +297,10 @@ public struct DawnMotion: Equatable, Sendable {
         func height(_ length: Double) -> Double { mix(move.light, goal, Self.settle(time, over: length)) }
         switch move.kind {
         // The night falls over the page it was started from. Its own things come when most of that is covered.
-        case .arrives: return (height(0.95), max(limit(move.here - time / 0.3), easeBoth((time - 0.45) / 0.4)), move.words)
+        case .arrives: return (height(0.95), max(limit(move.here - time / 0.3), easeBoth((time - Self.landComes.after) / Self.landComes.over)), move.words)
         case .climbs: return (height(0.8), max(move.here, easeBoth(time / 0.3)), move.words)
         // The day goes over all of it first. Then the next page shows.
-        case .leaves: return (height(1.2), move.here * (1 - easeBoth((time - 0.28) / 0.34)), move.words * (1 - easeBoth((time - 0.05) / 0.28)))
+        case .leaves: return (height(1.2), move.here * (1 - easeBoth((time - Self.landGoes.after) / Self.landGoes.over)), move.words * (1 - easeBoth((time - 0.05) / 0.28)))
         }
     }
 

@@ -44,6 +44,8 @@ final class AppModel {
     var sheet: Sheet? { didSet { followPage() } }
     /// The routine task that is open as a card, over the Routine page.
     var openTask: OpenTask?
+    /// A question on the page that waits for an answer.
+    var question: Question?
     /// The page that is open, or still on its way back into its button. What it came from stays until then.
     private(set) var openPage: String?
     @ObservationIgnored private var pageTimer: Task<Void, Never>?
@@ -392,7 +394,8 @@ final class AppModel {
 
     /// The next button comes where the last one was, so the second half of a double tap must not count as a tap on that one.
     private func step(_ edit: (inout AppData) -> Void) {
-        guard Date.now.timeIntervalSince(lastStep) > 0.35 else { return }
+        // A clock that was set back must not lock the buttons.
+        guard abs(lastStep.timeIntervalSinceNow) > 0.35 else { return }
         lastStep = .now
         change(edit)
     }
@@ -403,6 +406,13 @@ final class AppModel {
     func pauseRun() { step { $0.run?.pause(at: .now) } }
     func resumeRun() { step { $0.run?.resume(at: .now) } }
     func closeRun() { change { $0.closeRun(at: .now, calendar: calendar) } }
+
+    /// The result comes where the buttons of the last task were. Nobody has read it within a second, so a tap that early was still meant for "Done".
+    func leaveResult(startsAgain: Bool = false) {
+        guard let ended = run?.endedAt, abs(ended.timeIntervalSinceNow) > 1 else { return }
+        closeRun()
+        if startsAgain { startRoutine() }
+    }
 
     /// A tap on a task: its card, with the others beside it, or one plain page. The person chooses that in Settings.
     func open(_ task: RoutineTask, among tasks: [RoutineTask], from y: CGFloat) {

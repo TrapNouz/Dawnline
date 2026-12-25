@@ -9,7 +9,14 @@ final class Trash {
         let title: String
         let symbol: String
         let tint: Tint
-        let start: CGRect
+        let start: Place
+    }
+
+    /// Where a row is, and the colours it has there: by night it is dark, whatever the iPhone is.
+    struct Place {
+        let frame: CGRect
+        let scheme: ColorScheme
+        let ground: CardGround
     }
 
     static let flightTime = 0.95
@@ -18,11 +25,11 @@ final class Trash {
     private(set) var isOpen = false
     /// Goes up each time something lands.
     private(set) var landings = 0
-    @ObservationIgnored var rows: [UUID: CGRect] = [:]
+    @ObservationIgnored var rows: [UUID: Place] = [:]
     @ObservationIgnored var bin: CGRect = .zero
 
     /// `start` is where its row was just before it left the screen.
-    func throwIn(_ item: BinItem, from start: CGRect?) {
+    func throwIn(_ item: BinItem, from start: Place?) {
         guard let start, bin != .zero, !UIAccessibility.isReduceMotionEnabled else {
             landings += 1
             return
@@ -48,15 +55,17 @@ extension View {
 }
 
 private struct TracksPlace: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.cardGround) private var ground
     let id: UUID
     let trash: Trash
     @State private var frame = CGRect.zero
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { (frame, trash.rows[id]) = ($0, $0) }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { (frame, trash.rows[id]) = ($0, .init(frame: $0, scheme: scheme, ground: ground)) }
             // By then the same row can be somewhere else already.
-            .onDisappear { if trash.rows[id] == frame { trash.rows[id] = nil } }
+            .onDisappear { if trash.rows[id]?.frame == frame { trash.rows[id] = nil } }
     }
 }
 
@@ -69,7 +78,7 @@ struct FlightLayer: View {
         GeometryReader { geo in
             let origin = geo.frame(in: .global).origin
             ForEach(trash.flights) { flight in
-                FlyingCard(flight: flight, start: flight.start.offsetBy(dx: -origin.x, dy: -origin.y), bin: trash.bin.offsetBy(dx: -origin.x, dy: -origin.y))
+                FlyingCard(flight: flight, start: flight.start.frame.offsetBy(dx: -origin.x, dy: -origin.y), bin: trash.bin.offsetBy(dx: -origin.x, dy: -origin.y))
             }
         }
         .ignoresSafeArea()
@@ -107,9 +116,10 @@ private struct FlyingCard: View {
             }
             .padding(.leading, 8 + 6 * pose.text)
             .frame(width: max(1, pose.width), height: max(1, pose.height), alignment: .leading)
-            .background(Palette.tile)
+            .background(Palette.card(Palette.tile, on: flight.start.ground))
             .clipShape(CornerShape(corners.card()))
             .shadow(color: .black.opacity(0.16), radius: 14, y: 8)
+            .environment(\.colorScheme, flight.start.scheme)
             .rotationEffect(.degrees(pose.angle))
             .scaleEffect(pose.scale)
             .opacity(pose.opacity)

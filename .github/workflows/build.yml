@@ -14,12 +14,16 @@ on:
         description: Run only these screen tests (names with spaces between; DawnlineTests is all app tests), and build no app
         default: ''
         type: string
+      app_only:
+        description: Build the app right away, without the tests. It can run beside a full build
+        default: false
+        type: boolean
 permissions:
   contents: read
 env:
   APP_VERSION: ${{ inputs.version }}
 concurrency:
-  group: dawnline-${{ github.ref }}
+  group: dawnline-${{ github.ref }}${{ inputs.app_only && '-app' || '' }}
   cancel-in-progress: false
 jobs:
   icons:
@@ -58,7 +62,7 @@ jobs:
           path: Icons
   # The screen tests take most of an hour on one Mac, so three share them. If one Mac fails, only its part has to run again.
   tests:
-    if: ${{ !inputs.icons_only }}
+    if: ${{ !inputs.icons_only && !inputs.app_only }}
     name: tests ${{ matrix.part }}
     strategy:
       fail-fast: false
@@ -157,9 +161,9 @@ jobs:
           name: screenshots-${{ matrix.part }}
           path: Screenshots
           if-no-files-found: ignore
-  # Only once every test has passed.
+  # Only once every test has passed, or when it was asked for on its own.
   app:
-    if: ${{ !inputs.icons_only && !inputs.only }}
+    if: ${{ !cancelled() && !inputs.icons_only && !inputs.only && (inputs.app_only || needs.tests.result == 'success') }}
     needs: tests
     runs-on: xcode-27
     timeout-minutes: 30
