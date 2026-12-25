@@ -1213,7 +1213,7 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertFalse(app.buttons["done"].waitForExistence(timeout: 4), "it is only there to be looked at")
     }
 
-    /// The action, run from outside of the app, in the same way as the Shortcuts app does it.
+    /// Both actions, run from outside of the app, in the same way as the Shortcuts app does it.
     @available(iOS 27, *)
     func testActionsForShortcuts() async throws {
         launch("-notify")
@@ -1244,6 +1244,11 @@ final class DawnlineUITests: XCTestCase {
         reach(heard)
         XCTAssertTrue(heard.waitForExistence(timeout: 5))
         shot("V2 last heard")
+        // iOS stops an action after half a minute. This one may go on until someone walks, which in a simulator is after a minute and a half.
+        XCUIDevice.shared.press(.home)
+        let start = Date.now
+        _ = try await IntentDefinitions(bundleIdentifier: "app.dawnline.ios").intents["FirstStepsIntent"].makeIntent(hours: 1).run()
+        XCTAssertGreaterThan(Date.now.timeIntervalSince(start), 85, "it has to wait for the steps")
     }
 
     /// The whole screen, whichever app is on it.
