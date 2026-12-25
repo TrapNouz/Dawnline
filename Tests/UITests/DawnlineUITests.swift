@@ -1710,6 +1710,12 @@ final class DawnlineUITests: XCTestCase {
         let size = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         launch("-todo", "-folders", "-bin", size[0], size[1])
         shot("45 large text folders")
+        app.buttons["Options for Work"].tap()
+        app.buttons["Remove folder"].tap()
+        let answers = ["Keep what's inside", "Throw everything in the bin"].map { app.buttons[$0] }
+        XCTAssertTrue(answers[1].waitForExistence(timeout: 5))
+        shot("46 large text question")
+        XCTAssertTrue(answers.allSatisfy(\.isHittable), "an answer is out of reach")
     }
 
     // MARK: Introduction, start time, profiles and icons
