@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.4.0
+
+- To-do, sorted: the page has four sections now, each with a title, an icon and a number: Tasks, Folders, Lists and Upcoming.
+- An open folder is one card. What is in it stands under small titles, first the tasks, then the lists.
+- A list looks like a list: a square icon, square ticks in its own colour, and "Empty list" when nothing is in it yet. A tap opens and closes it like a folder, the dots hold the rest, and with "Add an item" you can type right away.
+- The buttons in a folder say what they add: Task or List.
+- Upcoming is in one place at the end of the page, day by day, and every task has the tag of its folder. The calendar page beside it is gone. If you would rather have it in each folder, switch that on in the menu at the top.
+
 ## 2.3.0
 
 - Hands-free: a shower, a bath, the dishes, brushing your teeth or vacuuming can be done by themselves. Dawnline hears the water, your toothbrush or the vacuum cleaner while that task runs. When it has been quiet for a minute, or half a minute for your teeth, the task is done and your cooldown starts. While you only use soap, nothing happens, and "Not yet" gives you more time.
