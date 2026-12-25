@@ -2,6 +2,7 @@
 
 ## 2.1.0
 
+- A new app icon: black, with the sun behind a line of frosted glass. White and Steps are two more in the same style, and all the icons from before are still there, under Settings > App icon.
 - Behind the card of a task, your page can be seen now. It is only a touch out of focus, instead of covered in dark.
 - Folder tags: every to-do, every list and every Upcoming has a small tag with the folder it is in, in its colour. What is in none says "No folder". The menu at the top of To-do switches them off. A fine frame holds an open folder together with everything in it.
 - Move to: hold a to-do or a list to put it into another folder.

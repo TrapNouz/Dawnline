@@ -148,7 +148,7 @@ struct OwnPackPage: View {
                 }
                 .safeAreaInset(edge: .bottom) {
                     VStack(spacing: 8) {
-                        ShareLink(item: PackFile(pack: pack), preview: SharePreview(pack.name, icon: Image(AppIcon.dark.preview))) {
+                        ShareLink(item: PackFile(pack: pack), preview: SharePreview(pack.name, icon: Image(AppIcon.dawn.preview))) {
                             Label("Share", systemImage: "square.and.arrow.up")
                         }
                         .buttonStyle(MorphButtonStyle())

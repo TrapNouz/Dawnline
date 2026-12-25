@@ -19,7 +19,7 @@ struct SettingsView: View {
                     row("Light and glass", "The look of the app", "sun.horizon.fill", .violet, value: Text(model.data.look.title)) { LookPage().closesSettings() }
                     row("Corners", "Cards and buttons", "rectangle.grid.1x2.fill", .pink, value: Text(model.data.corners.title)) { CornerPage().closesSettings() }
                     row("Editing tasks", "Cards or one page", "rectangle.stack.fill", .orange, value: Text(model.data.editStyle.title)) { EditStylePage().closesSettings() }
-                    row("App icon", "On your Home Screen", "app.fill", .blue, value: Text((AppIcon.current ?? .dark).title)) { AppIconPage().closesSettings() }
+                    row("App icon", "On your Home Screen", "app.fill", .blue, value: Text((AppIcon.current ?? .dawn).title)) { AppIconPage().closesSettings() }
                 }
                 Section {
                     row("Connections", "Your other apps", "link", .violet, value: Text(connections)) { ConnectionsPage() }
