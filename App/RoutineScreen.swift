@@ -12,7 +12,7 @@ struct RoutineScreen: View {
 
     private var going: RoutineRun? { model.isRunning ? model.run : nil }
     /// A day that is done, on a dark iPhone: a little softer.
-    private var isVeiled: Bool { scheme == .dark && model.routineScheme == .light }
+    private var isVeiled: Bool { scheme == .dark && model.usesDawn(typeSize) && model.routineScheme == .light }
 
     /// One page all along. Only what is on it changes, so the sky stays and the sun can glide.
     /// With the dawn look, the running routine lies over it: night falls on this page, and lets it go again.
@@ -37,7 +37,7 @@ struct RoutineScreen: View {
     private func page(_ run: RoutineRun?, going: RoutineRun?, isCovered: Bool) -> some View {
         // While it is covered nobody sees it change.
         let over = isCovered ? below : model.isRunning ? nil : run, change: AnyTransition = isCovered ? .identity : .swap(reduceMotion)
-        return MorningPage(phase: model.sky.phase) {
+        return MorningPage(phase: model.sky.phase, isDeep: isVeiled) {
             ZStack {
                 if let going { RunTop(run: going).transition(change) }
                 else if let over { SummaryTop(run: over).id(over.endedAt).transition(change) }
@@ -95,6 +95,8 @@ private struct RunFeedback: ViewModifier {
 /// Sky above, ground below, the horizon between them. Scrolls only when the text is too large to fit.
 struct MorningPage<Top: View, Line: View, Bottom: View>: View {
     let phase: Sky.Phase
+    /// For a page of the day on a dark iPhone.
+    var isDeep = false
     @ViewBuilder var top: Top
     @ViewBuilder var line: Line
     @ViewBuilder var bottom: Bottom
@@ -127,6 +129,7 @@ struct MorningPage<Top: View, Line: View, Bottom: View>: View {
             .background {
                 VStack(spacing: 0) {
                     SkyView(phase: phase)
+                        .overlay { LinearGradient(stops: DawnColors.deepSky, startPoint: .top, endPoint: .bottom).opacity(isDeep ? 1 : 0) }
                     Palette.ground.frame(height: geo.size.height * 0.2)
                 }
                 .ignoresSafeArea()

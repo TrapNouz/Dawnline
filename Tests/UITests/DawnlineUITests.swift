@@ -129,6 +129,8 @@ final class DawnlineUITests: XCTestCase {
         launch("-done", "-dark")
         shows("Routine complete")
         shot("84 dark routine complete")
+        app.swipeUp()
+        shot("84 dark routine complete below")
         launch()
         XCTAssertTrue(greeting.waitForExistence(timeout: 5))
         XCTAssertEqual(app.buttons["start"].label, "Start")
@@ -657,19 +659,19 @@ final class DawnlineUITests: XCTestCase {
 
     /// On a dark iPhone the day is softer, and in the evening it is lamplight.
     func testTheLightOnADarkPhone() {
-        for (hour, name) in [("10", "J6 dark morning"), ("21", "J7 dark evening")] {
+        for (hour, name, wish) in [("10", "J6 dark morning", "Enjoy your day."), ("21", "J7 dark evening", "Enjoy your evening.")] {
             launch("-todo", "-few", "-dark", "-hour", hour)
             done("Return the parcel").tap()
             XCTAssertTrue(undone("Return the parcel").waitForExistence(timeout: 5))
             Thread.sleep(forTimeInterval: 1)
             shot(name)
+            for title in ["Call the dentist", "Buy flowers"] {
+                done(title).tap()
+                XCTAssertTrue(undone(title).waitForExistence(timeout: 5))
+            }
+            shows(wish)
+            shot("\(name) all done")
         }
-        for title in ["Call the dentist", "Buy flowers"] {
-            done(title).tap()
-            XCTAssertTrue(undone(title).waitForExistence(timeout: 5))
-        }
-        shows("Enjoy your evening.")
-        shot("J8 dark evening all done")
     }
 
     /// Ticked in a folder, it says in the light where it belongs.

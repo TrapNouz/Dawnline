@@ -48,6 +48,8 @@ struct FolderGroup: View {
                         Text(folder.name).font(.title3.weight(.semibold)).foregroundStyle(Palette.ink)
                         Text(detail).font(.subheadline).foregroundStyle(section.dueCount > 0 ? Tint.orange.ink : Palette.soft).contentTransition(.numericText())
                     }
+                    // Large text takes as many lines as it needs.
+                    .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
                     Image(systemName: "chevron.down")
                         .font(.footnote.weight(.bold))
