@@ -20,11 +20,28 @@ import Testing
         model.openQuick = tea.id
         model.finishQuick(tea.id)
         #expect(model.data.quick.isEmpty, "nothing rings for it any more")
-        #expect(model.quick.map(\.id) == [tea.id], "it is still there with its tick")
+        #expect(model.quick.map(\.id) == [tea.id] && model.quickDone == [tea.id], "it is still there with its tick")
         #expect(model.openQuick == nil)
         model.finishQuick(tea.id)
+        // The app looks at the clock four times a second. That must not bring it back.
+        for _ in 0..<4 {
+            model.tick()
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(model.quick.isEmpty, "gone in less than half a second")
+        #expect(model.quickDone == [tea.id], "with its tick on, all the way out")
         try await Task.sleep(for: .seconds(1.5))
         #expect(model.quick.isEmpty && model.quickDone.isEmpty)
+    }
+
+    @Test func aDoubleTapStartsOnlyOne() async throws {
+        let model = AppModel(data: AppData(), reminders: SampleReminders())
+        model.startQuick(name: "", minutes: 5)
+        model.startQuick(name: "", minutes: 5)
+        #expect(model.quick.count == 1)
+        try await Task.sleep(for: .seconds(0.8))
+        model.startQuick(name: "", minutes: 5)
+        #expect(model.quick.count == 2, "someone who wants two can have two")
     }
 
     @Test func itsReminderBringsMoreTime() async {

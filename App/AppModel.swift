@@ -599,17 +599,25 @@ final class AppModel {
 
     /// Those in sight, the one that ends first on top. Follows the clock.
     private(set) var quick: [QuickTask] = []
-    /// Ticked a moment ago. They stay until their tick has been seen.
-    private(set) var quickDone: [QuickTask] = []
+    /// Those with a tick. It stays on them until they are out of sight.
+    private(set) var quickDone: Set<UUID> = []
+    /// Ticked a moment ago, and still in their place.
+    @ObservationIgnored private var quickLeaving: [QuickTask] = []
+    @ObservationIgnored private var lastQuickStart = Date.distantPast
     /// The one that shows its buttons.
     var openQuick: UUID?
 
     private func followQuick(at now: Date = .now) {
-        let new = (data.quickTasks(at: now) + quickDone).sorted(by: QuickTask.inOrder)
-        if new != quick { withAnimation(.smooth(duration: 0.4)) { quick = new } }
+        let new = (data.quickTasks(at: now) + quickLeaving).sorted(by: QuickTask.inOrder)
+        if new != quick { withAnimation(.smooth(duration: 0.3)) { quick = new } }
     }
 
-    func startQuick(name: String, minutes: Int) { saveQuick(QuickTask(name: name, minutes: minutes, now: .now)) }
+    /// The second half of a double tap must not start another one.
+    func startQuick(name: String, minutes: Int) {
+        guard abs(lastQuickStart.timeIntervalSinceNow) > 0.6 else { return }
+        lastQuickStart = .now
+        saveQuick(QuickTask(name: name, minutes: minutes, now: .now))
+    }
 
     func saveQuick(_ task: QuickTask) {
         change { $0.save(task) }
@@ -624,15 +632,18 @@ final class AppModel {
 
     func finishQuick(_ id: UUID) {
         guard let task = data.quick.first(where: { $0.id == id }) else { return }
-        withAnimation(.smooth(duration: 0.3)) {
-            quickDone.append(task)
-            if openQuick == id { openQuick = nil }
-        }
+        quickDone.insert(id)
+        quickLeaving.append(task)
+        if openQuick == id { withAnimation(.smooth(duration: 0.25)) { openQuick = nil } }
         change { $0.removeQuick(id) }
         Task {
-            try? await Task.sleep(for: .seconds(0.65))
-            quickDone.removeAll { $0.id == id }
+            // Just long enough to see the tick. Anyone who has to wait for more thinks that the tap did not count.
+            try? await Task.sleep(for: .seconds(0.18))
+            quickLeaving.removeAll { $0.id == id }
             followQuick()
+            // It leaves with its tick on.
+            try? await Task.sleep(for: .seconds(1))
+            quickDone.remove(id)
         }
     }
 
