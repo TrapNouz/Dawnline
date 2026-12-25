@@ -50,6 +50,16 @@ enum WakeWay: String, CaseIterable, Identifiable {
         }
     }
 
+    /// What it needs, or who it is good for.
+    var hint: LocalizedStringKey {
+        switch self {
+        case .steps: "Take your iPhone along, or it can't count. While Dawnline waits, iOS shows that on your Lock Screen."
+        case .alarm: "Works with the alarms of the Clock app."
+        case .sleep: "Works with the sleep schedule of the Health app."
+        case .charger: "Good if your iPhone charges beside your bed."
+        }
+    }
+
     /// How to set it up in Apple's Shortcuts app.
     var guide: [LocalizedStringKey] {
         guard #available(iOS 27, *) else {
@@ -102,6 +112,7 @@ struct WakePage: View {
                     Text("Set it up once").sectionTitle().padding(.leading, 16)
                     if way == .steps, !canCount { permission }
                     guide
+                    Text(way.hint).font(.subheadline).foregroundStyle(Palette.soft).padding(.horizontal, 16)
                     ShortcutsLink().frame(maxWidth: .infinity).padding(.top, 4)
                 }
                 VStack(spacing: 12) {
