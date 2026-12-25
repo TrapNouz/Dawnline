@@ -249,7 +249,7 @@ struct SectionMenu: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
+        .onGlass(in: .circle)
         .accessibilityLabel("Choose sections")
         .accessibilityValue(hidden.isEmpty ? "" : "\(hidden.count) hidden")
         .accessibilityIdentifier("sectionMenu")

@@ -15,7 +15,7 @@ struct CGVector { var dx: CGFloat; var dy: CGFloat }
     func descendants(matching: XCUIElement.ElementType) -> XCUIElementQuery { self }
 }
 extension XCUIElementQuery {
-    var buttons: XCUIElementQuery { self }; var staticTexts: XCUIElementQuery { self }; var switches: XCUIElementQuery { self }
+    var buttons: XCUIElementQuery { self }; var staticTexts: XCUIElementQuery { self }; var switches: XCUIElementQuery { self }; var sliders: XCUIElementQuery { self }
     var navigationBars: XCUIElementQuery { self }; var alerts: XCUIElementQuery { self }; var keyboards: XCUIElementQuery { self }
 }
 @MainActor class XCUICoordinate {
@@ -38,7 +38,7 @@ class XCUIScreenshot { var pngRepresentation: Data { Data() } }
     var firstMatch: XCUIElement { self }
     var debugDescription: String { "" }
     func q() -> XCUIElementQuery { fatalError() }
-    var buttons: XCUIElementQuery { q() }; var staticTexts: XCUIElementQuery { q() }; var switches: XCUIElementQuery { q() }; var navigationBars: XCUIElementQuery { q() }
+    var buttons: XCUIElementQuery { q() }; var staticTexts: XCUIElementQuery { q() }; var switches: XCUIElementQuery { q() }; var sliders: XCUIElementQuery { q() }; var navigationBars: XCUIElementQuery { q() }
     var alerts: XCUIElementQuery { q() }; var keyboards: XCUIElementQuery { q() }; var keys: XCUIElementQuery { q() }; var segmentedControls: XCUIElementQuery { q() }
     var collectionViews: XCUIElementQuery { q() }; var searchFields: XCUIElementQuery { q() }; var otherElements: XCUIElementQuery { q() }; var datePickers: XCUIElementQuery { q() }
     var scrollViews: XCUIElementQuery { q() }; var textFields: XCUIElementQuery { q() }; var textViews: XCUIElementQuery { q() }; var images: XCUIElementQuery { q() }; var cells: XCUIElementQuery { q() }; var pickerWheels: XCUIElementQuery { q() }; var sheets: XCUIElementQuery { q() }; var menus: XCUIElementQuery { q() }; var windows: XCUIElementQuery { q() }

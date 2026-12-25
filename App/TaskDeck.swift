@@ -144,7 +144,7 @@ private struct TaskDeck: View {
                     }
                 }
                 .clipShape(.capsule)
-                .glassEffect(.regular, in: .capsule)
+                .onGlass(in: .capsule, reacts: false)
             }
             Spacer(minLength: 0)
             Button(action: close) {

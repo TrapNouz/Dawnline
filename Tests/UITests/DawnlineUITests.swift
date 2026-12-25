@@ -767,16 +767,47 @@ final class DawnlineUITests: XCTestCase {
     }
 
     /// Someone who liked it the way it was can have that.
+    /// The slider for the glass, and what it does to the bar and the round buttons on every kind of page.
+    func testChoosingTheGlass() {
+        launch()
+        openSettings("Light and glass")
+        let slider = app.sliders["glass"].firstMatch
+        XCTAssertTrue(slider.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["glass 0.0"].isSelected, "at first it follows the iPhone")
+        shot("N0 glass neutral")
+        slider.adjust(toNormalizedSliderPosition: 0.97)
+        XCTAssertFalse(app.buttons["glass 0.0"].isSelected)
+        app.buttons["glass 1.0"].tap()
+        XCTAssertTrue(app.buttons["glass 1.0"].isSelected)
+        shot("N1 glass dark")
+        app.buttons["glass -1.0"].tap()
+        XCTAssertTrue(app.buttons["glass -1.0"].isSelected)
+        shot("N2 glass clear")
+        app.navigationBars["Light and glass"].buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["To-do"].waitForExistence(timeout: 5))
+        shot("N3 clear start page")
+        for (name, flags) in [("start", []), ("running", ["-running"]), ("evening", ["-running", "-hour", "21"]), ("to-do", ["-todo"]), ("dark phone", ["-dark"])] as [(String, [String])] {
+            for level in glassLevels {
+                launch(flags + ["-glass", level])
+                XCTAssertTrue(app.buttons["To-do"].waitForExistence(timeout: 10))
+                XCTAssertTrue(app.buttons["To-do"].isHittable)
+                shot("O \(name) \(level)")
+            }
+        }
+    }
+
+    private let glassLevels = ["-1", "0.3", "0.4", "1"]
+
     func testChoosingTheLook() {
         launch("-todo")
         app.buttons["Routine"].tap()
-        openSettings("Light")
+        openSettings("Light and glass")
         XCTAssertTrue(app.buttons["look dawn"].isSelected)
         shot("K11 light")
         app.buttons["look classic"].tap()
         XCTAssertTrue(app.buttons["look classic"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["look classic"].isSelected)
-        app.navigationBars["Light"].buttons["Done"].tap()
+        app.navigationBars["Light and glass"].buttons["Done"].tap()
         app.buttons["To-do"].tap()
         let list = app.staticTexts["Groceries"].firstMatch
         done("Return the parcel").tap()
@@ -896,7 +927,7 @@ final class DawnlineUITests: XCTestCase {
 
     func testMotionOfTheLook() {
         launch("-motion")
-        openSettings("Light")
+        openSettings("Light and glass")
         Thread.sleep(forTimeInterval: 3)
         app.buttons["look classic"].tap()
         Thread.sleep(forTimeInterval: 2.5)

@@ -136,7 +136,8 @@ public struct GraphicsContext {
 }
 public enum Visibility { case hidden, visible }
 public struct BounceBehavior { public static let basedOnSize = Self() }
-public struct Glass { public static let regular = Self(); public func interactive() -> Self { self } }
+public struct Glass { public static let regular = Self(), clear = Self(); public func interactive(_ on: Bool = true) -> Self { self }; public func tint(_ c: Color?) -> Self { self } }
+public struct Slider: View { public init<L: View>(value: Binding<Double>, in: ClosedRange<Double>, neutralValue: Double?, @ViewBuilder label: () -> L, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {}; public var body: Never { fatalError() } }
 @MainActor @preconcurrency public protocol ButtonStyle { associatedtype Body: View; @ViewBuilder @MainActor @preconcurrency func makeBody(configuration: Configuration) -> Body; typealias Configuration = ButtonStyleConfiguration }
 public struct PlainStyle: ButtonStyle { nonisolated public init() {}; public func makeBody(configuration: Configuration) -> some View { EmptyView() } }
 extension ButtonStyle where Self == PlainStyle { public static var plain: PlainStyle { PlainStyle() } }
@@ -159,7 +160,7 @@ extension View {
     public func dynamicTypeSize<R: RangeExpression>(_ r: R) -> some View where R.Bound == DynamicTypeSize { AnyV() }; public func environment<V>(_ k: WritableKeyPath<EnvironmentValues, V>, _ v: V) -> some View { AnyV() }
     public func accessibilityHidden(_ b: Bool) -> some View { AnyV() }; public func accessibilityIdentifier(_ s: String) -> some View { AnyV() }; public func accessibilityAddTraits(_ t: AccessibilityTraits) -> some View { AnyV() }
     public func accessibilityLabel(_ k: LocalizedStringKey) -> some View { AnyV() }; @_disfavoredOverload public func accessibilityLabel<S: StringProtocol>(_ s: S) -> some View { AnyV() }
-    public func accessibilityValue(_ k: LocalizedStringKey) -> some View { AnyV() }; @_disfavoredOverload public func accessibilityValue<S: StringProtocol>(_ s: S) -> some View { AnyV() }
+    public func accessibilityValue(_ k: LocalizedStringKey) -> some View { AnyV() }; public func accessibilityValue(_ t: Text) -> some View { AnyV() }; @_disfavoredOverload public func accessibilityValue<S: StringProtocol>(_ s: S) -> some View { AnyV() }
     public func accessibilityElement(children: AccessibilityChildBehavior) -> some View { AnyV() }
     public func onChange<V: Equatable>(of v: V, initial: Bool = false, _ a: @escaping (V, V) -> Void) -> some View { AnyV() }; public func onChange<V: Equatable>(of v: V, initial: Bool = false, _ a: @escaping () -> Void) -> some View { AnyV() }
     public func task(@_inheritActorContext _ a: @escaping @Sendable () async -> Void) -> some View { AnyV() }; public func task<T: Equatable>(id: T, @_inheritActorContext _ a: @escaping @Sendable () async -> Void) -> some View { AnyV() }

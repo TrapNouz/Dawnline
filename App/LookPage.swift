@@ -1,7 +1,7 @@
 import SwiftUI
 import DawnlineCore
 
-/// Lets someone choose how the app shows what is done: as light that comes up, or as before.
+/// Lets someone choose how the app shows what is done, as light that comes up or as before, and how clear its glass is.
 struct LookPage: View {
     @Environment(AppModel.self) private var model
     @Environment(\.corners) private var corners
@@ -20,11 +20,12 @@ struct LookPage: View {
                     .foregroundStyle(Palette.soft)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 18)
+                GlassChoice().padding(.top, 6)
             }
             .padding(16)
         }
         .background(Palette.page.ignoresSafeArea())
-        .navigationTitle("Light")
+        .navigationTitle("Light and glass")
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.selection, trigger: model.data.look)
     }

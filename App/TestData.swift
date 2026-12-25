@@ -86,6 +86,8 @@ extension TestSupport {
         }
 
         if arguments.contains("-classic") { data.look = .classic }
+        // "-glass 1" starts with dark glass, "-glass -1" with clear glass.
+        if let place = arguments.firstIndex(of: "-glass"), let level = arguments.dropFirst(place + 1).first.flatMap(Double.init) { data.glass = level }
         // Three short tasks with four seconds between them, to see all of a routine.
         if arguments.contains("-short") {
             data.tasks = [RoutineTask(name: "Make the bed", symbol: "bed.double.fill", minutes: 1), RoutineTask(name: "Stretch", symbol: "figure.flexibility", minutes: 1),

@@ -530,7 +530,7 @@ struct GlassIconButton: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
+        .onGlass(in: .circle)
         .accessibilityLabel(title)
     }
 }
