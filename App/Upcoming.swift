@@ -50,7 +50,7 @@ struct UpcomingFolder: View {
                         HStack(spacing: 8) { name; tag }
                         VStack(alignment: .leading, spacing: 4) { name; tag }
                     }
-                    Text(detail).font(.subheadline).foregroundStyle(Palette.soft).contentTransition(.numericText())
+                    Text(detail).font(.subheadline).foregroundStyle(Palette.soft).contentTransition(.numericText()).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 4)
                 // Above the ticks of the rows.
