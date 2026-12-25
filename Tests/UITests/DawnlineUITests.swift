@@ -2537,6 +2537,33 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(plain.exists)
     }
 
+    /// The only one is ticked. Filmed: the tap has to count at once, and the row leaves with its tick on.
+    func testMotionOfTickingAQuickTask() {
+        launch("-quickPage", "-dark", "-corners", "round", "-motion")
+        XCTAssertTrue(nothingRuns.waitForExistence(timeout: 10))
+        // Tapped twice in a hurry: still only one.
+        app.buttons["quick 5"].doubleTap()
+        let rows = app.buttons.matching(NSPredicate(format: "identifier == 'quick 5 min timer'"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 2.5)
+        XCTAssertEqual(rows.count, 1)
+        done("5 min timer").tap()
+        XCTAssertTrue(nothingRuns.waitForExistence(timeout: 3))
+        XCTAssertFalse(rows.firstMatch.exists)
+        Thread.sleep(forTimeInterval: 1.5)
+        // One of two, while its buttons are open.
+        app.buttons["quick 5"].tap()
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons["quick 10"].tap()
+        XCTAssertTrue(quick("10 min timer").waitForExistence(timeout: 5))
+        rows.firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        done("5 min timer").tap()
+        XCTAssertTrue(rows.firstMatch.waitForNonExistence(timeout: 3))
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertTrue(quick("10 min timer").exists)
+    }
+
     func testQuickTasksInOtherLooks() {
         launch("-quickPage", "-timers", "-dark", "-corners", "round")
         XCTAssertTrue(quick("Call Mia back").waitForExistence(timeout: 10))
@@ -2557,8 +2584,8 @@ final class DawnlineUITests: XCTestCase {
         launch("-quickPage", "-ending", "-dark", "-motion")
         let pizza = quick("Turn the pizza")
         XCTAssertTrue(pizza.waitForExistence(timeout: 10))
-        for _ in 0..<40 where pizza.value as? String != "Time is up" { Thread.sleep(forTimeInterval: 0.4) }
-        XCTAssertEqual(pizza.value as? String, "Time is up")
+        let isUp = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Time is up'"), object: pizza)
+        XCTAssertEqual(XCTWaiter.wait(for: [isUp], timeout: 40), .completed)
         shot("Q8 time is up")
         XCTAssertTrue(pizza.waitForNonExistence(timeout: 15))
         XCTAssertTrue(nothingRuns.waitForExistence(timeout: 5))
@@ -2604,7 +2631,8 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["Edit Take out the laundry"].tap()
         typeName(" now")
         app.buttons["save"].tap()
-        let renamed = quick("Take out the laundry now")
+        // Wherever the tap put the cursor in the name.
+        let renamed = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'quick ' AND label CONTAINS 'now' AND label CONTAINS 'laundry'")).firstMatch
         XCTAssertTrue(renamed.waitForExistence(timeout: 5))
         XCTAssertTrue((renamed.value as? String ?? "").hasPrefix("29:"), "\(renamed.value ?? "")")
     }
