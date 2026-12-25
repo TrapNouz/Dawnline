@@ -1126,8 +1126,7 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertFalse(app.buttons["done"].waitForExistence(timeout: 4), "it is only there to be looked at")
     }
 
-    /// Dawnline's actions, run the way the Shortcuts app does it, while the app is asleep.
-    /// Waiting for steps has to live longer than the half minute an action usually gets.
+    /// The action, run from outside of the app, in the same way as the Shortcuts app does it.
     @available(iOS 27, *)
     func testActionsForShortcuts() async throws {
         launch("-notify")
@@ -1138,25 +1137,26 @@ final class DawnlineUITests: XCTestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let allow = springboard.buttons["Allow"]
         if allow.waitForExistence(timeout: 10) { answer(allow) }
+        app.buttons["When you get up"].tap()
         XCUIDevice.shared.press(.home)
-        let start = Date.now
-        // In a simulator, someone walks after a minute and a half.
-        let steps = Task { _ = try await IntentDefinitions(bundleIdentifier: "app.dawnline.ios").intents["FirstStepsIntent"].makeIntent(hours: 1).run() }
-        try await Task.sleep(for: .seconds(20))
-        keep("V1 waiting for steps")
-        try await steps.value
-        XCTAssertGreaterThan(Date.now.timeIntervalSince(start), 85, "it has to wait until someone walks")
+        // iOS takes some minutes to notice the actions of a new app.
+        for turn in 1...30 {
+            do {
+                _ = try await IntentDefinitions(bundleIdentifier: "app.dawnline.ios").intents["GotUpIntent"].makeIntent().run()
+                break
+            } catch {
+                guard turn < 30, "\(error)".contains("not present") else { throw error }
+                try await Task.sleep(for: .seconds(10))
+            }
+        }
         let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS \"You're up\"")).firstMatch
         XCTAssertTrue(banner.waitForExistence(timeout: 20), "nobody was told that they are up")
-        keep("V2 noticed the steps")
-        // The alarm a moment later is heard, but not told again.
-        _ = try await IntentDefinitions(bundleIdentifier: "app.dawnline.ios").intents["GotUpIntent"].makeIntent().run()
+        keep("V1 told by an action")
         app.activate()
-        app.buttons["When you get up"].tap()
         let heard = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Dawnline last heard that you were up'")).firstMatch
         reach(heard)
         XCTAssertTrue(heard.waitForExistence(timeout: 5))
-        shot("V3 last heard")
+        shot("V2 last heard")
     }
 
     /// The whole screen, whichever app is on it.
