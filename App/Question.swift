@@ -57,6 +57,7 @@ private struct Asks<Answers: View>: ViewModifier {
 struct QuestionLayer: View {
     @Environment(\.corners) private var corners
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     let question: Question?
 
     var body: some View {
@@ -74,8 +75,24 @@ struct QuestionLayer: View {
         .ignoresSafeArea()
     }
 
+    @ViewBuilder private func page(_ question: Question, button: CGRect, size: CGSize) -> some View {
+        if typeSize.isAccessibilitySize {
+            // Very large text takes the middle of the screen, and scrolls when that is not enough.
+            ViewThatFits(in: .vertical) {
+                card(question)
+                ScrollView { card(question) }
+            }
+            .frame(width: max(0, size.width - 32))
+            .padding(.vertical, 64)
+            .frame(width: size.width, height: size.height)
+            .transition(.opacity)
+        } else {
+            beside(button, question, size: size)
+        }
+    }
+
     /// The card under its button, or above it when that is far down. It grows out of the button and goes back into it.
-    private func page(_ question: Question, button: CGRect, size: CGSize) -> some View {
+    private func beside(_ button: CGRect, _ question: Question, size: CGSize) -> some View {
         let width = min(300, size.width - 32), left = min(max(16, button.midX - width / 2), size.width - 16 - width), isBelow = button.midY < size.height * 0.55
         let edge = isBelow ? button.maxY + 10 : button.minY - 10
         return card(question)
@@ -89,7 +106,7 @@ struct QuestionLayer: View {
     private func card(_ question: Question) -> some View {
         let shape = CornerShape(corners.card()), isDark = question.scheme == .dark
         return VStack(spacing: 8) {
-            Text(question.title).font(.headline).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
+            Text(question.title).font(.headline).foregroundStyle(Palette.ink).lineLimit(4).accessibilityAddTraits(.isHeader)
             if let note = question.note { Text(note).font(.subheadline).foregroundStyle(Palette.soft) }
             VStack(spacing: 8) { question.answers.buttonStyle(AnswerStyle()) }.padding(.top, 6)
         }
