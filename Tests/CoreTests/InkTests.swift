@@ -17,6 +17,9 @@ import Testing
             }
         }
         #expect(abs(InkSurface(level: 0.5).y(at: 100, width: 440, height: 956) - 478) < 0.01)
+        // With a brim it stops there, and no wave gets over it.
+        for x in stride(from: 0.0, through: 440, by: 11) { #expect(InkSurface(level: 1, swell: 30, seconds: 2).y(at: x, width: 440, height: 956, brim: 64) >= 64) }
+        #expect(InkSurface(level: 1).y(at: 0, width: 440, height: 956, brim: 64) == 64)
         // On a small picture everything is as small as the picture.
         #expect(abs(InkSurface(level: 0, swell: 10, seconds: 4).y(at: 11, width: 110, height: 239) - InkSurface(level: 0, swell: 10, seconds: 4).y(at: 44, width: 440, height: 956) / 4) < 0.01)
     }
@@ -68,6 +71,10 @@ import Testing
         #expect(motion.pose(at: at(0)).surface.level == 0)
         motion.follow(run, at: at(0))
         #expect(motion.pose(at: at(0)).here == 0 && motion.pose(at: at(0.5)).here == 1)
+        // The button turns into a line first, and that falls down.
+        #expect(motion.pose(at: at(0)).fall == .init(flat: 0, drop: 0) && motion.pose(at: at(0.35)).fall?.flat == 1 && motion.pose(at: at(0.35)).fall?.drop == 0)
+        #expect(motion.pose(at: at(0.65)).fall!.drop > 0.9 && motion.pose(at: at(0.67)).fall == nil && motion.pose(at: at(0.67)).surface.swell > 20)
+        #expect(motion.pose(at: at(0.4)).words == 0 && motion.pose(at: at(0.9)).words == 1)
         run.markDone(run.current.id, at: at(100))
         var done = motion, left = motion
         done.follow(nil, isDone: true, at: at(100))

@@ -108,6 +108,10 @@ final class AppModel {
     @ObservationIgnored var todoScroll = 0.0
     /// Where the badge of a finished routine is on the screen. The last sun lands in it.
     @ObservationIgnored var badgeSpot: Spot?
+    /// Where the button that starts the routine is, for Ink: it turns into a line there.
+    @ObservationIgnored var startFrame: CGRect?
+    /// The ink of a running task stands higher than the tab bar.
+    var isBarWet = false
     /// Ticked or unticked a moment ago, and still in their old place. With the dawn look they then go to the light, or back into the night.
     private(set) var settling: [UUID: Date] = [:]
     /// On their way from one side of the line to the other, each as a card of its own.

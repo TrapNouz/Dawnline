@@ -131,20 +131,22 @@ private struct FlyingCard: View {
 /// Drawn by hand, because the lid of the system's symbol does not open.
 struct BinIcon: View {
     var isOpen = false
+    /// Only its outline, as thin as everything in Ink.
+    private var isInk: Bool { Appearance.shared.isInk }
 
     var body: some View {
         VStack(spacing: 2) {
             VStack(spacing: 0) {
-                UnevenRoundedRectangle(topLeadingRadius: 2.5, topTrailingRadius: 2.5).frame(width: 7, height: 2.5)
-                Capsule().frame(width: 20, height: 3)
+                UnevenRoundedRectangle(topLeadingRadius: 2.5, topTrailingRadius: 2.5).frame(width: 7, height: isInk ? 1.6 : 2.5)
+                Capsule().frame(width: 20, height: isInk ? 1.6 : 3)
             }
             .rotationEffect(.degrees(isOpen ? 38 : 0), anchor: .bottomTrailing)
             .offset(x: isOpen ? 2 : 0, y: isOpen ? -3 : 0)
-            BinBody()
+            ZStack { if isInk { BinBody().stroke(Palette.ink, lineWidth: 1.5) } else { BinBody() } }
                 .frame(width: 17, height: 17)
                 .overlay {
-                    HStack(spacing: 2.6) { ForEach(0..<3, id: \.self) { _ in Capsule().frame(width: 1.5, height: 9) } }
-                        .foregroundStyle(Palette.page)
+                    HStack(spacing: 2.6) { ForEach(0..<(isInk ? 2 : 3), id: \.self) { _ in Capsule().frame(width: 1.5, height: 9) } }
+                        .foregroundStyle(isInk ? Palette.ink : Palette.page)
                 }
         }
         .foregroundStyle(Palette.ink)
@@ -181,7 +183,8 @@ struct BinButton: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .onGlass(in: .circle)
+        // In Ink it is only the bin itself.
+        .modifier(BinGround())
         .opensPage("bin", radius: 26)
         .keyframeAnimator(initialValue: 1.0, trigger: trash.landings) { bin, squeeze in
             bin.scaleEffect(x: 2 - squeeze, y: squeeze, anchor: .bottom)
@@ -202,6 +205,10 @@ struct BinButton: View {
         .accessibilityIdentifier("bin")
         .sensoryFeedback(.impact(weight: .medium), trigger: trash.landings)
     }
+}
+
+private struct BinGround: ViewModifier {
+    func body(content: Content) -> some View { if Appearance.shared.isInk { content } else { content.onGlass(in: .circle) } }
 }
 
 // MARK: What is in the bin

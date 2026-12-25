@@ -18,11 +18,13 @@ public struct InkSurface: Equatable, Sendable {
     /// Room below the screen for an empty one and above it for a full one, so that no wave shows then.
     static let room = 14.0
 
-    /// The height of the surface, counted from the top.
-    public func y(at x: Double, width: Double, height: Double) -> Double {
-        let size = max(0.01, width / 440), place = x / size, room = Self.room * size
+    /// The height of the surface, counted from the top. `brim` is how high it gets when it is full. Without one it covers all of the page.
+    public func y(at x: Double, width: Double, height: Double, brim: Double? = nil) -> Double {
+        let size = max(0.01, width / 440), place = x / size, room = Self.room * size, top = brim ?? -room
         let wave = 0.62 * sin(place * 0.0165 + seconds * 2.3) + 0.38 * sin(place * 0.031 - seconds * 3.3)
-        return height + room - (height + 2 * room) * min(1, max(0, level)) + size * swell * wave
+        let still = height + room + (top - height - room) * min(1, max(0, level))
+        // At the brim the waves are cut off, so that they never reach the clock of the iPhone.
+        return max(brim ?? -.infinity, still + size * swell * wave)
     }
 }
 
@@ -36,12 +38,20 @@ public struct InkMotion: Equatable, Sendable {
         public var words = 1.0, name = 0.0
         /// Everything on the page comes and goes with this.
         public var here = 1.0
+        /// Right after the start: how much the button has turned into a line, and how far that has fallen. Nil once it has landed.
+        public var fall: Fall?
+
+        public struct Fall: Equatable, Sendable {
+            public let flat: Double, drop: Double
+        }
     }
 
     private enum Move: Equatable, Sendable { case starts, done, flows, ends(isDone: Bool) }
 
     /// Filling up, drawing the tick, showing it, and going over to what comes then, in seconds.
     static let fill = 0.7, tick = 0.42, show = 1.45, flow = 0.6
+    /// When the line that was the button has fallen all the way down.
+    static let land = 0.66
     /// How high the waves are while nothing special happens, and while it is paused.
     static let calm = 3.4, still = 1.2
     /// How long after something happened its last wave is gone.
@@ -116,8 +126,11 @@ public struct InkMotion: Equatable, Sendable {
         func splash(_ size: Double, _ calm: Double) -> Double { size * exp(-max(0, time) * calm) }
         switch move {
         case .starts:
-            pose.surface.swell += splash(24, 2.4)
-            pose.here = Self.ease(time / 0.45)
+            // The line lands, and that makes the first waves.
+            pose.surface.swell = time < Self.land ? 0 : pose.surface.swell + 24 * exp(-(time - Self.land) * 2.4)
+            pose.here = Self.ease(time / 0.24)
+            pose.words = Self.ease((time - 0.42) / 0.45)
+            if time < Self.land { pose.fall = Pose.Fall(flat: Self.ease((time - 0.02) / 0.32), drop: pow(min(1, max(0, (time - 0.36) / (Self.land - 0.36))), 2)) }
         case .flows:
             pose.surface.level = from + (level - from) * Self.ease(time / Self.flow)
             pose.surface.swell += splash(isPaused ? 5 : 12, 2.4)

@@ -140,6 +140,8 @@ struct RootView: View {
     }
 
     private func barScheme(isDawn: Bool) -> ColorScheme {
+        // In Ink the bar turns over together with the ink behind it.
+        if model.usesInk(typeSize), model.page == .routine, model.isRunning, model.isBarWet { return scheme == .dark ? .light : .dark }
         guard isDawn else { return scheme }
         switch model.page {
         case .routine: return standsOnRun ? (model.isEveningRun ? .dark : .light) : model.routineScheme ?? scheme
@@ -175,7 +177,7 @@ struct RootView: View {
             // While a card is open, its strip of tasks lies here instead.
             BottomBar().opacity(model.openTask == nil ? 1 : 0).background {
                 // The page fades out behind the bar, so that no half letters stick out beside it. A running routine has none there.
-                if !isDawn || model.page != .routine || !model.isRunning {
+                if !(isDawn || model.usesInk(typeSize)) || model.page != .routine || !model.isRunning {
                     let ground = barGround(isDawn: isDawn)
                     LinearGradient(stops: [.init(color: ground.opacity(0), location: 0), .init(color: ground.opacity(0.9), location: 0.5), .init(color: ground, location: 1)], startPoint: .top, endPoint: .bottom)
                         .padding(.top, -26)

@@ -17,9 +17,9 @@ struct RoutineScreen: View {
     /// One page all along. Only what is on it changes, so the sky stays and the sun can glide.
     /// With the dawn look, the running routine lies over it: night falls on this page, and lets it go again.
     var body: some View {
-        let isDawn = model.usesDawn(typeSize), isCovered = isDawn && model.isRunning
+        let isDawn = model.usesDawn(typeSize), isInk = model.usesInk(typeSize), isCovered = (isDawn || isInk) && model.isRunning
         ZStack {
-            page(model.run, going: isDawn ? nil : going, isCovered: isCovered)
+            page(model.run, going: isDawn || isInk ? nil : going, isCovered: isCovered)
                 .environment(\.colorScheme, isDawn ? model.routineScheme ?? scheme : scheme)
                 .accessibilityHidden(isCovered)
                 .allowsHitTesting(!isCovered)
@@ -27,6 +27,7 @@ struct RoutineScreen: View {
                 if isVeiled { DawnColors.veil.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
                 DawnRunPage(run: going, isDone: model.isLastDone, isEvening: model.isEveningRun)
             }
+            if isInk { InkRunPage(run: going, isDone: model.isLastDone) }
         }
         .background { if isDawn { DrawingWarmUp() } }
         .onChange(of: model.run, initial: true) { _, run in if !model.isRunning { below = run } }
@@ -46,8 +47,9 @@ struct RoutineScreen: View {
             }
             .covered(isCovered)
         } line: {
-            RoutineHorizon(run: going, sky: model.sky, isFull: over != nil || run == nil && model.routineResult != nil, isCalm: reduceMotion || TestSupport.isCalm)
-                .background { if !isCovered { crystal(isUp: going == nil) } }
+            // Ink has no sky and no sun.
+            if !Appearance.shared.isInk { RoutineHorizon(run: going, sky: model.sky, isFull: over != nil || run == nil && model.routineResult != nil, isCalm: reduceMotion || TestSupport.isCalm)
+                .background { if !isCovered { crystal(isUp: going == nil) } } }
         } bottom: {
             ZStack(alignment: .top) {
                 if let going { RunBottom(run: going).transition(change) }
@@ -128,12 +130,12 @@ struct MorningPage<Top: View, Line: View, Bottom: View>: View {
             .scrollIndicators(.hidden)
             .coversStatusBar(isDeep: isDeep)
             .background {
-                VStack(spacing: 0) {
+                if Appearance.shared.isInk { Palette.page.ignoresSafeArea() } else { VStack(spacing: 0) {
                     SkyView(phase: phase)
                         .overlay { LinearGradient(stops: DawnColors.deepSky, startPoint: .top, endPoint: .bottom).opacity(isDeep ? 1 : 0) }
                     Palette.ground.frame(height: geo.size.height * 0.2)
                 }
-                .ignoresSafeArea()
+                .ignoresSafeArea() }
             }
         }
         // The keyboard belongs to the editor on top; this page stays as it is behind it.
@@ -145,9 +147,12 @@ struct BigNumber: View {
     let text: String
     var size: CGFloat = 112
     var countsDown = true
+    /// Ink writes its numbers thinner and larger.
+    private var isInk: Bool { Appearance.shared.isInk }
+
     var body: some View {
         Text(text)
-            .font(.system(size: size, weight: .light))
+            .font(.system(size: isInk && size == 112 ? 126 : size, weight: isInk ? .thin : .light))
             .monospacedDigit()
             // Letters need more room between them than large numbers.
             .tracking(size < 80 ? -1.2 : -3)
@@ -483,6 +488,10 @@ private struct StartTop: View {
     private var result: RoutineResult? { model.routineResult }
 
     var body: some View {
+        if Appearance.shared.isInk { InkStartTop(title: title, summary: summary) } else { usual }
+    }
+
+    private var usual: some View {
         VStack(spacing: 6) {
             HStack {
                 if model.data.usesProfiles { ProfileMenu().transition(.pop(reduceMotion)) }
@@ -556,6 +565,8 @@ private struct StartBottom: View {
                         .buttonStyle(MorphButtonStyle(kind: isDone ? .tonal : .main))
                         // The strongest thing on the page. It steps back while a card is open, or its ends would stick out beside it.
                         .opacity(model.openTask == nil ? 1 : 0.3)
+                        // In Ink this button becomes the line that falls down.
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.startFrame = $0 }
                         .accessibilityIdentifier("start")
                         .transition(.swap(reduceMotion))
                 }

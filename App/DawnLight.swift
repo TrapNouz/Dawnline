@@ -308,6 +308,9 @@ extension AppModel {
     /// With very large text the pages scroll, and stay as they were.
     func usesDawn(_ typeSize: DynamicTypeSize) -> Bool { data.look == .dawn && !typeSize.isAccessibilitySize }
 
+    /// The running task of Ink fills the screen, so it has no room to scroll either.
+    func usesInk(_ typeSize: DynamicTypeSize) -> Bool { data.look == .ink && !typeSize.isAccessibilitySize }
+
     /// `scheme` is that of the phone.
     func land(_ scheme: ColorScheme) -> DawnGround { scheme == .light ? .day : dayPart == .evening ? .lamp : .soft }
 
