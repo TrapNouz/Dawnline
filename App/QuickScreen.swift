@@ -15,10 +15,7 @@ struct QuickScreen: View {
             VStack(alignment: .leading, spacing: 26) {
                 // The round button is where the to-do page has its own.
                 HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Quick").font(.largeTitle.weight(.bold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
-                        Text("Gone when the time is up").foregroundStyle(Palette.soft)
-                    }
+                    PageTitle(title: "Quick", note: Text("Gone when the time is up"))
                     .padding(.leading, 16)
                     .padding(.top, 12)
                     Spacer(minLength: 8)
@@ -39,7 +36,9 @@ struct QuickScreen: View {
                 if tasks.isEmpty { nothing } else {
                     VStack(alignment: .leading, spacing: 10) {
                         PartTitle("Running", symbol: QuickTask.symbol, tint: .orange, id: "quick", count: tasks.count)
-                        ForEach(tasks) { QuickRow(task: $0).transition(.settle(reduceMotion)) }
+                        ForEach(tasks) { task in
+                            Group { if Appearance.shared.isInk { InkQuickRow(task: task) } else { QuickRow(task: task) } }.transition(.settle(reduceMotion))
+                        }
                     }
                     .transition(.settle(reduceMotion))
                 }
@@ -78,6 +77,127 @@ struct QuickScreen: View {
     }
 }
 
+/// A quick task in Ink. The line below it is its time, and gets shorter until that is up.
+private struct InkQuickRow: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let task: QuickTask
+
+    var body: some View {
+        // Once a second, right when its clock changes.
+        TimelineView(.periodic(from: task.start, by: 1)) { time in row(at: time.date) }
+            .background(Palette.page)
+            .contextMenu {
+                Button("Edit", systemImage: "pencil") { model.sheet = .editQuick(task) }
+                Button("Stop", systemImage: "trash", role: .destructive) { model.removeQuick(task.id) }
+            }
+            .opensPage(task.id.uuidString, fill: Palette.page)
+    }
+
+    private func row(at now: Date) -> some View {
+        let isOver = task.isOver(at: now), isDone = model.quickDone.contains(task.id), isOpen = (model.openQuick == task.id || isOver) && !isDone, left = task.remaining(at: now)
+        return VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Button { model.finishQuick(task.id) } label: { TickMark(on: isDone).frame(width: 52, height: 56).contentShape(.rect) }
+                    .buttonStyle(.press(0.8))
+                    .accessibilityLabel("Mark \(task.name) done")
+                Button {
+                    withAnimation(.spring(duration: 0.45, bounce: 0.18)) { model.openQuick = model.openQuick == task.id ? nil : task.id }
+                } label: {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            PennedName(name: task.name, isDone: isDone).font(.body.weight(.medium)).lineLimit(3)
+                            if isOver { Text("Time is up").font(.subheadline).foregroundStyle(Palette.soft) }
+                        }
+                        .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                        if task.rings(after: now).count > 1 { Image(systemName: "bell").font(.footnote).foregroundStyle(Palette.soft).accessibilityLabel("Reminds on the way") }
+                        Text(QuickTask.clock(left)).font(.system(size: 34, weight: .thin)).monospacedDigit().foregroundStyle(isDone ? Palette.quietInk : Palette.ink).lineLimit(1).minimumScaleFactor(0.5).layoutPriority(1)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 62)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.press(0.98))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(task.name)
+                .accessibilityValue(isOver ? "Time is up" : "\(QuickTask.clock(left)) left, \(isOpen ? "open" : "closed")")
+                .accessibilityHint(isOpen ? "Hides its buttons" : "Shows its buttons")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("quick \(task.name)")
+            }
+            .padding(.trailing, 14)
+            .background(Palette.page)
+            .zIndex(1)
+            if isOpen { QuickChoices(task: task, isOver: isOver).transition(.unfold(0, reduceMotion: reduceMotion)) }
+            line(isDone ? 0 : task.part(at: now), isDone: isDone)
+        }
+        .animation(.spring(duration: 0.45, bounce: 0.18), value: isOver)
+        .sensoryFeedback(.warning, trigger: isOver) { _, over in over }
+        .sensoryFeedback(.success, trigger: isDone) { _, done in done }
+    }
+
+    private func line(_ part: Double, isDone: Bool) -> some View {
+        Palette.hairline.frame(height: 2).overlay(alignment: .leading) {
+            Palette.ink.scaleEffect(x: part, anchor: .leading).animation(isDone ? .easeInOut(duration: 0.24) : .linear(duration: 1), value: part)
+        }
+        .padding(.horizontal, 14)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A length to tap, as one large number. Without one it is for all the others.
+private struct InkLength: View {
+    let minutes: Int?
+
+    var body: some View {
+        VStack(spacing: 2) {
+            ZStack {
+                if let minutes { Text("\(minutes)").font(.system(size: 50, weight: .thin)).monospacedDigit().tracking(-1.5) } else { Image(systemName: "ellipsis").font(.system(size: 24, weight: .light)) }
+            }
+            .frame(height: 54)
+            Text(minutes == nil ? "More" : "min").font(.footnote.weight(.medium)).foregroundStyle(Palette.soft)
+        }
+        .foregroundStyle(Palette.ink)
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .frame(maxWidth: .infinity)
+        .contentShape(.rect)
+    }
+}
+
+/// More time for a quick task, or everything about it.
+private struct QuickChoices: View {
+    @Environment(AppModel.self) private var model
+    let task: QuickTask
+    let isOver: Bool
+
+    /// Below the name and in line with it, where there is room for that.
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { choices }.padding(.leading, Appearance.shared.isInk ? 38 : 58)
+            HStack(spacing: 8) { choices }
+            VStack(alignment: .leading, spacing: 0) { choices }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 9)
+    }
+
+    @ViewBuilder private var choices: some View {
+        ForEach([1, 5], id: \.self) { minutes in
+            Button { withAnimation(.spring(duration: 0.45, bounce: 0.18)) { model.extendQuick(task.id, byMinutes: minutes) } } label: { CardChip(title: "\(minutes) min", symbol: "plus") }
+                .buttonStyle(.press(0.95))
+                .accessibilityLabel(minutes == 1 ? "One more minute" : "\(minutes) more minutes")
+                .accessibilityIdentifier("more \(minutes) \(task.name)")
+        }
+        if !isOver {
+            Button { model.sheet = .editQuick(task) } label: { CardChip(title: "Edit", symbol: "pencil") }
+                .buttonStyle(.press(0.95))
+                .accessibilityLabel("Edit \(task.name)")
+        }
+    }
+}
+
 /// What it is, if that matters, and one tap on a time. That starts it.
 private struct QuickStarter: View {
     @Environment(AppModel.self) private var model
@@ -88,6 +208,27 @@ private struct QuickStarter: View {
     @FocusState private var isTyping: Bool
 
     var body: some View {
+        if Appearance.shared.isInk { inInk } else { usual }
+    }
+
+    /// A line to write on, and large numbers to tap.
+    private var inInk: some View {
+        VStack(spacing: 18) {
+            TextField("What is it?", text: $name)
+                .font(.title2.weight(.medium))
+                .foregroundStyle(Palette.ink)
+                .focused($isTyping)
+                .submitLabel(.done)
+                .frame(minHeight: 44)
+                .overlay(alignment: .bottom) { Palette.ink.frame(height: 1.2).opacity(isTyping || !name.isEmpty ? 1 : 0.32).animation(.smooth(duration: 0.25), value: isTyping) }
+                .accessibilityIdentifier("quickName")
+            lengths
+        }
+        .padding(.horizontal, 14)
+        .sensoryFeedback(.success, trigger: started)
+    }
+
+    private var usual: some View {
         VStack(spacing: 6) {
             HStack(spacing: 14) {
                 Badge(symbol: IconCatalog.match(name) ?? QuickTask.symbol, fill: Tint.orange.fill, ink: Tint.orange.ink)
@@ -121,7 +262,7 @@ private struct QuickStarter: View {
 
     @ViewBuilder private var buttons: some View {
         ForEach(QuickTask.lengths, id: \.self) { minutes in
-            Button { start(minutes) } label: { CardChip(title: "\(minutes) min", fills: true) }
+            Button { start(minutes) } label: { if Appearance.shared.isInk { InkLength(minutes: minutes) } else { CardChip(title: "\(minutes) min", fills: true) } }
                 .buttonStyle(.press(0.93))
                 .accessibilityLabel("Start \(minutes) minutes")
                 .accessibilityIdentifier("quick \(minutes)")
@@ -130,7 +271,9 @@ private struct QuickStarter: View {
             isTyping = false
             model.sheet = .newQuick(name: name)
             name = ""
-        } label: { CardChip(title: "More", fills: true, isQuiet: true, page: "newQuick more") }
+        } label: {
+            if Appearance.shared.isInk { InkLength(minutes: nil).background { Color.clear.opensPage("newQuick more", radius: 20) } } else { CardChip(title: "More", fills: true, isQuiet: true, page: "newQuick more") }
+        }
             .buttonStyle(.press(0.93))
             .accessibilityLabel("More choices")
             .accessibilityIdentifier("quickMore")
@@ -188,7 +331,7 @@ private struct QuickRow: View {
             // Its buttons come out from behind this.
             .background(Palette.card(Palette.tile, on: ground))
             .zIndex(1)
-            if isOpen { buttons(isOver: isOver).transition(.unfold(0, reduceMotion: reduceMotion)) }
+            if isOpen { QuickChoices(task: task, isOver: isOver).transition(.unfold(0, reduceMotion: reduceMotion)) }
         }
         .animation(.spring(duration: 0.45, bounce: 0.18), value: isOver)
         .sensoryFeedback(.warning, trigger: isOver) { _, over in over }
@@ -225,34 +368,6 @@ private struct QuickRow: View {
 
     private func clock(_ left: TimeInterval, isLast: Bool) -> some View {
         Text(QuickTask.clock(left)).font(.title3.weight(.medium)).monospacedDigit().foregroundStyle(isLast ? Tint.orange.ink : Palette.ink).lineLimit(1)
-    }
-
-    /// Below the name and in line with it, where there is room for that.
-    private func buttons(isOver: Bool) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { choices(isOver: isOver) }.padding(.leading, 58)
-            HStack(spacing: 8) { choices(isOver: isOver) }
-            VStack(alignment: .leading, spacing: 0) { choices(isOver: isOver) }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14)
-        .padding(.bottom, 9)
-    }
-
-    @ViewBuilder private func choices(isOver: Bool) -> some View {
-        Group {
-            ForEach([1, 5], id: \.self) { minutes in
-                Button { withAnimation(.spring(duration: 0.45, bounce: 0.18)) { model.extendQuick(task.id, byMinutes: minutes) } } label: { CardChip(title: "\(minutes) min", symbol: "plus") }
-                    .buttonStyle(.press(0.95))
-                    .accessibilityLabel(minutes == 1 ? "One more minute" : "\(minutes) more minutes")
-                    .accessibilityIdentifier("more \(minutes) \(task.name)")
-            }
-            if !isOver {
-                Button { model.sheet = .editQuick(task) } label: { CardChip(title: "Edit", symbol: "pencil") }
-                    .buttonStyle(.press(0.95))
-                    .accessibilityLabel("Edit \(task.name)")
-            }
-        }
     }
 }
 

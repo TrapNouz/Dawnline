@@ -51,7 +51,11 @@ struct JourneyScreen: View {
             .background(alignment: .top) {
                 ZStack(alignment: .top) {
                     // Starts anew for every stage, so each one comes flying in. The new sky lies under the old one, which fades away.
-                    CometSky(stage: shown, journey: journey, isCalm: reduceMotion || TestSupport.isCalm)
+                    Group {
+                        if Appearance.shared.isInk { InkComet(stage: shown, isCalm: reduceMotion || TestSupport.isCalm) } else {
+                            CometSky(stage: shown, journey: journey, isCalm: reduceMotion || TestSupport.isCalm)
+                        }
+                    }
                         .frame(height: CometScene.height * scale)
                         .id(looks)
                         .zIndex(Double(-looks))
@@ -159,6 +163,7 @@ struct JourneyScreen: View {
                     let isReached = stage <= journey.stage
                     Button { look(at: stage) } label: {
                         StagePicture(stage: stage)
+                            .grayscale(Appearance.shared.isInk ? 1 : 0)
                             .opacity(isReached ? 1 : 0.45)
                             .padding(4)
                             .overlay { Circle().strokeBorder(Palette.line, lineWidth: 2.6).opacity(stage == shown ? 1 : 0) }
