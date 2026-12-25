@@ -90,8 +90,10 @@ final class DawnlineUITests: XCTestCase {
         toggle(identifier).tap()
         let isDone = NSPredicate(format: "value == %@", value)
         if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: isDone, object: toggle(identifier))], timeout: 3) == .completed { return }
-        XCTContext.runActivity(named: "The first tap on \(identifier) was lost") { _ in toggle(identifier).tap() }
-        XCTAssertEqual(toggle(identifier).value as? String, value, "\(identifier) does not switch")
+        // On a busy Mac the test tool can be seconds behind what is on the screen. A second tap would then turn it back.
+        if toggle(identifier).value as? String != value { XCTContext.runActivity(named: "The first tap on \(identifier) was lost") { _ in toggle(identifier).tap() } }
+        let isLate = XCTNSPredicateExpectation(predicate: isDone, object: toggle(identifier))
+        XCTAssertEqual(XCTWaiter.wait(for: [isLate], timeout: 10), .completed, "\(identifier) does not switch")
     }
 
     func testMorningFromStartToFinish() {
