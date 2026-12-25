@@ -92,6 +92,24 @@ Bottles can also be added outside the routine, from the start screen.
 - A profile can have its own start time. Copying tasks into a new profile makes them separate tasks.
 - In Obsidian's routine note a profile is a `##` heading with its name. A heading that is no profile stays the writer's own, and its tasks belong to the first one.
 
+**Hands-free**
+- A task can end by the sound it makes, so that nobody has to touch the phone with wet hands. Off for every task until someone switches it on, on its card.
+- Only sounds that iOS really knows (`SNClassifySoundRequest`, on the iPhone itself). Tried with public recordings: running water and vacuum cleaners are heard well. Brushing teeth is taken for a saw or a dog, so it is not offered.
+- Which task can be heard depends on its icon, not on its name, so it works in every language (`SoundSign`).
+- The rules are plain values in `Core/HandsFree.swift`: 30 seconds of sound in all before its end means anything, 45 seconds of quiet, then 15 seconds in which "Not yet" waits twice as long.
+- Between the two round buttons stands what is heard: listening, running, off, done in a few seconds.
+- The microphone runs only while such a task runs, also with the screen off, and music goes on. Each second of sound is looked at once and forgotten.
+- iOS opens the microphone only for an app that is on the screen. So it is open already in the cooldown right before such a task ("Ready to listen", nothing counts yet), and the iPhone can be locked on the way to the shower. When Dawnline sleeps anyway, the notification at the start of the task asks to open it.
+- After a pause or a phone call the quiet starts anew: whoever comes back is not done yet.
+- A task whose time ran out is still heard out during its cooldown, and then counts as done.
+
+**When you get up**
+- A notification that the routine is ready, as soon as someone is out of bed. Nothing of it is on before they set it up.
+- iOS lets an app sleep all night, and tells it about steps only about once an hour. So the signal comes from an automation in Apple's Shortcuts app: an alarm that is stopped, waking up, or an iPhone that leaves its charger. The action is "I'm up".
+- Since iOS 27 an action may go on for hours. "Wait for my first steps" runs a little before someone gets up, looks at the steps every ten seconds, and speaks up after 15 of them. It ends after the hours that were chosen, or when the routine was started. iOS shows meanwhile that it is waiting.
+- It is said once a morning (`Core/WakeUp.swift`): from 4 hours before to 6 hours after the start time, or between 3:00 and 14:00 without one. A second alarm counts again after ten minutes. Never when the routine was started or nothing is planned.
+- The page shows a small lock screen where the notification drops in, the steps to set it up, a way to try it, and when the last signal came.
+
 **App icon**
 - Dawn is the app's own: black, with the sun behind a line of frosted glass. White is the same without colour, and Steps are three steps up to the sun. All three are pictures.
 - The Rising switch was the app's own up to 2.0: steps from night to morning, with the last one switched on. It has four looks: dark, light, auto (follows the Home Screen) and glass. They are Icon Composer files, so iOS adds the glass, the clear and the tinted look itself. Each takes about 5 MB, so all the others are flat pictures.

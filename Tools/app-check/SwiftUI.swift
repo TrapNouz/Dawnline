@@ -27,7 +27,7 @@ public struct UnitPoint: Sendable { public init(x: CGFloat, y: CGFloat) {}; publ
 public enum ColorScheme { case light, dark }
 public struct Alignment { public static let top = Self(), bottom = Self(), leading = Self(), trailing = Self(), center = Self(), topLeading = Self(), bottomTrailing = Self(), bottomLeading = Self() }
 public enum HorizontalAlignment { case leading, center, trailing }
-public enum VerticalAlignment { case top, center, bottom }
+public enum VerticalAlignment { case top, center, bottom, firstTextBaseline }
 public struct Edge { public struct Set: OptionSet { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let horizontal = Self(rawValue: 1), vertical = Self(rawValue: 2), top = Self(rawValue: 4), bottom = Self(rawValue: 8), leading = Self(rawValue: 16), trailing = Self(rawValue: 32), all = Self(rawValue: 63) } }
 public struct Animation: Sendable {
     public static let smooth = Self(); public static func smooth(duration: Double = 0.5, extraBounce: Double = 0) -> Self { Self() }
@@ -336,7 +336,7 @@ public enum AccessibilityAdjustmentDirection { case increment, decrement }
 public enum VerticalEdge { case top, bottom }; public enum SafeAreaKind { case all, keyboard, container }; public struct RepeatBehavior { public static let enabled = Self() }; public enum SubmitLabel { case done, next, search }
 extension Text { public enum Case { case uppercase, lowercase } }
 extension EdgeInsets { public init(top: CGFloat, leading: CGFloat, bottom: CGFloat, trailing: CGFloat) { self.init(top: top, bottom: bottom) } }
-@MainActor public class UIApplication { public static let shared = UIApplication(); public var alternateIconName: String? { nil }; public func setAlternateIconName(_ s: String?) async throws {}; public static let openNotificationSettingsURLString = ""; public static let openSettingsURLString = ""; public var isProtectedDataAvailable: Bool { true }
+@MainActor public class UIApplication { public enum State { case active, inactive, background }; public var applicationState: State { .active }; public static let shared = UIApplication(); public var alternateIconName: String? { nil }; public func setAlternateIconName(_ s: String?) async throws {}; public static let openNotificationSettingsURLString = ""; public static let openSettingsURLString = ""; public var isProtectedDataAvailable: Bool { true }
     public func beginBackgroundTask(expirationHandler: (() -> Void)? = nil) -> UIBackgroundTaskIdentifier { .invalid }; public func endBackgroundTask(_ i: UIBackgroundTaskIdentifier) {} }
 public struct UIBackgroundTaskIdentifier: Equatable, Sendable { public static let invalid = Self() }
 public class UITraitCollection { public enum S { case dark, light }; public var userInterfaceStyle: S { .light } }
@@ -473,3 +473,5 @@ extension View { public func hidden() -> some View { AnyV() } }
 extension View { public func animation<V: View>(_ a: Animation?, @ViewBuilder body: (AnyV) -> V) -> some View { AnyV() } }
 extension ProcessInfo { public var isLowPowerModeEnabled: Bool { false } }
 extension View where Self: Equatable { public func equatable() -> some View { AnyV() } }
+public struct VariableColorEffect { public static let variableColor = Self(); public var iterative: Self { self } }
+extension View { public func symbolEffect(_ e: VariableColorEffect, isActive: Bool) -> some View { AnyV() } }

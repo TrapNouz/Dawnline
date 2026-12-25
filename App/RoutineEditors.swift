@@ -15,6 +15,7 @@ struct TaskEditor: View {
     @State private var bottleML = 500
     @State private var goal = 4
     @State private var weekdays: Set<Int>
+    @State private var isHandsFree: Bool
     /// Nil until it is chosen here.
     @State private var cooldown: Int?
     @State private var profile: UUID
@@ -28,6 +29,7 @@ struct TaskEditor: View {
         _icon = State(initialValue: AutoIcon(symbol: task?.symbol, name: task?.name ?? "", fallback: Self.fallback))
         _minutes = State(initialValue: task?.minutes ?? 10)
         _weekdays = State(initialValue: task?.weekdays ?? RoutineTask.everyDay)
+        _isHandsFree = State(initialValue: task?.isHandsFree ?? false)
         if case .water(let ml, let count)? = task?.kind {
             _isWater = State(initialValue: true)
             _bottleML = State(initialValue: ml)
@@ -96,8 +98,10 @@ struct TaskEditor: View {
                     StepRow(title: "Bottle size", value: "\(bottleML) ml", amount: $bottleML, range: 100...1500, step: 50).tile(0, of: 3).transition(.settle(reduceMotion))
                     StepRow(title: "Daily goal", value: goal == 1 ? "1 bottle" : "\(goal) bottles", amount: $goal, range: 1...12).tile(1, of: 3).transition(.settle(reduceMotion))
                 }
-                StepRow(title: "Time to finish", value: "\(minutes) min", amount: $minutes, range: 1...180).tile(isWater ? 2 : 0, of: isWater ? 3 : 1)
+                StepRow(title: "Time to finish", value: "\(minutes) min", amount: $minutes, range: 1...180).tile(isWater ? 2 : 0, of: isWater ? 3 : sign == nil ? 1 : 2)
+                if let sign { HandsFreeRow(sign: sign, isOn: $isHandsFree).tile(1, of: 2).transition(.settle(reduceMotion)) }
             }
+            .animation(.smooth(duration: 0.35), value: sign)
             Text(hint)
                 .font(.subheadline)
                 .foregroundStyle(Palette.soft)
@@ -106,6 +110,9 @@ struct TaskEditor: View {
             CooldownChips(seconds: Binding(get: { cooldownLength }, set: { cooldown = $0 })).padding(.top, 8)
         }
     }
+
+    /// Nil for a task that can't be heard.
+    private var sign: SoundSign? { isWater ? nil : SoundSign.of(icon.symbol) }
 
     private var cooldownLength: Int { cooldown ?? original.map { model.data.cooldown(after: $0) } ?? model.data.cooldownForNewTask(in: profile) ?? model.data.running.cooldown }
 
@@ -143,6 +150,7 @@ struct TaskEditor: View {
         // What someone chose in the list behind this page in the meantime counts as well.
         let known = original.flatMap { old in model.data.tasks.first { $0.id == old.id } }
         task.cooldown = cooldown ?? (known == nil ? model.data.cooldownForNewTask(in: profile) : known?.cooldown)
+        task.isHandsFree = isHandsFree && sign != nil
         model.saveTask(task)
         dismiss()
     }

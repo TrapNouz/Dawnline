@@ -71,3 +71,9 @@ extension XCTestCase { func add(_ a: XCTAttachment) {} }
 class NSPredicate { init(format: String, _ arguments: Any...) {} }
 class XCTNSPredicateExpectation: XCTestExpectation { init(predicate: NSPredicate, object: Any?) { super.init(description: "") } }
 struct XCUIKeyboardKey { var rawValue: String { "" }; static let delete = Self() }
+
+// Running the app's actions.
+struct IntentDefinitions: Sendable { init(bundleIdentifier: String) {}; var intents: Definitions { Definitions() }; struct Definitions: Sendable { subscript(_ name: String) -> AppIntentDefinition { AppIntentDefinition() } } }
+struct AppIntentDefinition: Sendable { var makeIntent: Maker { Maker() }; @dynamicCallable struct Maker: Sendable { func dynamicallyCall(withKeywordArguments values: KeyValuePairs<String, Any>) -> AnyAppIntent { AnyAppIntent() } } }
+struct AnyAppIntent { func run() async throws -> ResolvedIntentResult { ResolvedIntentResult() } }
+struct ResolvedIntentResult {}

@@ -184,6 +184,7 @@ final class AppModel {
         copy.earn(since: data, clock: .now, calendar: calendar)
         let news = fromReminders ? [] : copy.reminderChanges(since: data)
         data = copy
+        followSound()
         save()
         updateNotifications()
         if !fromVault { syncVaultSoon() }
@@ -202,6 +203,7 @@ final class AppModel {
     func tick() {
         unlock()
         guard !isLocked else { return }
+        defer { followSound() }
         let now = Date.now
         let day = calendar.startOfDay(for: now)
         if day != today { withAnimation(.smooth) { today = day } }
@@ -221,8 +223,8 @@ final class AppModel {
             withAnimation(.smooth(duration: 0.4)) { change { $0.removeDoneEntries(except: Set(leaving.keys)) } }
         }
         var copy = data
-        let hasNews = copy.refresh(now: now, calendar: calendar)
-        guard copy.answerMorning(at: now, calendar: calendar) || hasNews else { return }
+        let hasNews = copy.refresh(now: now, calendar: calendar), hasSeen = copy.sawWakeUp(at: now, calendar: calendar)
+        guard copy.answerMorning(at: now, calendar: calendar) || hasNews || hasSeen else { return }
         copy.earn(since: data, clock: .now, calendar: calendar)
         if copy.run?.index != data.run?.index || copy.run?.isResting != data.run?.isResting { lastStep = now }
         withAnimation(.smooth(duration: 0.5)) { data = copy }
@@ -293,6 +295,8 @@ final class AppModel {
 
     /// The app came to the front. Around the start time this starts the routine, if that is switched on.
     func opened() async {
+        // A phone call can take the microphone away, and only an app on the screen gets it back.
+        ear?.start()
         guard isJustOpened else { return }
         isJustOpened = false
         // A tapped notification or link arrives right after opening, and may want something else.
@@ -911,6 +915,122 @@ final class AppModel {
         beforeSleep { await self.syncVault() }
     }
 
+    // MARK: Hands-free
+
+    /// What is heard of a hands-free task. Nil while nothing is listened for.
+    struct Heard: Equatable {
+        let sign: SoundSign
+        let stage: HandsFree.Stage
+    }
+    private(set) var heard: Heard?
+    /// The microphone is off for the app in iOS Settings.
+    private(set) var isDeaf = Microphone.isBlocked
+    @ObservationIgnored private var handsFree: HandsFree?
+    @ObservationIgnored private var ear: (any Ear)?
+
+    @ObservationIgnored private var asksForMicrophone = false
+
+    func askForMicrophone() async {
+        guard !TestSupport.isOn, !asksForMicrophone else { return }
+        asksForMicrophone = true
+        let isAllowed = await Microphone.ask()
+        asksForMicrophone = false
+        withAnimation(.smooth) { isDeaf = !isAllowed }
+        followSound()
+    }
+
+    /// Listens while a task runs that someone made hands-free, and in the cooldown right before it. Not a moment longer.
+    private func followSound() {
+        // The switch can come along to a new iPhone from a backup. What was allowed on the old one does not.
+        if run?.toHear != nil, Microphone.isUnasked, UIApplication.shared.applicationState == .active { Task { await askForMicrophone() } }
+        let wanted = TestSupport.isOn || Microphone.isAllowed ? run?.toHear : nil, before = handsFree, wasOpen = ear != nil
+        if wanted?.task.id != handsFree?.task || wanted?.task.soundSign != handsFree?.sign {
+            handsFree = wanted.flatMap { HandsFree($0.task, isNow: $0.isNow, pace: TestSupport.isOn ? SampleEar.pace : .usual) }
+        } else if wanted?.isNow == true {
+            handsFree?.begin()
+        }
+        // While the routine is paused nobody listens, but what was heard before still counts after that.
+        let listens = handsFree != nil && run?.isPaused == false
+        guard handsFree != before || listens != wasOpen else { return }
+        if listens, !wasOpen {
+            handsFree?.goOn()
+            let report: @MainActor @Sendable ([String: Double]) -> Void = { [weak self] in self?.hear($0) }
+            ear = TestSupport.isOn ? SampleEar(after: wanted?.isNow == false ? run?.remaining(at: .now) ?? 0 : 0, report: report) : Microphone(report: report)
+            ear?.start()
+        } else if !listens {
+            ear?.stop()
+            ear = nil
+        }
+        withAnimation(.smooth(duration: 0.4)) { heard = listens ? handsFree.map { Heard(sign: $0.sign, stage: $0.stage) } : nil }
+        // What they say about the next task depends on whether anybody listens when it starts.
+        updateNotifications()
+    }
+
+    /// For the notifications: whether this app will be awake to hear a task.
+    private var hearing: NotificationPlan.Hearing {
+        guard Microphone.isAllowed else { return .never }
+        return if ear != nil, let handsFree { .ready(handsFree.task) } else { .asleep }
+    }
+
+    private func hear(_ sounds: [String: Double]) {
+        // With the screen off, nobody else moves the routine on.
+        tick()
+        // A last report can still be on its way when nobody listens any more.
+        guard ear != nil, var sound = handsFree else { return }
+        let isDone = sound.hear(sound.sign.isHeard(in: sounds), at: .now)
+        handsFree = sound
+        let new = Heard(sign: sound.sign, stage: sound.stage)
+        if new != heard { withAnimation(.smooth(duration: 0.4)) { heard = new } }
+        guard isDone else { return }
+        withAnimation(.smooth(duration: 0.5)) { finish(sound.task) }
+        guard let notice = data.heardNotice(for: sound.task, at: .now), !TestSupport.isSilent else { return }
+        // While the page is on the screen it only makes its sound.
+        Task { try? await Notifications.send(notice) }
+        // Without the microphone iOS puts the app back to sleep. What comes next has to be planned before that.
+        beforeSleep {
+            await self.saveTask?.value
+            await self.syncTask?.value
+        }
+    }
+
+    /// Someone is not done yet, although it is quiet.
+    func notYet() {
+        handsFree?.notYet()
+        if let handsFree { heard = Heard(sign: handsFree.sign, stage: handsFree.stage) }
+    }
+
+    // MARK: Getting up
+
+    /// Today's routine is still ahead.
+    var waitsForSteps: Bool { data.waitsForSteps(at: .now, calendar: calendar) }
+
+    /// Throws what is in the way of telling someone that they are up.
+    func checkWakeUp() async throws {
+        unlock()
+        guard !isLocked else { throw WakeError.locked }
+        guard await Notifications.isAllowed() else { throw WakeError.notificationsOff }
+    }
+
+    /// An automation of the Shortcuts app says that someone got up. The app may be asleep, and goes back to sleep right after this.
+    func gotUp() async throws {
+        try await checkWakeUp()
+        var copy = data
+        let notice = copy.gotUp(at: .now, calendar: calendar)
+        data = copy
+        save()
+        if let notice { try await Notifications.send(notice) }
+        await saveTask?.value
+    }
+
+    /// What it looks and sounds like, to try it.
+    var upSample: PlannedNotification { data.upSample(at: .now, calendar: calendar) }
+
+    func sendUpSample() async {
+        await askForNotifications()
+        guard !notificationsBlocked, !TestSupport.isSilent else { return }
+        do { try await Notifications.send(upSample) } catch { problem = "The notification could not be sent: \(error.localizedDescription)" }
+    }
+
     // MARK: Notifications
 
     func askForNotifications() async {
@@ -942,8 +1062,8 @@ final class AppModel {
         syncTask = Task {
             while needsPlan {
                 needsPlan = false
-                let data = data, calendar = calendar
-                let plan = await Task.detached(priority: .userInitiated) { NotificationPlan.make(for: data, now: .now, calendar: calendar) }.value
+                let data = data, calendar = calendar, hearing = hearing
+                let plan = await Task.detached(priority: .userInitiated) { NotificationPlan.make(for: data, now: .now, calendar: calendar, hearing: hearing) }.value
                 // Something changed meanwhile: only the latest counts.
                 if needsPlan { continue }
                 let old = plansAll ? nil : lastPlan

@@ -31,14 +31,23 @@ public enum NotificationPlan {
     /// To-dos that keep their place when mornings need the room.
     static let keptForTodos = 16
 
-    public static func make(for data: AppData, now: Date, calendar: Calendar) -> [PlannedNotification] {
+    /// What Dawnline can hear right now. When it sleeps at the start of a hands-free task, the notification asks to open it.
+    public enum Hearing: Equatable, Sendable {
+        /// There is no microphone for it.
+        case never
+        case asleep
+        /// The microphone is open for this task.
+        case ready(UUID)
+    }
+
+    public static func make(for data: AppData, now: Date, calendar: Calendar, hearing: Hearing = .never) -> [PlannedNotification] {
         var plan: [PlannedNotification] = []
 
         if let run = data.run, !run.isOver {
             if run.isPaused {
                 if data.running.remindsWhenPaused { plan += pauses(of: run, now: now) }
             } else {
-                plan += steps(of: run, now: now).prefix(runCount)
+                plan += steps(of: run, now: now, hearing: hearing).prefix(runCount)
             }
         }
 
@@ -60,7 +69,7 @@ public enum NotificationPlan {
     }
 
     /// The end of each task, and the start of the next one after its cooldown.
-    private static func steps(of run: RoutineRun, now: Date) -> [PlannedNotification] {
+    private static func steps(of run: RoutineRun, now: Date, hearing: Hearing) -> [PlannedNotification] {
         var plan: [PlannedNotification] = []
         var last = run.current, end = run.isResting ? nil : run.endsAt
         for (task, start) in run.upcoming {
@@ -69,7 +78,9 @@ public enum NotificationPlan {
                 plan.append(.init(id: runPrefix + last.id.uuidString + ".over", title: "\(last.name): time is up",
                                   body: "\(task.name) starts in \(RunSettings.text(rest)).", trigger: .at(end)))
             }
-            plan.append(.init(id: runPrefix + task.id.uuidString, title: task.name, body: "\(task.minutes) min, starting now.", trigger: .at(start)))
+            var body = "\(task.minutes) min, starting now."
+            if let sign = task.soundSign, hearing != .never, hearing != .ready(task.id) { body += " Open Dawnline so it can hear \(sign.name)." }
+            plan.append(.init(id: runPrefix + task.id.uuidString, title: task.name, body: body, trigger: .at(start)))
             (last, end) = (task, start.addingTimeInterval(task.duration))
         }
         plan.append(.init(id: runPrefix + "end", title: "Routine finished", body: "That was the last task.", trigger: .at(run.expectedEnd)))

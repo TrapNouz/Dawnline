@@ -1,0 +1,145 @@
+import AVFoundation
+import SoundAnalysis
+import DawnlineCore
+
+/// Listens, and says about once a second what is there: the names iOS has for sounds, and how sure it is of each.
+@MainActor
+protocol Ear: AnyObject {
+    func start()
+    func stop()
+}
+
+/// The microphone. iOS looks at each second of sound once and then forgets it: nothing is recorded, and nothing leaves the iPhone.
+/// It goes on while the screen is off, or nobody could shower with it.
+nonisolated final class Microphone: NSObject, Ear, SNResultsObserving, @unchecked Sendable {
+    private let report: @MainActor @Sendable ([String: Double]) -> Void
+    /// Everything that can take a while happens here, one after the other.
+    private let queue = DispatchQueue(label: "app.dawnline.ear", qos: .userInitiated)
+    private var engine: AVAudioEngine?
+    private var analyzer: SNAudioStreamAnalyzer?
+    private var isWanted = false
+    private var watching: [any NSObjectProtocol] = []
+
+    static var isAllowed: Bool { AVAudioApplication.shared.recordPermission == .granted }
+    static var isBlocked: Bool { AVAudioApplication.shared.recordPermission == .denied }
+    /// Nobody was asked yet.
+    static var isUnasked: Bool { AVAudioApplication.shared.recordPermission == .undetermined }
+    /// Asks once; later calls return the earlier answer without showing anything.
+    static func ask() async -> Bool { await AVAudioApplication.requestRecordPermission() }
+
+    init(report: @escaping @MainActor @Sendable ([String: Double]) -> Void) {
+        self.report = report
+        super.init()
+        // A phone call takes the microphone away. New headphones change what comes in.
+        let center = NotificationCenter.default
+        watching = [
+            center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { [weak self] news in
+                let type = (news.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
+                guard let self else { return }
+                queue.async { if type == .ended { self.reopen() } else { self.close() } }
+            },
+            center.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: nil) { [weak self] _ in
+                guard let self else { return }
+                queue.async { self.reopen() }
+            }
+        ]
+    }
+
+    deinit { watching.forEach(NotificationCenter.default.removeObserver) }
+
+    func start() {
+        queue.async {
+            self.isWanted = true
+            self.open()
+        }
+    }
+
+    func stop() {
+        queue.async {
+            self.isWanted = false
+            self.close()
+            // Whatever was playing before may be loud again.
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+    }
+
+    private func reopen() {
+        guard isWanted else { return }
+        close()
+        open()
+    }
+
+    private func open() {
+        guard engine == nil else { return }
+        do {
+            let session = AVAudioSession.sharedInstance()
+            // Music goes on while it listens.
+            try session.setCategory(.playAndRecord, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
+            // Otherwise iOS would mute the sound that says that the time is up.
+            try session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+            try session.setActive(true)
+            let engine = AVAudioEngine(), format = engine.inputNode.outputFormat(forBus: 0)
+            // Without a microphone there is nothing to connect, and trying it would end the app.
+            guard format.sampleRate > 0, format.channelCount > 0 else { return }
+            let request = try SNClassifySoundRequest(classifierIdentifier: .version1)
+            request.windowDuration = CMTime(seconds: 1.5, preferredTimescale: 48_000)
+            request.overlapFactor = 0.5
+            let analyzer = SNAudioStreamAnalyzer(format: format)
+            try analyzer.add(request, withObserver: self)
+            engine.inputNode.installTap(onBus: 0, bufferSize: 8192, format: format) { [weak self] buffer, time in
+                // Handed over once, and never touched here again.
+                nonisolated(unsafe) let sound = buffer
+                let place = time.sampleTime
+                guard let self else { return }
+                queue.async { self.analyzer?.analyze(sound, atAudioFramePosition: place) }
+            }
+            engine.prepare()
+            try engine.start()
+            (self.engine, self.analyzer) = (engine, analyzer)
+        } catch {
+            close()
+        }
+    }
+
+    private func close() {
+        engine?.inputNode.removeTap(onBus: 0)
+        engine?.stop()
+        analyzer?.removeAllRequests()
+        (engine, analyzer) = (nil, nil)
+    }
+
+    func request(_ request: any SNRequest, didProduce result: any SNResult) {
+        guard let result = result as? SNClassificationResult else { return }
+        let sounds = Dictionary(result.classifications.map { ($0.identifier, $0.confidence) }) { first, _ in first }, report = report
+        Task { @MainActor in report(sounds) }
+    }
+}
+
+/// For the screen tests: three seconds of nothing, nine seconds of water, and then quiet. All of it once the cooldown before the task is over.
+@MainActor
+final class SampleEar: Ear {
+    /// Much faster than a real shower, but slow enough for a busy Mac.
+    static let pace = HandsFree.Pace(least: 4, pause: 6, warning: 15)
+    private let report: @MainActor @Sendable ([String: Double]) -> Void
+    private let wait: TimeInterval
+    private var shower: Task<Void, Never>?
+
+    init(after wait: TimeInterval, report: @escaping @MainActor @Sendable ([String: Double]) -> Void) {
+        self.report = report
+        self.wait = wait
+    }
+
+    func start() {
+        guard shower == nil else { return }
+        shower = Task {
+            let start = Date.now.addingTimeInterval(wait)
+            while true {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled else { return }
+                report((3..<12).contains(Date.now.timeIntervalSince(start)) ? ["water": 0.9] : [:])
+            }
+        }
+    }
+
+    func stop() { shower?.cancel() }
+}

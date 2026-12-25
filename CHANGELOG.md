@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.3.0
+
+- Hands-free: a shower, a bath, the dishes or vacuuming can be done by themselves. Dawnline hears the water while that task runs. When it has been off for a minute, the task is done and your cooldown starts. While you only use soap, nothing happens, and "Not yet" gives you more time.
+- It is off until you switch it on, on the card of a task. The microphone is only open while that task runs and in the cooldown right before it, so you can lock your iPhone on the way to the shower. Nothing is recorded, and nothing leaves your iPhone.
+
+## 2.2.0
+
+- You're up: Dawnline can tell you that your routine is ready as soon as you're out of bed. Choose what gives the signal: your first steps, your alarm, waking up or unplugging your iPhone. Under Settings > Start time > When you get up.
+- Two new actions for Apple's Shortcuts app: "I'm up", and "Wait for my first steps", which waits quietly until you walk (iOS 27).
+
 ## 2.1.0
 
 - A new app icon: black, with the sun behind a line of frosted glass. White and Steps are two more in the same style, and all the icons from before are still there, under Settings > App icon.

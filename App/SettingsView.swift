@@ -125,9 +125,10 @@ struct StartTimePage: View {
             }
             NotificationsOff()
             Section {
+                NavigationLink("When you get up", destination: WakePage().closesSettings())
                 NavigationLink("Open by itself", destination: ShortcutGuide().closesSettings())
             } footer: {
-                Text("Use Apple's Shortcuts app to open Dawnline at a set time.")
+                Text("With Apple's Shortcuts app, Dawnline can tell you that your routine is ready as soon as you're up, or open at a set time.")
             }
         }
         .animation(.smooth, value: model.notificationsBlocked)
@@ -203,7 +204,7 @@ private struct AboutPage: View {
             Section {
                 LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
             } footer: {
-                Text("No account, no tracking. What you write stays on this iPhone, and in Calendar, Reminders or your Obsidian vault if you connect them.")
+                Text("No account, no tracking. What you write stays on this iPhone, and in Calendar, Reminders or your Obsidian vault if you connect them. The microphone is only open during a hands-free task and the cooldown right before it, and nothing is recorded.")
             }
         }
         .settingsPage("About")
@@ -222,17 +223,7 @@ struct ShortcutGuide: View {
     var body: some View {
         Form {
             Section {
-                ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-                    HStack(spacing: 14) {
-                        Text("\(index + 1)")
-                            .font(.headline)
-                            .foregroundStyle(Palette.toneInk)
-                            .frame(width: 36, height: 36)
-                            .background { ScallopShape(amount: 1).fill(Palette.tone) }
-                        Text(step)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
+                ForEach(Array(steps.enumerated()), id: \.offset) { index, step in GuideStep(number: index + 1, text: step) }
             } footer: {
                 Text("Choose Alarm instead of Time of Day to start with your alarm. If your iPhone is locked at that time, it may not open the app. Keep the start time on as a backup.")
             }

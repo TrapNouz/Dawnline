@@ -3,7 +3,8 @@ import SwiftUI
 import DawnlineCore
 extension String { init(localized s: String) { self = s } }
 extension ClockReading { static var now: ClockReading { ClockReading(date: Date(), uptime: 0, boot: nil) } }
-enum Notifications { static func ask() async -> Bool { false }; static func isBlocked() async -> Bool { false }; static func clearAnswered() async {}; static func replace(_ old: [PlannedNotification]?, with plan: [PlannedNotification]) async {} }
+enum Notifications { static func ask() async -> Bool { false }; static func isBlocked() async -> Bool { false }; static func clearAnswered() async {}; static func replace(_ old: [PlannedNotification]?, with plan: [PlannedNotification]) async {}
+    static func isAllowed() async -> Bool { false }; static func send(_ item: PlannedNotification) async throws {} }
 actor AppleCalendar: EventSource { func hasAccess() -> Bool { false }; func askForAccess() async -> Bool { false }; func calendars() -> [CalendarInfo] { [] }; func events(in days: DateInterval, hiding hidden: Set<String>) -> [DayEvent] { [] }
     func write(_ events: [OwnEvent], to id: String?, within days: DateInterval) throws -> String? { nil }; func removeOwn(_ id: String, within days: DateInterval) throws {} }
 actor AppleReminders: ReminderSource { func hasAccess() -> Bool { false }; func askForAccess() async -> Bool { false }; func lists() -> [ReminderListInfo] { [] }; func reminders(hiding lists: Set<String>, known: [String]) async -> [RemoteReminder]? { nil }; func apply(_ change: ReminderChange) throws {} }
@@ -23,3 +24,50 @@ extension URL { static var documentsDirectory: URL { URL(fileURLWithPath: "/") }
 struct ShortcutsLink: View { init() {}; init(action: @escaping () -> Void) {}; var body: some View { EmptyView() } }
 enum ShortcutsLinkStyle { case automatic }
 extension View { func shortcutsLinkStyle(_ s: ShortcutsLinkStyle) -> some View { EmptyView() } }
+// Shortcuts and steps. The closure of a long task is taken as it is in the real one, which is what finds mistakes with threads.
+struct LocalizedStringResource: ExpressibleByStringInterpolation, Sendable { init(stringLiteral value: String) {} }
+protocol CustomLocalizedStringResourceConvertible { var localizedStringResource: LocalizedStringResource { get } }
+struct IntentDescription: ExpressibleByStringInterpolation, Sendable { init(stringLiteral value: String) {}; init(_ text: LocalizedStringResource) {} }
+struct IntentModes: OptionSet, Sendable { let rawValue: Int; static let background = IntentModes(rawValue: 1), foreground = IntentModes(rawValue: 2) }
+protocol IntentResult: Sendable {}
+struct EmptyResult: IntentResult {}
+extension IntentResult where Self == EmptyResult { static func result() -> EmptyResult { EmptyResult() } }
+protocol AppIntent: Sendable { associatedtype Outcome: IntentResult; static var title: LocalizedStringResource { get }; init(); func perform() async throws -> Outcome }
+@propertyWrapper final class IntentParameter<Value>: @unchecked Sendable { var wrappedValue: Value { get { fatalError() } set {} }; var projectedValue: IntentParameter<Value> { self }; init(title: LocalizedStringResource, default value: Value, inclusiveRange: (Value, Value)) {} }
+protocol ParameterSummary {}
+struct IntentParameterSummary<Intent>: ParameterSummary { struct Words: ExpressibleByStringInterpolation { struct Parts: StringInterpolationProtocol { init(literalCapacity: Int, interpolationCount: Int) {}; mutating func appendLiteral(_ s: String) {}; mutating func appendInterpolation<V>(_ path: KeyPath<Intent, IntentParameter<V>>) {} }
+    init(stringLiteral value: String) {}; init(stringInterpolation: Parts) {} }; init(_ words: Words) {} }
+extension AppIntent { typealias Parameter = IntentParameter; typealias Summary = IntentParameterSummary<Self> }
+protocol LongRunningIntent: AppIntent { var progress: Progress { get } }
+extension LongRunningIntent { var progress: Progress { fatalError() }; @discardableResult func performBackgroundTask<T>(operation: @escaping () async throws -> T) async throws -> T { try await operation() } }
+extension Progress { var localizedDescription: String! { get { "" } set {} }; var localizedAdditionalDescription: String! { get { "" } set {} } }
+struct AppShortcutPhrase<I>: ExpressibleByStringInterpolation { enum Token { case applicationName }; struct Parts: StringInterpolationProtocol { init(literalCapacity: Int, interpolationCount: Int) {}; mutating func appendLiteral(_ s: String) {}; mutating func appendInterpolation(_ token: Token) {} }; init(stringLiteral value: String) {}; init(stringInterpolation: Parts) {} }
+struct AppShortcut { init<I: AppIntent>(intent: I, phrases: [AppShortcutPhrase<I>], shortTitle: LocalizedStringResource, systemImageName: String) {} }
+@resultBuilder enum AppShortcutsBuilder { static func buildBlock(_ all: AppShortcut...) -> [AppShortcut] { all } }
+protocol AppShortcutsProvider { @AppShortcutsBuilder static var appShortcuts: [AppShortcut] { get } }
+enum CMAuthorizationStatus { case notDetermined, restricted, denied, authorized }
+final class CMPedometerData { var numberOfSteps: NSNumber { 0 } }
+final class CMPedometer { static func isStepCountingAvailable() -> Bool { false }; static func authorizationStatus() -> CMAuthorizationStatus { .denied }; func queryPedometerData(from: Date, to: Date, withHandler: @escaping (CMPedometerData?, (any Error)?) -> Void) {} }
+
+// The microphone, and the ear of iOS.
+final class AVAudioApplication: @unchecked Sendable { enum Permission { case granted, denied, undetermined }; static let shared = AVAudioApplication(); var recordPermission: Permission { .denied }; static func requestRecordPermission() async -> Bool { false } }
+final class AVAudioSession: @unchecked Sendable { static func sharedInstance() -> AVAudioSession { fatalError() }; static let interruptionNotification = Notification.Name("x")
+    enum InterruptionType: UInt { case ended, began }; struct Category { static let playAndRecord = Category() }; struct CategoryOptions: OptionSet { let rawValue: Int; static let mixWithOthers = Self(rawValue: 1), defaultToSpeaker = Self(rawValue: 2), allowBluetoothA2DP = Self(rawValue: 4) }
+    struct SetActiveOptions: OptionSet { let rawValue: Int; static let notifyOthersOnDeactivation = Self(rawValue: 1) }
+    func setCategory(_ c: Category, options: CategoryOptions) throws {}; func setActive(_ on: Bool, options: SetActiveOptions = []) throws {}; func setAllowHapticsAndSystemSoundsDuringRecording(_ on: Bool) throws {} }
+let AVAudioSessionInterruptionTypeKey = "x"
+extension Notification.Name { static let AVAudioEngineConfigurationChange = Notification.Name("x") }
+final class AVAudioFormat { var sampleRate: Double { 0 }; var channelCount: UInt32 { 0 } }
+final class AVAudioPCMBuffer {}
+final class AVAudioTime { var sampleTime: Int64 { 0 } }
+final class AVAudioInputNode { func outputFormat(forBus: Int) -> AVAudioFormat { AVAudioFormat() }; func installTap(onBus: Int, bufferSize: UInt32, format: AVAudioFormat?, block: @escaping (AVAudioPCMBuffer, AVAudioTime) -> Void) {}; func removeTap(onBus: Int) {} }
+final class AVAudioEngine { var inputNode: AVAudioInputNode { AVAudioInputNode() }; func prepare() {}; func start() throws {}; func stop() {} }
+struct CMTime { init(seconds: Double, preferredTimescale: Int32) {} }
+protocol SNRequest {}
+protocol SNResult {}
+protocol SNResultsObserving { func request(_ request: any SNRequest, didProduce result: any SNResult) }
+struct SNClassifierIdentifier { static let version1 = Self() }
+final class SNClassifySoundRequest: SNRequest { init(classifierIdentifier: SNClassifierIdentifier) throws {}; var windowDuration = CMTime(seconds: 1, preferredTimescale: 1); var overlapFactor = 0.5 }
+struct SNClassification { var identifier: String; var confidence: Double }
+final class SNClassificationResult: SNResult { var classifications: [SNClassification] { [] } }
+final class SNAudioStreamAnalyzer { init(format: AVAudioFormat) {}; func add(_ request: any SNRequest, withObserver: any SNResultsObserving) throws {}; func analyze(_ buffer: AVAudioPCMBuffer, atAudioFramePosition: Int64) {}; func removeAllRequests() {} }
