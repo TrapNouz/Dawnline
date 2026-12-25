@@ -37,6 +37,17 @@ import Testing
         #expect(model.data.run == nil)
     }
 
+    /// Once the result has been there for a while, "I did it" and "Close" can follow each other quickly.
+    @Test func theResultClosesRightAfterTheLastAnswer() {
+        let last = [tasks[0]]
+        let model = AppModel(data: AppData(tasks: last, run: RoutineRun(tasks: last, cooldown: 60, now: .now.addingTimeInterval(-605))), reminders: SampleReminders(), events: SampleEvents())
+        model.finish(last[0].id)
+        #expect(model.data.run?.isOver == true)
+        #expect(model.data.run?.finished == [last[0].id])
+        model.leaveResult()
+        #expect(model.data.run == nil)
+    }
+
     @Test func aTaskWhoseTimeRanOutCanBeConfirmed() {
         let model = AppModel(data: AppData(tasks: tasks, run: RoutineRun(tasks: tasks, cooldown: 60, now: .now.addingTimeInterval(-610))), reminders: SampleReminders(), events: SampleEvents())
         model.finish(tasks[0].id)

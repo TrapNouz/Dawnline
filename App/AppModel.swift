@@ -392,7 +392,8 @@ final class AppModel {
 
     /// The next button comes where the last one was, so the second half of a double tap must not count as a tap on that one.
     private func step(_ edit: (inout AppData) -> Void) {
-        guard Date.now.timeIntervalSince(lastStep) > 0.35 else { return }
+        // A clock that was set back must not lock the buttons.
+        guard abs(lastStep.timeIntervalSinceNow) > 0.35 else { return }
         lastStep = .now
         change(edit)
     }
@@ -406,7 +407,7 @@ final class AppModel {
 
     /// The result comes where the buttons of the last task were. Nobody has read it within a second, so a tap that early was still meant for "Done".
     func leaveResult(startsAgain: Bool = false) {
-        guard Date.now.timeIntervalSince(lastStep) > 1 else { return }
+        guard let ended = run?.endedAt, abs(ended.timeIntervalSinceNow) > 1 else { return }
         closeRun()
         if startsAgain { startRoutine() }
     }
