@@ -194,6 +194,8 @@ private struct DayGroup: View {
         .minimumScaleFactor(0.7)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .frame(width: 48)
+        // Only smaller where a word is too wide. In a folder it was squeezed from above as well.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.leading, 10)
         .padding(.top, 8)
     }

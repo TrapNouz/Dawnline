@@ -2403,6 +2403,7 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Pay rent"].waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
         shot("78 upcoming in folders")
+        let date = app.descendants(matching: .any)[dayFromNow(2, "EEEEdMMMM")].firstMatch, height = date.frame.height
         reach(upcoming())
         XCTAssertEqual(upcoming().label, "Upcoming in no folder")
         XCTAssertEqual(upcoming().value as? String, "1 task, tomorrow, closed")
@@ -2415,6 +2416,11 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(personal.waitForExistence(timeout: 5))
         chooseUpcomingInFolders()
         XCTAssertTrue(personal.waitForNonExistence(timeout: 5), "and back again")
+        reach(upcoming())
+        upcoming().tap()
+        XCTAssertTrue(date.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(date.frame.height, height, accuracy: 1, "a date is as large in a folder as on the page")
     }
 
     private func chooseUpcomingInFolders() {
