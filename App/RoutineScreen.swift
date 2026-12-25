@@ -259,7 +259,7 @@ struct RunTitle: View {
                 let text = run.isPaused ? pausedCaption : caption
                 Text(text)
                     .font(.body)
-                    .foregroundStyle(Palette.ink.opacity(0.8))
+                    .foregroundStyle(Palette.ink.opacity(place == .sky ? 0.8 : 0.9))
                     .multilineTextAlignment(.center)
                     .accessibilityHidden(!run.isPaused)
                     .id(text)

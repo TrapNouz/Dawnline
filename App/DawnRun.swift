@@ -93,7 +93,8 @@ struct DawnRunPage: View {
                 .fills(frame)
             DawnStars(top: pose.top, isBelow: isEvening, seconds: seconds(now)).fills(frame).shows(isEvening ? pose.here : 1)
             ZStack(alignment: .topLeading) {
-                RunWords(run: run, place: .ahead).equatable()
+                // White on the glow right above the line needs a little help.
+                RunWords(run: run, place: .ahead).equatable().shadow(color: .black.opacity(isEvening ? 0 : 0.4), radius: 5)
                 marks
             }
             .environment(\.colorScheme, ahead)

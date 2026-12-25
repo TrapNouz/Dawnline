@@ -779,10 +779,11 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 6)
         app.buttons["done"].tap()
-        // The cooldown ends by itself.
+        // The cooldown ends by itself. Looking for something holds the app up, so that waits until everything has been seen.
+        Thread.sleep(forTimeInterval: 8)
         XCTAssertTrue(app.staticTexts["Stretch"].firstMatch.waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 10))
-        Thread.sleep(forTimeInterval: 4)
+        Thread.sleep(forTimeInterval: 2)
         app.buttons["Add 1 minute"].tap()
         Thread.sleep(forTimeInterval: 1.5)
         app.buttons["Pause"].tap()
@@ -790,11 +791,10 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["resume"].tap()
         Thread.sleep(forTimeInterval: 1.5)
         app.buttons["Skip"].tap()
-        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 4)
         app.buttons["done"].tap()
-        shows("Done for today")
         Thread.sleep(forTimeInterval: 3)
+        shows("Done for today")
         app.buttons["Start again"].tap()
         Thread.sleep(forTimeInterval: 3)
         app.buttons["End routine"].firstMatch.tap()
@@ -815,8 +815,8 @@ final class DawnlineUITests: XCTestCase {
         }
         XCTAssertTrue(app.buttons["done"].exists, "the last task must still be running")
         app.buttons["done"].tap()
-        shows("Routine complete")
         Thread.sleep(forTimeInterval: 3)
+        shows("Routine complete")
     }
 
     /// A dark iPhone in the evening: what is ticked drops into lamplight.
@@ -839,9 +839,10 @@ final class DawnlineUITests: XCTestCase {
             XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 10))
             Thread.sleep(forTimeInterval: 3)
             app.buttons["done"].tap()
+            // Until the next sun is up.
+            Thread.sleep(forTimeInterval: 7)
         }
         shows("Routine complete")
-        Thread.sleep(forTimeInterval: 3)
         app.buttons["Close"].tap()
         Thread.sleep(forTimeInterval: 2)
     }
@@ -1131,13 +1132,13 @@ final class DawnlineUITests: XCTestCase {
     func testMotionOfTheIntroduction() {
         launch("-motion", "-intro")
         XCTAssertTrue(app.buttons["continue"].waitForExistence(timeout: 10))
-        Thread.sleep(forTimeInterval: 1)
+        Thread.sleep(forTimeInterval: 2)
         app.buttons["continue"].tap()
-        Thread.sleep(forTimeInterval: 1.5)
+        Thread.sleep(forTimeInterval: 2.5)
         app.buttons["continue"].tap()
-        Thread.sleep(forTimeInterval: 1.5)
+        Thread.sleep(forTimeInterval: 2.5)
         app.buttons["Not now"].tap()
-        Thread.sleep(forTimeInterval: 1.5)
+        Thread.sleep(forTimeInterval: 2.5)
         app.buttons["addButton"].tap()
         typeName("Drink water")
         // Looking for a button holds the app up, so the icons get to settle first.
