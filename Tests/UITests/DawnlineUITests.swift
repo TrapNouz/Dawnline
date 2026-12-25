@@ -1,3 +1,4 @@
+import AppIntentsTesting
 import XCTest
 
 @MainActor
@@ -1120,12 +1121,49 @@ final class DawnlineUITests: XCTestCase {
         if allow.waitForExistence(timeout: 5) { answer(allow) }
         let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS \"You're up\"")).firstMatch
         XCTAssertTrue(banner.waitForExistence(timeout: 20), "no notification came")
-        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        picture.name = "U9 you're up"
-        picture.lifetime = .keepAlways
-        add(picture)
+        keep("U9 you're up")
         banner.tap()
         XCTAssertFalse(app.buttons["done"].waitForExistence(timeout: 4), "it is only there to be looked at")
+    }
+
+    /// Dawnline's actions, run the way the Shortcuts app does it, while the app is asleep.
+    /// Waiting for steps has to live longer than the half minute an action usually gets.
+    func testActionsForShortcuts() async throws {
+        launch("-notify")
+        shows("5 tasks, 38 min with cooldowns")
+        // The start time is close to now, so it is morning at any hour. Switching it on also asks for notifications.
+        openSettings("Start time")
+        turnOn("startTime")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Allow"]
+        if allow.waitForExistence(timeout: 10) { answer(allow) }
+        XCUIDevice.shared.press(.home)
+        let start = Date.now
+        // In a simulator, someone walks after a minute and a half.
+        let steps = Task { _ = try await IntentDefinitions(bundleIdentifier: "app.dawnline.ios").intents["FirstStepsIntent"].makeIntent(hours: 1).run() }
+        try await Task.sleep(for: .seconds(20))
+        keep("V1 waiting for steps")
+        try await steps.value
+        XCTAssertGreaterThan(Date.now.timeIntervalSince(start), 85, "it has to wait until someone walks")
+        let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS \"You're up\"")).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 20), "nobody was told that they are up")
+        keep("V2 noticed the steps")
+        // The alarm a moment later is heard, but not told again.
+        _ = try await IntentDefinitions(bundleIdentifier: "app.dawnline.ios").intents["GotUpIntent"].makeIntent().run()
+        app.activate()
+        app.buttons["When you get up"].tap()
+        let heard = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Dawnline last heard that you were up'")).firstMatch
+        reach(heard)
+        XCTAssertTrue(heard.waitForExistence(timeout: 5))
+        shot("V3 last heard")
+    }
+
+    /// The whole screen, whichever app is on it.
+    private func keep(_ name: String) {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
     }
 
     func testMotionOfGettingUp() {
@@ -1188,6 +1226,9 @@ final class DawnlineUITests: XCTestCase {
         later.tap()
         Thread.sleep(forTimeInterval: 1)
         shot("F1 large text upcoming")
+        let long = app.staticTexts["Renew the passport"].firstMatch, short = app.staticTexts["Pay rent"].firstMatch
+        XCTAssertTrue(long.exists && short.exists)
+        XCTAssertGreaterThan(long.frame.height, short.frame.height * 1.5, "a long title takes a second line and is never cut off")
     }
 
     // MARK: Icons and presets
