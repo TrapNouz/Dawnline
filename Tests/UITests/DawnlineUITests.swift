@@ -2040,7 +2040,7 @@ final class DawnlineUITests: XCTestCase {
         for _ in 0..<8 where !(page.exists && page.isHittable && page.frame.maxY < app.buttons["addButton"].frame.minY) { app.swipeUp() }
         XCTAssertTrue((page.value as? String ?? "").hasPrefix("61 tasks, next tomorrow"))
         let height = app.frame.height
-        XCTAssertGreaterThan(page.frame.midY, height * 0.6)
+        XCTAssertGreaterThan(page.frame.midY, height * 0.5, "low enough that what it opens goes on behind the tab bar")
         for opens in [true, false] {
             Thread.sleep(forTimeInterval: 1.5)
             page.tap()

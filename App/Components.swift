@@ -106,14 +106,19 @@ struct StepRow: View {
     var step = 1
 
     var body: some View {
-        HStack(spacing: 10) {
+        // Very large text needs a line of its own.
+        let isLarge = typeSize.isAccessibilitySize, layout = isLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
+        layout {
             // On a narrow card with a long number it gets a little smaller, and stays on one line.
-            Text(title).foregroundStyle(Palette.ink).lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
-            Spacer(minLength: 0)
-            Text(value).fontWeight(.semibold).monospacedDigit().foregroundStyle(Palette.ink).contentTransition(.numericText()).fixedSize()
-            HStack(spacing: 3) {
-                half("minus", isFirst: true) { amount = max(range.lowerBound, amount - step) }.disabled(amount <= range.lowerBound)
-                half("plus", isFirst: false) { amount = min(range.upperBound, amount + step) }.disabled(amount >= range.upperBound)
+            Text(title).foregroundStyle(Palette.ink).lineLimit(isLarge ? nil : 1).minimumScaleFactor(0.8)
+            if !isLarge { Spacer(minLength: 0) }
+            HStack(spacing: 10) {
+                Text(value).fontWeight(.semibold).monospacedDigit().foregroundStyle(Palette.ink).contentTransition(.numericText()).fixedSize()
+                if isLarge { Spacer(minLength: 0) }
+                HStack(spacing: 3) {
+                    half("minus", isFirst: true) { amount = max(range.lowerBound, amount - step) }.disabled(amount <= range.lowerBound)
+                    half("plus", isFirst: false) { amount = min(range.upperBound, amount + step) }.disabled(amount >= range.upperBound)
+                }
             }
         }
         .padding(.leading, 18)
