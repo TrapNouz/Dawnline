@@ -2764,7 +2764,7 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 10))
         shot("H1 its button")
         button.tap()
-        let oven = app.buttons["Start Check the oven again"], mia = app.buttons["Start Call Mia back again"]
+        let oven = app.buttons["Start Check the oven again"].firstMatch, mia = app.buttons["Start Call Mia back again"].firstMatch
         XCTAssertTrue(oven.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Yesterday"].exists)
         XCTAssertLessThan(oven.frame.minY, mia.frame.minY, "the last one first")
@@ -2778,6 +2778,7 @@ final class DawnlineUITests: XCTestCase {
         button.tap()
         XCTAssertTrue(mia.waitForExistence(timeout: 5))
         XCTAssertLessThan(mia.frame.minY, oven.frame.minY, "now it was the last one")
+        XCTAssertEqual(app.buttons.matching(identifier: "Start Call Mia back again").count, 2, "and the one from before is still there")
         shot("H3 done again")
         app.buttons["clearHistory"].tap()
         XCTAssertTrue(app.buttons["Clear history"].waitForExistence(timeout: 5))
