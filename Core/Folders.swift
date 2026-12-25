@@ -43,7 +43,7 @@ public struct FolderSection: Equatable, Identifiable, Sendable {
     public let folder: TodoFolder
     /// For today, late, or without a date.
     public var items: [TodoItem]
-    /// For later days. They wait in the folder's own Upcoming, unless all of them are in one place.
+    /// For later days. They wait on the page with all the others, unless someone wants them in their folder.
     public var upcoming: [TodoItem] = []
     public var lists: [TodoList]
     /// Done today. They lie in the light at the end of the page, but still belong here.

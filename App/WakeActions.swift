@@ -24,9 +24,7 @@ struct GotUpIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        NSLog("WAKE up in")
         try await AppModel.shared.gotUp()
-        NSLog("WAKE up out")
         return .result()
     }
 }
@@ -46,9 +44,7 @@ struct FirstStepsIntent: LongRunningIntent {
     static var parameterSummary: some ParameterSummary { Summary("Wait for my first steps, for up to \(\.$hours) hours") }
 
     func perform() async throws -> some IntentResult {
-        NSLog("WAKE steps in")
         try await AppModel.shared.checkWakeUp()
-        NSLog("WAKE steps checked")
         guard await Pedometer.isThere else { throw WakeError.noSteps }
         guard await !Pedometer.isBlocked else { throw WakeError.stepsOff }
         let wait = FirstSteps(start: .now, hours: hours)
@@ -58,75 +54,15 @@ struct FirstStepsIntent: LongRunningIntent {
 
     /// Looks every few seconds, and tells iOS each time that it goes on.
     private func look(for wait: FirstSteps) async throws {
-        NSLog("WAKE steps inside")
         progress.totalUnitCount = Int64(wait.end.timeIntervalSince(wait.start))
         progress.localizedDescription = String(localized: "Waiting for your first steps")
         progress.localizedAdditionalDescription = String(localized: "Until \(wait.end.formatted(date: .omitted, time: .shortened))")
         // It also ends when the routine was started without a word.
         while await AppModel.shared.waitsForSteps, !wait.isOver(at: .now) {
             if FirstSteps.isWalking(steps: try await Pedometer.steps(since: wait.start)) { return try await AppModel.shared.gotUp() }
-            NSLog("WAKE steps wait %d", Int(Date.now.timeIntervalSince(wait.start)))
             progress.completedUnitCount = Int64(wait.part(at: .now) * Double(progress.totalUnitCount))
             try await Task.sleep(for: .seconds(FirstSteps.pause))
         }
-    }
-}
-
-// Only for finding out what iOS allows. Not part of the app.
-struct ProbePlain: AppIntent {
-    static let title: LocalizedStringResource = "Probe plain"
-    static let supportedModes: IntentModes = .background
-    func perform() async throws -> some IntentResult {
-        NSLog("WAKE plain in")
-        return .result()
-    }
-}
-
-struct ProbeMain: AppIntent {
-    static let title: LocalizedStringResource = "Probe main"
-    static let supportedModes: IntentModes = .background
-    @MainActor
-    func perform() async throws -> some IntentResult {
-        NSLog("WAKE main in")
-        try await AppModel.shared.checkWakeUp()
-        NSLog("WAKE main checked")
-        return .result()
-    }
-}
-
-struct ProbeSlow: AppIntent {
-    static let title: LocalizedStringResource = "Probe slow"
-    static let supportedModes: IntentModes = .background
-    func perform() async throws -> some IntentResult {
-        for second in 0..<45 {
-            NSLog("WAKE slow %d", second)
-            try await Task.sleep(for: .seconds(1))
-        }
-        return .result()
-    }
-}
-
-/// Apple's own example, with a wait in place of the upload.
-@available(iOS 27, *)
-struct ProbeLong: LongRunningIntent {
-    static let title: LocalizedStringResource = "Probe long"
-    static let supportedModes: IntentModes = .background
-    func perform() async throws -> some IntentResult {
-        NSLog("WAKE long in")
-        try await performBackgroundTask {
-            NSLog("WAKE long inside")
-            progress.totalUnitCount = 100
-            progress.localizedDescription = "Uploading file"
-            for chunk in 0..<50 {
-                try Task.checkCancellation()
-                NSLog("WAKE long %d", chunk)
-                try await Task.sleep(for: .seconds(1))
-                progress.completedUnitCount = Int64(chunk * 2 + 2)
-                progress.localizedAdditionalDescription = "\(chunk * 2 + 2)% complete"
-            }
-        }
-        NSLog("WAKE long out")
-        return .result()
     }
 }
 

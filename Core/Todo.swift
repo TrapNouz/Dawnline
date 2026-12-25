@@ -172,6 +172,8 @@ public struct TodoList: Identifiable, Codable, Equatable, Sendable {
     public var vaultID: String?
     /// Ticked items leave the list, as on a shopping list.
     public var removesDone = false
+    /// Whether its items are in sight.
+    public var isOpen = true
     public init(id: UUID = UUID(), name: String, symbol: String = "checklist", tint: Tint = .blue, entries: [ListEntry] = []) {
         self.id = id
         self.name = name
@@ -191,6 +193,7 @@ public struct TodoList: Identifiable, Codable, Equatable, Sendable {
         folderID = try values.decodeIfPresent(UUID.self, forKey: .folderID)
         vaultID = try values.decodeIfPresent(String.self, forKey: .vaultID)
         removesDone = try values.decodeIfPresent(Bool.self, forKey: .removesDone) ?? false
+        isOpen = try values.decodeIfPresent(Bool.self, forKey: .isOpen) ?? true
     }
 
     public var doneCount: Int { entries.filter(\.isDone).count }
@@ -234,7 +237,7 @@ public struct TodoSections: Equatable, Sendable {
     /// Nothing is left for today, and something was done. Then all of the page is day. One that was just ticked has to get there first.
     public var isDay: Bool { finishedCount + thrownAway > 0 && openCount == 0 && today.isEmpty && folders.allSatisfy(\.items.isEmpty) }
 
-    /// To-dos for later days wait in the Upcoming of their folder, or on the page when they have none or all of them are gathered there.
+    /// To-dos for later days wait in one place on the page. For those who want that, each waits in the Upcoming of its folder.
     /// Those finished on an earlier day are done, wherever they were.
     /// With the dawn look, what was ticked today leaves its place for the light. `settling` were ticked or unticked a moment ago and are about to go.
     /// With them is the time that gives them their place in the light.
@@ -260,7 +263,7 @@ public struct TodoSections: Equatable, Sendable {
             else if let place = item.folderID.flatMap({ places[$0] }) {
                 if let due = item.due, due >= tomorrow {
                     folders[place].upcoming.append(item)
-                    if data.todoView.gathersUpcoming { upcoming.append(item) }
+                    if !data.todoView.keepsUpcomingInFolders { upcoming.append(item) }
                 } else {
                     folders[place].items.append(item)
                     if !item.isDone, item.due != nil { folders[place].dueCount += 1 }

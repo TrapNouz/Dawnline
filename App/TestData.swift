@@ -50,6 +50,19 @@ extension TestSupport {
             add("Pack the bags", "suitcase.fill", .green, in: trip, after: 3)
             add("Find the passport", "magnifyingglass", .orange, in: trip, after: nil)
         }
+        // Folders with a bit of everything: tasks, a list that is still empty, something for later, and nothing at all.
+        if arguments.contains("-sorted") {
+            let personal = TodoFolder(name: "Personal", symbol: "person.fill", tint: .orange)
+            data.folders = [personal, TodoFolder(name: "Work", symbol: "briefcase.fill", tint: .orange, isOpen: false), TodoFolder(name: "Travel", symbol: "suitcase.fill", tint: .gray)]
+            data.todos.removeAll { $0.title != "Call the dentist" && $0.title != "Return the parcel" }
+            data.todos.append(TodoItem(title: "Renew the passport", symbol: "person.text.rectangle.fill", tint: .violet, due: calendar.date(byAdding: .day, value: 83, to: today)))
+            data.lists = [TodoList(name: "Groceries", symbol: "cart.fill", tint: .orange),
+                          TodoList(name: "Movies to watch", symbol: "film.fill", tint: .pink, entries: [ListEntry(title: "Interstellar", isDone: true), ListEntry(title: "Inside Out"), ListEntry(title: "The Martian")])]
+            for index in data.todos.indices { data.todos[index].folderID = personal.id }
+            data.lists[0].folderID = personal.id
+            data.todos.append(TodoItem(title: "Water the plants", symbol: "leaf.fill", tint: .green, due: today))
+            data.todos.append(TodoItem(title: "Book the train", symbol: "tram.fill", tint: .violet, due: calendar.date(byAdding: .day, value: 1, to: today)))
+        }
         // Someone who plans a lot: ten folders, sixty to-dos for later.
         if arguments.contains("-busy") {
             let symbols = ["person.fill", "briefcase.fill", "suitcase.fill", "house.fill", "heart.fill", "book.fill", "car.fill", "gift.fill", "leaf.fill", "music.note"]
@@ -98,6 +111,20 @@ extension TestSupport {
         if arguments.contains("-quick") {
             data.tasks = [RoutineTask(name: "Stretch", symbol: "figure.flexibility", minutes: 1), RoutineTask(name: "Breakfast", symbol: "fork.knife", minutes: 1)]
             data.running.cooldown = 0
+        }
+        // A shower that ends by itself, with something after it.
+        if arguments.contains("-handsFree") {
+            data.tasks = [RoutineTask(name: "Shower", symbol: "shower.fill", minutes: 10), RoutineTask(name: "Get dressed", symbol: "tshirt.fill", minutes: 5)]
+            data.tasks[0].isHandsFree = true
+            if arguments.contains("-teeth") {
+                data.tasks[0] = RoutineTask(name: "Brush teeth", symbol: "mouth.fill", minutes: 3)
+                data.tasks[0].isHandsFree = true
+            }
+            // With another one before it, and a short cooldown.
+            if arguments.contains("-before") {
+                data.tasks.insert(RoutineTask(name: "Stretch", symbol: "figure.flexibility", minutes: 5), at: 0)
+                data.tasks[0].cooldown = 10
+            }
         }
         // Three to-dos and nothing else.
         if arguments.contains("-few") {

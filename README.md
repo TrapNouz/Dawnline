@@ -8,7 +8,7 @@ An iPhone app that walks you through your morning one task at a time, with a to-
 - **Water:** a routine task that counts bottles towards a daily goal.
 - **Ready-made routines:** ten to choose from in Settings. They are only suggested on the start screen if you switch that on.
 - **Packs:** your routines in a file, to share with anyone who has Dawnline. You see what is in a pack before anything is added.
-- **To-do:** reminders, repeating to-dos and lists, sorted into folders that open like sections. Later ones wait in their folder's Upcoming until their day, and you choose which sections show.
+- **To-do:** tasks, folders and lists, each in a section of its own. A folder holds its tasks and lists on one card. What comes later waits in Upcoming, day by day, until its day. You choose which sections show.
 - **Apple's Reminders:** connect it, and each of its lists becomes a folder. Changes go both ways. Or copy your reminders once and use only Dawnline.
 - **Apple's Calendar:** today's events under your routine, with a word when the two would overlap, and your to-dos and mornings in a Dawnline calendar. Google and Outlook calendars on the iPhone work too.
 - **Obsidian:** connect your vault, and your to-dos and routine live in two notes there. Tick or edit them in either app.
@@ -16,6 +16,7 @@ An iPhone app that walks you through your morning one task at a time, with a to-
 - **Bin:** deleted to-dos drop into a bin, can be put back, and are deleted forever after a time you choose.
 - **Icons:** over 900, picked from the words you type: "clean my clothes" gets a washing machine.
 - **Start time:** a notification when your routine starts, repeated every 2 minutes until you open the app if you want that. The routine begins when you open it.
+- **Hands-free:** a shower ends by itself when the water stops, brushing your teeth when you put the toothbrush away. Dawnline hears it, on your iPhone only. Off until you switch it on for a task.
 - **You're up:** a notification as soon as you are out of bed, from your first steps, your alarm, waking up or your charger. Off until you set it up.
 - **App icons:** the sun behind a line of frosted glass, and nineteen others to choose from.
 - **Corners:** six styles for every card, row and button, from smooth like the iPhone to cut.

@@ -48,7 +48,7 @@ public enum TextAlignment { case leading, center, trailing }
 public enum RoundedCornerStyle { case circular, continuous }
 public enum CGLineCap { case butt, round, square }
 public enum CGLineJoin { case miter, round, bevel }
-public struct StrokeStyle { public init(lineWidth: CGFloat = 1, lineCap: CGLineCap = .butt, lineJoin: CGLineJoin = .miter) {} }
+public struct StrokeStyle { public init(lineWidth: CGFloat = 1, lineCap: CGLineCap = .butt, lineJoin: CGLineJoin = .miter, miterLimit: CGFloat = 10, dash: [CGFloat] = [], dashPhase: CGFloat = 0) {} }
 public enum DynamicTypeSize: Comparable { case large, xLarge, accessibility1 }
 public struct AccessibilityTraits: OptionSet { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let isHeader = Self(rawValue: 1), isSelected = Self(rawValue: 2), isModal = Self(rawValue: 4), isButton = Self(rawValue: 8) }
 public enum AccessibilityChildBehavior { case combine, contain, ignore }
@@ -70,7 +70,8 @@ extension Path: Shape { nonisolated public func path(in rect: CGRect) -> Path { 
 public protocol Shape: View, Sendable { nonisolated func path(in rect: CGRect) -> Path }
 extension Shape { public var body: AnyV { AnyV() }
     public func fill<S: ShapeStyle>(_ s: S) -> some View { AnyV() }; public func stroke(style: StrokeStyle) -> some Shape { Path() }; public func stroke<S: ShapeStyle>(_ s: S, style: StrokeStyle) -> some View { AnyV() }; public func stroke<S: ShapeStyle>(_ s: S, lineWidth: CGFloat = 1) -> some View { AnyV() }
-    public func strokeBorder<S: ShapeStyle>(_ s: S, lineWidth: CGFloat = 1) -> some View { AnyV() } }
+    public func strokeBorder<S: ShapeStyle>(_ s: S, lineWidth: CGFloat = 1) -> some View { AnyV() }
+    public func strokeBorder<S: ShapeStyle>(_ s: S, style: StrokeStyle, antialiased: Bool = true) -> some View { AnyV() } }
 public struct Capsule: Sendable { public init() {} }
 extension Capsule: Shape { nonisolated public func path(in rect: CGRect) -> Path { Path() } }
 public struct Circle: Sendable { public init() {} }
@@ -85,6 +86,8 @@ extension Shape where Self == Circle { public static var circle: Circle { Circle
 extension Shape where Self == RoundedRectangle { public static func rect(cornerRadius: CGFloat, style: RoundedCornerStyle = .continuous) -> RoundedRectangle { RoundedRectangle(cornerRadius: cornerRadius) } }
 
 // MARK: State
+extension Font { public enum TextStyle: Hashable, Sendable { case largeTitle, title, title2, title3, headline, subheadline, body, callout, footnote, caption, caption2 } }
+@propertyWrapper public struct ScaledMetric<Value: BinaryFloatingPoint> { public init(wrappedValue: Value, relativeTo style: Font.TextStyle) { self.wrappedValue = wrappedValue }; public init(wrappedValue: Value) { self.wrappedValue = wrappedValue }; public private(set) var wrappedValue: Value }
 @propertyWrapper public struct State<V> { public init(wrappedValue: V) {}; public init(initialValue: V) {}; public var wrappedValue: V { get { fatalError() } nonmutating set {} }; public var projectedValue: Binding<V> { fatalError() } }
 extension State where V: ExpressibleByNilLiteral { public init() {} }
 @propertyWrapper @dynamicMemberLookup public struct Binding<Value> { public init(projectedValue: Binding<Value>) { self = projectedValue }; public subscript<T>(dynamicMember k: WritableKeyPath<Value, T>) -> Binding<T> { fatalError() }; public func animation(_ a: Animation? = nil) -> Binding<Value> { self };  public init(@_inheritActorContext get: @escaping @isolated(any) @Sendable () -> Value, @_inheritActorContext set: @escaping @isolated(any) @Sendable (Value) -> Void) {}; public var wrappedValue: Value { get { fatalError() } nonmutating set {} }; public var projectedValue: Self { self } }
@@ -336,7 +339,7 @@ public enum AccessibilityAdjustmentDirection { case increment, decrement }
 public enum VerticalEdge { case top, bottom }; public enum SafeAreaKind { case all, keyboard, container }; public struct RepeatBehavior { public static let enabled = Self() }; public enum SubmitLabel { case done, next, search }
 extension Text { public enum Case { case uppercase, lowercase } }
 extension EdgeInsets { public init(top: CGFloat, leading: CGFloat, bottom: CGFloat, trailing: CGFloat) { self.init(top: top, bottom: bottom) } }
-@MainActor public class UIApplication { public static let shared = UIApplication(); public var alternateIconName: String? { nil }; public func setAlternateIconName(_ s: String?) async throws {}; public static let openNotificationSettingsURLString = ""; public static let openSettingsURLString = ""; public var isProtectedDataAvailable: Bool { true }
+@MainActor public class UIApplication { public enum State { case active, inactive, background }; public var applicationState: State { .active }; public static let shared = UIApplication(); public var alternateIconName: String? { nil }; public func setAlternateIconName(_ s: String?) async throws {}; public static let openNotificationSettingsURLString = ""; public static let openSettingsURLString = ""; public var isProtectedDataAvailable: Bool { true }
     public func beginBackgroundTask(expirationHandler: (() -> Void)? = nil) -> UIBackgroundTaskIdentifier { .invalid }; public func endBackgroundTask(_ i: UIBackgroundTaskIdentifier) {} }
 public struct UIBackgroundTaskIdentifier: Equatable, Sendable { public static let invalid = Self() }
 public class UITraitCollection { public enum S { case dark, light }; public var userInterfaceStyle: S { .light } }
@@ -473,3 +476,5 @@ extension View { public func hidden() -> some View { AnyV() } }
 extension View { public func animation<V: View>(_ a: Animation?, @ViewBuilder body: (AnyV) -> V) -> some View { AnyV() } }
 extension ProcessInfo { public var isLowPowerModeEnabled: Bool { false } }
 extension View where Self: Equatable { public func equatable() -> some View { AnyV() } }
+public struct VariableColorEffect { public static let variableColor = Self(); public var iterative: Self { self } }
+extension View { public func symbolEffect(_ e: VariableColorEffect, isActive: Bool) -> some View { AnyV() } }

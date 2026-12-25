@@ -48,3 +48,29 @@ protocol AppShortcutsProvider { @AppShortcutsBuilder static var appShortcuts: [A
 enum CMAuthorizationStatus { case notDetermined, restricted, denied, authorized }
 final class CMPedometerData { var numberOfSteps: NSNumber { 0 } }
 final class CMPedometer { static func isStepCountingAvailable() -> Bool { false }; static func authorizationStatus() -> CMAuthorizationStatus { .denied }; func queryPedometerData(from: Date, to: Date, withHandler: @escaping (CMPedometerData?, (any Error)?) -> Void) {} }
+
+// The microphone, and the ear of iOS.
+final class AVAudioApplication: @unchecked Sendable { enum Permission { case granted, denied, undetermined }; static let shared = AVAudioApplication(); var recordPermission: Permission { .denied }; static func requestRecordPermission() async -> Bool { false } }
+final class AVAudioSession: @unchecked Sendable { static func sharedInstance() -> AVAudioSession { fatalError() }; static let interruptionNotification = Notification.Name("x"), mediaServicesWereResetNotification = Notification.Name("y"); var isInputAvailable: Bool { true }
+    enum InterruptionType: UInt { case ended, began }; struct Category { static let playAndRecord = Category() }; struct CategoryOptions: OptionSet { let rawValue: Int; static let mixWithOthers = Self(rawValue: 1), defaultToSpeaker = Self(rawValue: 2), allowBluetoothA2DP = Self(rawValue: 4) }
+    struct SetActiveOptions: OptionSet { let rawValue: Int; static let notifyOthersOnDeactivation = Self(rawValue: 1) }
+    func setCategory(_ c: Category, options: CategoryOptions) throws {}; func setActive(_ on: Bool, options: SetActiveOptions = []) throws {}; func setAllowHapticsAndSystemSoundsDuringRecording(_ on: Bool) throws {} }
+let AVAudioSessionInterruptionTypeKey = "x"
+extension Notification.Name { static let AVAudioEngineConfigurationChange = Notification.Name("x") }
+typealias AVAudioFramePosition = Int64
+final class AVAudioFormat: Equatable { static func == (a: AVAudioFormat, b: AVAudioFormat) -> Bool { true }; var sampleRate: Double { 0 }; var channelCount: UInt32 { 0 } }
+func openMicrophone(_ engine: AVAudioEngine, _ take: @escaping (AVAudioPCMBuffer, AVAudioTime) -> Void) -> Bool { true }
+func closeMicrophone(_ engine: AVAudioEngine) {}
+final class AVAudioPCMBuffer { let format = AVAudioFormat(); var frameLength: UInt32 { 0 }; var floatChannelData: UnsafePointer<UnsafeMutablePointer<Float>>? { nil } }
+final class AVAudioTime { var sampleTime: Int64 { 0 } }
+final class AVAudioInputNode { func outputFormat(forBus: Int) -> AVAudioFormat { AVAudioFormat() }; func installTap(onBus: Int, bufferSize: UInt32, format: AVAudioFormat?, block: @escaping (AVAudioPCMBuffer, AVAudioTime) -> Void) {}; func removeTap(onBus: Int) {} }
+final class AVAudioEngine { var inputNode: AVAudioInputNode { AVAudioInputNode() }; var isRunning: Bool { false }; func prepare() {}; func start() throws {}; func stop() {} }
+struct CMTime { init(seconds: Double, preferredTimescale: Int32) {} }
+protocol SNRequest {}
+protocol SNResult {}
+protocol SNResultsObserving { func request(_ request: any SNRequest, didProduce result: any SNResult) }
+struct SNClassifierIdentifier { static let version1 = Self() }
+final class SNClassifySoundRequest: SNRequest { init(classifierIdentifier: SNClassifierIdentifier) throws {}; var windowDuration = CMTime(seconds: 1, preferredTimescale: 1); var overlapFactor = 0.5 }
+struct SNClassification { var identifier: String; var confidence: Double }
+final class SNClassificationResult: SNResult { var classifications: [SNClassification] { [] } }
+final class SNAudioStreamAnalyzer { init(format: AVAudioFormat) {}; func add(_ request: any SNRequest, withObserver: any SNResultsObserving) throws {}; func analyze(_ buffer: AVAudioPCMBuffer, atAudioFramePosition: Int64) {}; func removeAllRequests() {} }

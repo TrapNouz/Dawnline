@@ -76,6 +76,9 @@ public enum CornerStyle: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    /// The same, but never a circle: for what has to look like a box, such as the ticks of a list.
+    public func box(_ side: Double) -> Corners { self == .round ? Corners(all: side * 0.32, bend: bend) : square(side) }
+
     /// Only the ends of a group are wide.
     private func ends(_ wide: Double, _ narrow: Double, _ index: Int, _ count: Int) -> Corners {
         let top = index == 0 ? wide : narrow, bottom = index == count - 1 ? wide : narrow

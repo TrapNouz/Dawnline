@@ -29,14 +29,18 @@ Bottles can also be added outside the routine, from the start screen.
 
 **To-do**
 - To-dos have an icon, notes, date, time, reminder, repeat and priority.
-- Lists (such as groceries) have an icon and items to tick off.
+- The page has a section for each kind of thing, with a title, an icon and a number: Tasks, Folders, Lists, Upcoming, Done. The same icon and colour stand for the same thing everywhere, also in the menu at the top (`TodoPart`).
+- Whatever belongs together lies on one card, whatever the chosen corners do with single rows (`onOneCard`). An open folder is one card with small titles: Tasks, Lists. Before 2.4.0 the folder, its tasks, its Upcoming, its lists and its add button were all the same bar, and nobody could tell them apart.
+- A task is round, a list has corners: its icon, its ticks and the empty box where the next item goes. The ticks are in the colour of the list. An empty one says "Empty list". So a list can be told from a task without its title.
+- Folders and lists work the same way (`CardHeader`): a tap opens and closes them, the dots hold everything else. The names in a card begin at the same place, whatever the size of the icon.
+- A button says what it adds: Task or List in a folder, "Add an item" in a list, where the keyboard is there right away.
 - Repeating to-dos come back on their next date the day after they are ticked.
 - The page is called Today, so it shows what is for today, late or without a date.
-- A later to-do has one place: the Upcoming in its folder, or the one on the page when it has no folder. Upcoming looks like a folder with a calendar page instead of an icon, which shows the day that comes next. It is closed at first and says how many there are and when the next one is, but not which. Open, they are sorted by day for a week, next week, and by month. On its day a to-do moves up into its folder, at midnight if the app is open.
+- All that comes later is in one place, Upcoming, at the end of the page. A folder only says how many wait. It is closed at first and says how many there are and when the next one is, but not which. Open, every day has its date on the left, and the days hang together on a thin line. On its day a to-do moves up into its folder, at midnight if the app is open.
 - What opens near the end of the page moves the page up until it can be seen. Something long stops with its title in the upper third.
-- Two folders called Upcoming on one page were confusing. So everything has a tag with its folder (`FolderTag`), or "No folder". Without any folder there are no tags. The Upcoming in a folder is smaller than the folder, and a fine frame runs around an open folder where it is more than one card.
-- For planning ahead across folders, the menu at the top can gather all later to-dos in one Upcoming on the page. The folders then only say how many wait.
-- Folders are sections. The folder says how much is left and how much is for today. Closed, it also says how many are upcoming.
+- Everything has a tag with its folder (`FolderTag`), or "No folder". Without any folder there are no tags.
+- From 1.6.1 to 2.3.0 each folder had an Upcoming of its own, and two or three of them on one page were confusing. Who prefers it can switch it on in the menu at the top (`keepsUpcomingInFolders`). It then stands in the folder under its own small title.
+- A folder says how much is left and how much is for today, and with nothing for today how many are upcoming.
 - A list can remove its ticked items. They leave after 2 seconds, so a tick on the wrong one can be taken back, and do not go to the bin: a week of groceries would bury everything else in it.
 - The button at the top hides sections. Nothing in them changes, and their notifications still come. The button is orange while something is hidden.
 - Deleting puts things in the bin, with no question first, because they can be put back. The bin's place in the bottom bar is fixed, so the row can fly into it. A shorter time that would delete something at once asks first.
@@ -91,6 +95,31 @@ Bottles can also be added outside the routine, from the start screen.
 - Picking another on the start screen lasts until the next pick, or for that day only when a date or weekday decides.
 - A profile can have its own start time. Copying tasks into a new profile makes them separate tasks.
 - In Obsidian's routine note a profile is a `##` heading with its name. A heading that is no profile stays the writer's own, and its tasks belong to the first one.
+
+**Hands-free**
+- A task can end by the sound it makes, so that nobody has to touch the phone with wet hands. Off for every task until someone switches it on, on its card.
+- Three sounds: running water, a toothbrush and a vacuum cleaner. iOS knows them by name (`SNClassifySoundRequest`, on the iPhone itself). Which one a task has depends on its icon, not on its name, so it works in every language (`SoundSign`).
+- The rules are plain values in `Core/HandsFree.swift`: some sound in all before its end means anything (30 seconds, teeth 20), a quiet time (45 seconds, teeth 20), then a few seconds in which "Not yet" waits twice as long (15, teeth 10).
+- How sure iOS has to be is measured, not guessed. The app's settings were tried on ESC-50, 2000 public recordings of 50 everyday sounds, also softer and with songs over them. It hardly ever takes anything else for a toothbrush or a vacuum cleaner, so 7 and 5 % are enough. For water it takes 30 %, and 12 % beside music, which on its own never sounds like water.
+- A fan that runs on after the shower sounds a little like water as well. Below 50 % it only counts when it is about as loud as the shower was.
+- Whole tasks played with these recordings through the real rules, most of them over a minute after the sound stops:
+
+| | never noticed | ended too early | still going 4 minutes later |
+| --- | --- | --- | --- |
+| Shower | 3 % | 0 % | 0 % |
+| Shower, a fan goes on | 1 % | 0 % | 6 % |
+| Shower, music as loud | 7 % | 0 % | 2 % |
+| Shower, music four times as loud | 43 % | 2 % | 3 % |
+| Toothbrush | 2 % | 0 % | 0 % |
+| Vacuum cleaner | 3 % | 0 % | 1 % |
+
+- When nothing is noticed, the task simply runs until its time is up, like any other.
+- Between the two round buttons stands what is heard: listening, running, off, done in a few seconds.
+- The microphone runs only while such a task runs, also with the screen off, and music goes on. Each second of sound is looked at once and forgotten.
+- iOS opens the microphone only for an app that is on the screen. So it is open already in the cooldown right before such a task ("Ready to listen", nothing counts yet), and the iPhone can be locked on the way to the shower. When Dawnline sleeps anyway, the notification at the start of the task asks to open it.
+- After a pause or a phone call the quiet starts anew: whoever comes back is not done yet.
+- When the microphone changes in the wrong moment (a call, headphones), iOS ends an app that tries to open it, and Swift can't catch that. So the few calls that can do this are in `App/OpenMicrophone.m`, where it is an answer like any other. Then it tries again: after one second, two, four, and every ten.
+- A task whose time ran out is still heard out during its cooldown, and then counts as done.
 
 **When you get up**
 - A notification that the routine is ready, as soon as someone is out of bed. Nothing of it is on before they set it up.
