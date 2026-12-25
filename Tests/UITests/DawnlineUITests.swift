@@ -8,7 +8,9 @@ final class DawnlineUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(_ arguments: String...) {
+    private func launch(_ arguments: String...) { launch(arguments) }
+
+    private func launch(_ arguments: [String]) {
         app = XCUIApplication()
         app.launchArguments = ["-uiTest"] + arguments
         app.launch()
@@ -832,8 +834,14 @@ final class DawnlineUITests: XCTestCase {
         }
     }
 
-    func testMotionOfTheEvening() {
-        launch("-motion", "-short", "-hour", "21")
+    func testMotionOfTheEvening() { filmARoutine("-hour", "21") }
+
+    /// The day is softer there, and its sky is deep blue at the end.
+    func testMotionOnADarkPhone() { filmARoutine("-dark") }
+
+    /// Three short tasks, from the start page to the page after it.
+    private func filmARoutine(_ flags: String...) {
+        launch(["-motion", "-short"] + flags)
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
         Thread.sleep(forTimeInterval: 1.5)
         app.buttons["start"].tap()
