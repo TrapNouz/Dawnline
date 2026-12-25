@@ -71,6 +71,19 @@ private let now = calendar.date(from: DateComponents(year: 2026, month: 12, day:
         #expect(sections.lists.count == 2)
     }
 
+    @Test func somethingCanBeMovedToAnotherFolderAndOutOfAll() throws {
+        var data = data()
+        let loose = try #require(data.todos.last), packing = try #require(data.lists.last)
+        data.move(loose.id, to: home.id)
+        data.move(packing.id, to: work.id)
+        #expect(data.todos.last?.folderID == home.id && data.lists.last?.folderID == work.id)
+        #expect(data.todos.dropLast().allSatisfy { $0.folderID == work.id }, "nothing else moves")
+        data.move(loose.id, to: UUID())
+        #expect(data.todos.last?.folderID == home.id, "it never goes to a folder that isn't there")
+        data.move(loose.id, to: nil)
+        #expect(TodoSections(data, now: now, calendar: calendar).today.map(\.title) == ["Loose"])
+    }
+
     @Test func removingAFolderKeepsWhatWasInIt() {
         var data = data()
         data.removeFolder(work.id, throwingAwayContents: false, at: now)

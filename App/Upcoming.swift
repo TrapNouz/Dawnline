@@ -45,7 +45,8 @@ struct UpcomingFolder: View {
             HStack(spacing: 14) {
                 DaySheet(top: sheetTop, day: next.formatted(.dateTime.day()), tint: folder?.tint ?? .orange)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Upcoming").font(.title3.weight(.semibold)).foregroundStyle(Palette.ink)
+                    // In a folder it says so, and is smaller than the folder. It must never look like a folder beside it.
+                    (folder.map { Text("Upcoming in \($0.name)").font(.body.weight(.semibold)) } ?? Text("Upcoming").font(.title3.weight(.semibold))).foregroundStyle(Palette.ink)
                     Text(detail).font(.subheadline).foregroundStyle(Palette.soft).contentTransition(.numericText())
                 }
                 Spacer(minLength: 4)

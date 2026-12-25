@@ -4,6 +4,7 @@ import DawnlineCore
 /// A folder as a section: its own row on top, and everything in it unfolding from underneath.
 struct FolderGroup: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.corners) private var corners
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let section: FolderSection
     @State private var confirmsRemove = false
@@ -11,6 +12,8 @@ struct FolderGroup: View {
     private var folder: TodoFolder { section.folder }
     private var hasUpcoming: Bool { !section.upcoming.isEmpty && model.data.todoView.upcomingIsInFolders }
     private var rowCount: Int { section.items.count + (hasUpcoming ? 1 : 0) + 2 }
+    /// Holds an open folder and everything in it together, where that is more than one card.
+    private var hasFrame: Bool { folder.isOpen && (!corners.joinsRows || !section.lists.isEmpty) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -33,6 +36,8 @@ struct FolderGroup: View {
                 }
             }
         }
+        .padding(.vertical, hasFrame ? FolderFrame.room : 0)
+        .background { if hasFrame { FolderFrame().transition(.opacity) } }
         .risesWhenOpened(folder.isOpen)
         .sensoryFeedback(.selection, trigger: folder.isOpen)
     }
@@ -119,11 +124,45 @@ struct FolderGroup: View {
     private var detail: String {
         if section.isEmpty { return "Empty" }
         if section.leftCount == 0 {
-            let now = section.items.isEmpty && section.lists.isEmpty && section.finished.isEmpty && section.upcomingCount > 0 ? "Nothing today" : "All done"
+            let now = section.items.isEmpty && section.lists.allSatisfy(\.entries.isEmpty) && section.finished.isEmpty && section.upcomingCount > 0 ? "Nothing today" : "All done"
             // Said once: in an open folder the row for it is right below.
             return section.upcomingCount == 0 || folder.isOpen && hasUpcoming ? now : "\(now), \(section.upcomingCount) upcoming"
         }
         return section.dueCount > 0 ? "\(section.leftCount) left, \(section.dueCount) for today" : "\(section.leftCount) left"
+    }
+}
+
+/// A fine line around an open folder, a little outside of its cards.
+private struct FolderFrame: View {
+    static let room = 7.0
+    @Environment(\.corners) private var corners
+
+    var body: some View {
+        let shape = CornerShape(corners.card().around(Self.room))
+        shape
+            .fill(Palette.ink.opacity(0.03))
+            .overlay { shape.strokeBorder(Palette.ink.opacity(0.11), lineWidth: 1) }
+            .padding(.horizontal, -Self.room)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Puts a to-do or a list into another folder, right from its menu.
+struct MoveMenu: View {
+    @Environment(AppModel.self) private var model
+    let current: UUID?
+    let move: (UUID?) -> Void
+
+    var body: some View {
+        let folders = model.data.folders, place = folders.first { $0.id == current }
+        if !folders.isEmpty {
+            Menu {
+                ForEach(folders) { folder in if folder.id != place?.id { Button { move(folder.id) } label: { Label(folder.name, systemImage: folder.symbol) } } }
+                if place != nil { Button("No folder", systemImage: "tray") { move(nil) } }
+            } label: {
+                Label("Move to", systemImage: "folder")
+            }
+        }
     }
 }
 

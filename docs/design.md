@@ -34,6 +34,7 @@ Bottles can also be added outside the routine, from the start screen.
 - The page is called Today, so it shows what is for today, late or without a date.
 - A later to-do has one place: the Upcoming in its folder, or the one on the page when it has no folder. Upcoming looks like a folder with a calendar page instead of an icon, which shows the day that comes next. It is closed at first and says how many there are and when the next one is, but not which. Open, they are sorted by day for a week, next week, and by month. On its day a to-do moves up into its folder, at midnight if the app is open.
 - What opens near the end of the page moves the page up until it can be seen. Something long stops with its title in the upper third.
+- Two folders called Upcoming on one page were confusing. So the one in a folder is called "Upcoming in Personal" and is smaller than the folder, a fine frame runs around an open folder where it is more than one card, and the one on the page stands below "Not in a folder".
 - For planning ahead across folders, the menu at the top can gather all later to-dos in one Upcoming on the page. The folders then only say how many wait.
 - Folders are sections. The folder says how much is left and how much is for today. Closed, it also says how many are upcoming.
 - A list can remove its ticked items. They leave after 2 seconds, so a tick on the wrong one can be taken back, and do not go to the bin: a week of groceries would bury everything else in it.

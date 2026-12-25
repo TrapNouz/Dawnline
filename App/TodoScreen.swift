@@ -197,7 +197,14 @@ struct TodoScreen: View {
                 .transition(.settle(reduceMotion))
         }
         if shown.contains(.lists) { ForEach(sections.lists) { list in ListGroup(list: list, flies: isDawn).transition(.settle(reduceMotion)) } }
-        if shown.contains(.upcoming) { UpcomingFolder(items: sections.upcoming).transition(.settle(reduceMotion)) }
+        if shown.contains(.upcoming) {
+            VStack(alignment: .leading, spacing: 10) {
+                // Each folder has an Upcoming of its own. This one is for what is in none of them.
+                if shown.contains(.folders), !view.gathersUpcoming { Text("Not in a folder").sectionTitle().padding(.horizontal, 16).transition(.settle(reduceMotion)) }
+                UpcomingFolder(items: sections.upcoming)
+            }
+            .transition(.settle(reduceMotion))
+        }
         if shown.contains(.done) { finishedBefore(sections).transition(.settle(reduceMotion)) }
     }
 
@@ -295,6 +302,7 @@ struct TodoRow: View {
                 .sensoryFeedback(.success, trigger: item.isDone) { _, done in done }
                 .contextMenu {
                     Button("Edit", systemImage: "pencil") { model.sheet = .editTodo(item) }
+                    MoveMenu(current: item.folderID) { model.move(item.id, to: $0) }
                     Button("Delete", systemImage: "trash", role: .destructive) { model.throwAway(item.id) }
                 }
         }
@@ -437,6 +445,7 @@ struct ListGroup: View {
             .accessibilityHint("Opens the list to make changes")
             .contextMenu {
                 Button("Edit", systemImage: "pencil") { model.sheet = .editList(list) }
+                MoveMenu(current: list.folderID) { model.move(list.id, to: $0) }
                 Button("Delete list", systemImage: "trash", role: .destructive) { model.throwAway(list.id) }
             }
             .opensPage(list.id.uuidString, radius: 16)
