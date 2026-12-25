@@ -1125,6 +1125,21 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 45), "and still ends by itself")
     }
 
+    /// Someone locks their iPhone on the way to the shower. iOS would not open the microphone then, so it is open already.
+    func testTheMicrophoneIsReadyBeforeTheShower() {
+        launch("-handsFree", "-before", "-dark")
+        app.buttons["start"].tap()
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["ear"].firstMatch.exists, "stretching makes no sound")
+        app.buttons["done"].tap()
+        XCTAssertTrue(ear("Ready to listen").waitForExistence(timeout: 5))
+        shot("W7 ready before the shower")
+        XCTAssertTrue(ear("Listening for water").waitForExistence(timeout: 15))
+        XCTAssertTrue(ear("Water is running").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 40), "it ends by itself like any other")
+        XCTAssertFalse(app.descendants(matching: .any)["ear"].firstMatch.exists, "getting dressed makes no sound")
+    }
+
     /// Only a task that can be heard has the switch, and it is off at first.
     func testMakingATaskHandsFree() {
         launch("-dark")

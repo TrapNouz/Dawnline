@@ -99,6 +99,8 @@ Bottles can also be added outside the routine, from the start screen.
 - The rules are plain values in `Core/HandsFree.swift`: 30 seconds of sound in all before its end means anything, 45 seconds of quiet, then 15 seconds in which "Not yet" waits twice as long.
 - Between the two round buttons stands what is heard: listening, running, off, done in a few seconds.
 - The microphone runs only while such a task runs, also with the screen off, and music goes on. Each second of sound is looked at once and forgotten.
+- iOS opens the microphone only for an app that is on the screen. So it is open already in the cooldown right before such a task ("Ready to listen", nothing counts yet), and the iPhone can be locked on the way to the shower. When Dawnline sleeps anyway, the notification at the start of the task asks to open it.
+- After a pause or a phone call the quiet starts anew: whoever comes back is not done yet.
 - A task whose time ran out is still heard out during its cooldown, and then counts as done.
 
 **When you get up**

@@ -12,6 +12,7 @@ extension SoundSign {
 
     func text(_ stage: HandsFree.Stage) -> LocalizedStringKey {
         switch (self, stage) {
+        case (_, .waiting): "Ready to listen"
         case (.water, .listening): "Listening for water"
         case (.water, .hearing): "Water is running"
         case (.water, _): "Water is off"

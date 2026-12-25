@@ -14,6 +14,14 @@ public enum SoundSign: String, CaseIterable, Sendable {
         }
     }
 
+    /// As in "it can hear the water".
+    var name: String {
+        switch self {
+        case .water: "the water"
+        case .vacuum: "the vacuum"
+        }
+    }
+
     /// The names iOS has for it. A shower sounds like rain to it, a full tap like a waterfall.
     private var names: [String] {
         switch self {
@@ -33,6 +41,8 @@ public enum SoundSign: String, CaseIterable, Sendable {
 /// Follows a task by its sound, and finds out when it is done. Plain values, so that a whole shower can be played in a test.
 public struct HandsFree: Equatable, Sendable {
     public enum Stage: Hashable, Sendable {
+        /// Its turn comes after this cooldown. Nothing counts yet.
+        case waiting
         /// Nothing yet.
         case listening
         /// There it is.
@@ -58,7 +68,7 @@ public struct HandsFree: Equatable, Sendable {
 
     public let task: UUID
     public let sign: SoundSign
-    public private(set) var stage = Stage.listening
+    public private(set) var stage: Stage
     /// How long it was heard in all.
     public private(set) var heard = 0.0
     /// Reports come about once a second. After more than this, in seconds, nobody was listening.
@@ -69,11 +79,17 @@ public struct HandsFree: Equatable, Sendable {
     private var last: Date?
 
     /// Nil when the task is not hands-free, or can't be heard.
-    public init?(_ task: RoutineTask, pace: Pace = .usual) {
-        guard task.isHandsFree, let sign = SoundSign.of(task.symbol) else { return nil }
+    public init?(_ task: RoutineTask, isNow: Bool = true, pace: Pace = .usual) {
+        guard let sign = task.soundSign else { return nil }
         self.task = task.id
         self.sign = sign
         self.pace = pace
+        stage = isNow ? .listening : .waiting
+    }
+
+    /// The cooldown before it is over.
+    public mutating func begin() {
+        if stage == .waiting { stage = .listening }
     }
 
     /// Takes in what was heard a moment ago, about once a second. Returns true when the task is done.
@@ -82,6 +98,7 @@ public struct HandsFree: Equatable, Sendable {
         let gap = last.map { max(0, now.timeIntervalSince($0)) } ?? 0, passed = min(2, gap)
         if gap > Self.longestGap { goOn() }
         last = now
+        guard stage != .waiting else { return false }
         // A single slip of the ear changes nothing.
         recent = (recent + [isThere]).suffix(4)
         if recent.filter({ $0 }).count >= 2 {
@@ -113,6 +130,23 @@ public struct HandsFree: Equatable, Sendable {
         silence = 0
         pace.pause *= 2
         stage = .off
+    }
+}
+
+extension RoutineTask {
+    /// What gives this task away. Nil when it is not hands-free, or can't be heard.
+    public var soundSign: SoundSign? { isHandsFree ? SoundSign.of(symbol) : nil }
+}
+
+extension RoutineRun {
+    /// What the microphone has to be open for, also during a pause: a hands-free task, or one that comes right after this cooldown.
+    /// iOS opens the microphone only for an app that is on the screen. Someone who locks their iPhone in the cooldown would never be heard without that.
+    public var toHear: (task: RoutineTask, isNow: Bool)? {
+        guard !isOver else { return nil }
+        // One whose time ran out can still be heard out, until the next one starts.
+        if !isResting || timeUp != nil, current.soundSign != nil { return (current, true) }
+        guard isResting, let next, next.soundSign != nil else { return nil }
+        return (next, false)
     }
 }
 

@@ -103,6 +103,11 @@ extension TestSupport {
         if arguments.contains("-handsFree") {
             data.tasks = [RoutineTask(name: "Shower", symbol: "shower.fill", minutes: 10), RoutineTask(name: "Get dressed", symbol: "tshirt.fill", minutes: 5)]
             data.tasks[0].isHandsFree = true
+            // With another one before it, and a short cooldown.
+            if arguments.contains("-before") {
+                data.tasks.insert(RoutineTask(name: "Stretch", symbol: "figure.flexibility", minutes: 5), at: 0)
+                data.tasks[0].cooldown = 10
+            }
         }
         // Three to-dos and nothing else.
         if arguments.contains("-few") {

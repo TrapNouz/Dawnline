@@ -3,7 +3,7 @@
 ## 2.3.0
 
 - Hands-free: a shower, a bath, the dishes or vacuuming can be done by themselves. Dawnline hears the water while that task runs. When it has been off for a minute, the task is done and your cooldown starts. While you only use soap, nothing happens, and "Not yet" gives you more time.
-- It is off until you switch it on, on the card of a task. The microphone only listens while that task runs. Nothing is recorded, and nothing leaves your iPhone.
+- It is off until you switch it on, on the card of a task. The microphone is only open while that task runs and in the cooldown right before it, so you can lock your iPhone on the way to the shower. Nothing is recorded, and nothing leaves your iPhone.
 
 ## 2.2.0
 

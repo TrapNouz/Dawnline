@@ -33,6 +33,7 @@ import Testing
 
     private func name(_ stage: HandsFree.Stage) -> String {
         switch stage {
+        case .waiting: "waiting"
         case .listening: "listening"
         case .hearing: "hearing"
         case .off: "off"
@@ -118,6 +119,62 @@ import Testing
         #expect(play([(true, 120), (false, 50)], in: &other).done == nil && name(other.stage) == "ending")
         let done = try #require(quiet(from: 900, in: &other))
         #expect(abs(done - 60) < 4, "after the call the quiet starts anew: \(done)")
+    }
+
+    /// iOS opens the microphone only for an app on the screen. Someone who locks their iPhone in the cooldown before the shower would never be heard.
+    @Test func itIsAwakeInTheCooldownBefore() throws {
+        let stretch = RoutineTask(name: "Stretch", symbol: "figure.flexibility", minutes: 5), shower = task(), dress = RoutineTask(name: "Get dressed", symbol: "tshirt.fill", minutes: 5)
+        var run = try #require(RoutineRun(tasks: [stretch, shower, dress], cooldown: 60, now: start))
+        func now() -> String { run.toHear.map { "\($0.task.name) \($0.isNow ? "now" : "soon")" } ?? "nothing" }
+        #expect(now() == "nothing", "stretching makes no sound")
+        run.markDone(stretch.id, at: start.addingTimeInterval(100))
+        #expect(run.isResting && now() == "Shower soon")
+        run.catchUp(to: start.addingTimeInterval(161))
+        #expect(now() == "Shower now")
+        run.markDone(shower.id, at: start.addingTimeInterval(500))
+        #expect(run.isResting && now() == "nothing")
+
+        // Its time ran out, but the water still runs. The bath after it has to wait.
+        var bath = task("bathtub.fill")
+        bath.name = "Bath"
+        var other = try #require(RoutineRun(tasks: [shower, bath], cooldown: 60, now: start))
+        other.catchUp(to: start.addingTimeInterval(601))
+        #expect(other.isResting && other.toHear?.task.id == shower.id && other.toHear?.isNow == true)
+        other.catchUp(to: start.addingTimeInterval(661))
+        #expect(other.toHear?.task.id == bath.id && other.toHear?.isNow == true)
+        other.markDone(bath.id, at: start.addingTimeInterval(700))
+        #expect(other.isOver && other.toHear == nil)
+        let plain = try #require(RoutineRun(tasks: [task(isHandsFree: false)], cooldown: 60, now: start))
+        #expect(plain.toHear == nil)
+    }
+
+    /// A tap that runs in the cooldown is not the shower.
+    @Test func nothingCountsBeforeTheTask() throws {
+        var ear = try #require(HandsFree(task(), isNow: false))
+        #expect(names(play([(true, 60), (false, 90)], in: &ear).stages) == ["waiting"])
+        #expect(ear.heard == 0)
+        ear.begin()
+        #expect(ear.stage == .listening)
+        let isDone = ear.hear(false, at: start.addingTimeInterval(151))
+        #expect(!isDone && ear.stage == .listening)
+        let played = quiet(from: 152, in: &ear)
+        #expect(played == nil, "it never ran")
+    }
+
+    /// While Dawnline sleeps it can't start to listen. One tap on the notification is enough.
+    @Test func theNotificationAsksForATap() throws {
+        let stretch = RoutineTask(name: "Stretch", symbol: "figure.flexibility", minutes: 5), shower = task()
+        var data = AppData(tasks: [stretch, shower])
+        data.run = RoutineRun(tasks: [stretch, shower], cooldown: 60, now: start)
+        let calendar = Calendar(identifier: .gregorian)
+        func text(_ hearing: NotificationPlan.Hearing) -> String? {
+            NotificationPlan.make(for: data, now: start.addingTimeInterval(1), calendar: calendar, hearing: hearing).first { $0.title == "Shower" }?.body
+        }
+        #expect(text(.asleep) == "10 min, starting now. Open Dawnline so it can hear the water.")
+        #expect(text(.ready(shower.id)) == "10 min, starting now.")
+        #expect(text(.ready(stretch.id)) == text(.asleep))
+        #expect(text(.never) == "10 min, starting now.", "without a microphone there is nothing to ask for")
+        #expect(!NotificationPlan.make(for: data, now: start, calendar: calendar, hearing: .asleep).contains { $0.title == "Stretch" && $0.body.contains("Open") })
     }
 
     @Test func onlyWhatCanBeHeard() {

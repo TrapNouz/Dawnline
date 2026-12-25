@@ -2,18 +2,17 @@ import AVFoundation
 import SoundAnalysis
 import DawnlineCore
 
-/// Listens for one kind of sound, and says about once a second whether it is there.
+/// Listens, and says about once a second what is there: the names iOS has for sounds, and how sure it is of each.
 @MainActor
 protocol Ear: AnyObject {
     func start()
     func stop()
 }
 
-/// The microphone, for as long as one task runs. iOS looks at each second of sound once and then forgets it: nothing is recorded, and nothing leaves the iPhone.
+/// The microphone. iOS looks at each second of sound once and then forgets it: nothing is recorded, and nothing leaves the iPhone.
 /// It goes on while the screen is off, or nobody could shower with it.
 nonisolated final class Microphone: NSObject, Ear, SNResultsObserving, @unchecked Sendable {
-    private let sign: SoundSign
-    private let report: @MainActor @Sendable (Bool) -> Void
+    private let report: @MainActor @Sendable ([String: Double]) -> Void
     /// Everything that can take a while happens here, one after the other.
     private let queue = DispatchQueue(label: "app.dawnline.ear", qos: .userInitiated)
     private var engine: AVAudioEngine?
@@ -26,8 +25,7 @@ nonisolated final class Microphone: NSObject, Ear, SNResultsObserving, @unchecke
     /// Asks once; later calls return the earlier answer without showing anything.
     static func ask() async -> Bool { await AVAudioApplication.requestRecordPermission() }
 
-    init(for sign: SoundSign, report: @escaping @MainActor @Sendable (Bool) -> Void) {
-        self.sign = sign
+    init(report: @escaping @MainActor @Sendable ([String: Double]) -> Void) {
         self.report = report
         super.init()
         // A phone call takes the microphone away. New headphones change what comes in.
@@ -110,26 +108,31 @@ nonisolated final class Microphone: NSObject, Ear, SNResultsObserving, @unchecke
 
     func request(_ request: any SNRequest, didProduce result: any SNResult) {
         guard let result = result as? SNClassificationResult else { return }
-        let isThere = sign.isHeard(in: Dictionary(result.classifications.map { ($0.identifier, $0.confidence) }) { first, _ in first }), report = report
-        Task { @MainActor in report(isThere) }
+        let sounds = Dictionary(result.classifications.map { ($0.identifier, $0.confidence) }) { first, _ in first }, report = report
+        Task { @MainActor in report(sounds) }
     }
 }
 
-/// For the screen tests: three seconds of nothing, nine seconds of water, and then quiet.
+/// For the screen tests: three seconds of nothing, nine seconds of water, and then quiet. All of it once the cooldown before the task is over.
 @MainActor
 final class SampleEar: Ear {
     static let pace = HandsFree.Pace(least: 4, pause: 4, warning: 8)
-    private let report: @MainActor @Sendable (Bool) -> Void
+    private let report: @MainActor @Sendable ([String: Double]) -> Void
+    private let first: Int
     private var shower: Task<Void, Never>?
 
-    init(report: @escaping @MainActor @Sendable (Bool) -> Void) { self.report = report }
+    init(after wait: TimeInterval, report: @escaping @MainActor @Sendable ([String: Double]) -> Void) {
+        self.report = report
+        first = Int(wait * 2)
+    }
 
     func start() {
+        guard shower == nil else { return }
         shower = Task {
             for step in 0... {
                 try? await Task.sleep(for: .milliseconds(500))
                 guard !Task.isCancelled else { return }
-                report((6..<24).contains(step))
+                report((6..<24).contains(step - first) ? ["water": 0.9] : [:])
             }
         }
     }
