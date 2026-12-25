@@ -116,23 +116,25 @@ nonisolated final class Microphone: NSObject, Ear, SNResultsObserving, @unchecke
 /// For the screen tests: three seconds of nothing, nine seconds of water, and then quiet. All of it once the cooldown before the task is over.
 @MainActor
 final class SampleEar: Ear {
-    static let pace = HandsFree.Pace(least: 4, pause: 4, warning: 8)
+    /// Much faster than a real shower, but slow enough for a busy Mac.
+    static let pace = HandsFree.Pace(least: 4, pause: 6, warning: 15)
     private let report: @MainActor @Sendable ([String: Double]) -> Void
-    private let first: Int
+    private let wait: TimeInterval
     private var shower: Task<Void, Never>?
 
     init(after wait: TimeInterval, report: @escaping @MainActor @Sendable ([String: Double]) -> Void) {
         self.report = report
-        first = Int(wait * 2)
+        self.wait = wait
     }
 
     func start() {
         guard shower == nil else { return }
         shower = Task {
-            for step in 0... {
+            let start = Date.now.addingTimeInterval(wait)
+            while true {
                 try? await Task.sleep(for: .milliseconds(500))
                 guard !Task.isCancelled else { return }
-                report((6..<24).contains(step - first) ? ["water": 0.9] : [:])
+                report((3..<12).contains(Date.now.timeIntervalSince(start)) ? ["water": 0.9] : [:])
             }
         }
     }

@@ -1090,11 +1090,11 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(ear("Listening for water").waitForExistence(timeout: 5))
         XCTAssertTrue(ear("Water is running").waitForExistence(timeout: 10))
         shot("W1 water is running")
-        XCTAssertTrue(ear("Water is off").waitForExistence(timeout: 15))
-        XCTAssertTrue(app.buttons["notYet"].waitForExistence(timeout: 10), "someone can still say no")
+        XCTAssertTrue(ear("Water is off").waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["notYet"].waitForExistence(timeout: 20), "someone can still say no")
         XCTAssertTrue(app.buttons["done"].exists, "until then it is not over")
         shot("W2 it is quiet")
-        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 15), "the cooldown has to start by itself")
+        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 30), "the cooldown has to start by itself")
         shows("Cooldown")
         XCTAssertFalse(app.buttons["confirm"].exists, "it counts as done, and not as a task whose time ran out")
         XCTAssertFalse(app.descendants(matching: .any)["ear"].firstMatch.exists, "nothing is listened for any more")
@@ -1122,7 +1122,7 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(ear("Water is off").waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 5)
         XCTAssertTrue(app.buttons["done"].exists, "it goes on")
-        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 45), "and still ends by itself")
+        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 60), "and still ends by itself")
     }
 
     /// Someone locks their iPhone on the way to the shower. iOS would not open the microphone then, so it is open already.
@@ -1136,7 +1136,7 @@ final class DawnlineUITests: XCTestCase {
         shot("W7 ready before the shower")
         XCTAssertTrue(ear("Listening for water").waitForExistence(timeout: 15))
         XCTAssertTrue(ear("Water is running").waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 40), "it ends by itself like any other")
+        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 60), "it ends by itself like any other")
         XCTAssertFalse(app.descendants(matching: .any)["ear"].firstMatch.exists, "getting dressed makes no sound")
     }
 
@@ -1162,7 +1162,7 @@ final class DawnlineUITests: XCTestCase {
     func testMotionOfAShower() {
         launch("-handsFree", "-motion")
         app.buttons["start"].tap()
-        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 60))
         Thread.sleep(forTimeInterval: 2.5)
     }
 
