@@ -22,7 +22,7 @@ public struct GlassTone: Equatable, Sendable {
     public var shade: Double {
         if isNeutral { return 0 }
         if isClear { return 0.3 * (1 + level) }
-        return isDark ? 0.6 + 0.24 * (level - 0.35) / 0.65 : 0.22 * level / 0.35
+        return isDark ? 0.6 + 0.14 * (level - 0.35) / 0.65 : 0.22 * level / 0.35
     }
 
     /// For VoiceOver: how far it is from the middle.

@@ -4,7 +4,7 @@
     pip install cairosvg
     python3 Tools/make_icons.py
 
-The four looks of the Rising switch, the app's own icon, are Icon Composer files, so iOS adds the glass itself. iOS stores each of those many times over
+The app's own icon comes from `make_glass_icons.py`. The four looks of the Rising switch are Icon Composer files, so iOS adds the glass itself. iOS stores each of those many times over
 (about 5 MB), so the further ones are flat pictures. After changing it, renew its previews with
 `--previews <folder>`, the pictures the workflow's "icons only" run makes.
 """
@@ -39,7 +39,7 @@ def varied(key, light, dark, tinted=None):
     return {f"{key}-specializations": [{"value": light}, {"appearance": "dark", "value": dark}] + ([{"appearance": "tinted", "value": tinted}] if tinted else [])}
 
 
-# Rising switch, the app's own icon: steps from night to morning, and the last one is switched on.
+# Rising switch, the app's icon before 2.1: steps from night to morning, and the last one is switched on.
 
 CREAM, NAVY, ORANGE = "FFF6EA", "141A33", "F58A3C"
 

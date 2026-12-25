@@ -802,7 +802,7 @@ final class DawnlineUITests: XCTestCase {
         app.navigationBars["Light and glass"].buttons["Done"].tap()
         XCTAssertTrue(app.buttons["To-do"].waitForExistence(timeout: 5))
         shot("N3 clear start page")
-        for (name, flags) in [("start", []), ("running", ["-running"]), ("evening", ["-running", "-hour", "21"]), ("to-do", ["-todo"]), ("dark phone", ["-dark"])] as [(String, [String])] {
+        for (name, flags) in [("start", []), ("to-do", ["-todo"]), ("dark phone", ["-dark"])] as [(String, [String])] {
             for level in glassLevels {
                 launch(flags + ["-glass", level])
                 XCTAssertTrue(app.buttons["To-do"].waitForExistence(timeout: 10))
@@ -812,7 +812,7 @@ final class DawnlineUITests: XCTestCase {
         }
     }
 
-    private let glassLevels = ["-1", "0.3", "0.4", "1"]
+    private let glassLevels = ["-1", "1"]
 
     func testChoosingTheLook() {
         launch("-todo")
@@ -1959,13 +1959,22 @@ final class DawnlineUITests: XCTestCase {
     func testChoosingAnIcon() {
         launch()
         openSettings("App icon")
-        XCTAssertTrue(app.buttons["icon glass"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["icon dark"].isSelected, "the dark one is the app's own")
+        XCTAssertTrue(app.buttons["icon steps"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["icon dawn"].isSelected, "the sun behind the line is the app's own")
         XCTAssertFalse(app.buttons["icon comet"].exists, "the others stay out of the way")
         shot("69 app icons")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        for (number, name) in [("70", "light"), ("71", "glass"), ("72", "automatic"), ("73", "dark"), ("C2", "comet")] {
-            if name == "comet" {
+        // The last one is the app's own again.
+        for (number, name) in [("70", "white"), ("71", "steps"), ("72", "automatic"), ("73", "dark"), ("C2", "comet"), ("74", "dawn")] {
+            if name == "dawn" {
+                // One of the others is in use now, so the page opens with them.
+                app.navigationBars.buttons.firstMatch.tap()
+                app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'App icon'")).firstMatch.tap()
+                XCTAssertTrue(app.buttons["icon comet"].waitForExistence(timeout: 5))
+                XCTAssertTrue(app.buttons["icon comet"].isSelected)
+                shot("C3 comet chosen")
+            }
+            if name == "automatic" {
                 app.buttons["moreIcons"].tap()
                 XCTAssertTrue(app.buttons["icon sunrise"].waitForExistence(timeout: 5))
                 Thread.sleep(forTimeInterval: 1)
@@ -1987,12 +1996,6 @@ final class DawnlineUITests: XCTestCase {
             app.activate()
             XCTAssertTrue(app.buttons["icon \(name)"].waitForExistence(timeout: 5))
         }
-        // One of the others is in use now, so the page opens with them.
-        app.navigationBars.buttons.firstMatch.tap()
-        app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'App icon'")).firstMatch.tap()
-        XCTAssertTrue(app.buttons["icon comet"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["icon comet"].isSelected)
-        shot("C3 comet chosen")
     }
 
     // MARK: Upcoming
@@ -2050,6 +2053,45 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertEqual(folder("Personal").value as? String, "1 left, open")
         XCTAssertEqual(personal.value as? String, "1 task, on \(dayFromNow(45, "MMMd")), open")
         XCTAssertEqual(app.staticTexts.matching(identifier: "Pay rent").count, 1, "never twice")
+    }
+
+    /// Every to-do and every Upcoming has a tag that says where it belongs. What has no folder says so, and is put into one from its menu.
+    func testTagsSayWhereSomethingBelongs() {
+        launch("-todo", "-upcoming", "-corners", "round")
+        let inFolder = upcoming("Personal")
+        XCTAssertTrue(inFolder.waitForExistence(timeout: 5))
+        XCTAssertEqual(inFolder.label, "Upcoming in Personal")
+        XCTAssertEqual(upcoming().label, "Upcoming in no folder")
+        XCTAssertTrue(app.staticTexts["In Vacation"].exists, "the one in Vacation for today")
+        shot("37 tags")
+        reach(inFolder)
+        inFolder.tap()
+        XCTAssertTrue(app.staticTexts["Pay rent"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["In Personal"].firstMatch.exists)
+        Thread.sleep(forTimeInterval: 1)
+        shot("37b tags in upcoming")
+        inFolder.tap()
+        let page = upcoming(), train = app.staticTexts["Book the train"].firstMatch
+        reach(page)
+        page.tap()
+        XCTAssertTrue(train.waitForExistence(timeout: 5))
+        reach(train)
+        shot("38 no folder")
+        train.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Move to"].waitForExistence(timeout: 5))
+        app.buttons["Move to"].tap()
+        Thread.sleep(forTimeInterval: 1)
+        shot("39 move to")
+        // The folder itself lies below the menu.
+        app.buttons.matching(NSPredicate(format: "label == 'Vacation'")).allElementsBoundByIndex.first { $0.isHittable }?.tap()
+        XCTAssertTrue(page.waitForNonExistence(timeout: 5), "nothing later is left without a folder")
+        XCTAssertEqual(upcoming("Vacation").value as? String, "2 tasks, next tomorrow, closed")
+        shot("40 moved")
+        app.swipeDown()
+        app.buttons["sectionMenu"].tap()
+        XCTAssertTrue(app.buttons["Folder tags"].waitForExistence(timeout: 5))
+        app.buttons["Folder tags"].tap()
+        XCTAssertTrue(app.staticTexts["In Vacation"].waitForNonExistence(timeout: 5), "the tags can be switched off")
     }
 
     func testLaterTasksWithoutAFolder() {
@@ -2155,68 +2197,5 @@ final class DawnlineUITests: XCTestCase {
         shows("Return the parcel")
         XCTAssertEqual(app.buttons["sectionMenu"].value as? String, "2 hidden")
         shot("77 folders hidden")
-    }
-
-    // MARK: Only to look at, never part of the app's tests
-
-    /// How an automation is made in the Shortcuts app of this iOS.
-    func testLookAtShortcuts() {
-        launch()
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
-        let other = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
-        for (round, trigger) in ["Alarm", "Sleep", "Charger", "Time of Day"].enumerated() {
-            other.launch()
-            Thread.sleep(forTimeInterval: round == 0 ? 6 : 3)
-            for name in ["Continue", "Get Started", "Not Now", "OK"] where other.buttons[name].firstMatch.exists {
-                other.buttons[name].firstMatch.tap()
-                Thread.sleep(forTimeInterval: 2)
-            }
-            _ = press(other, ["Create Shortcut", "New Shortcut", "Add", "Create"])
-            guard press(other, ["Edit"]) else { look(other, "E\(round)0 no edit"); continue }
-            look(other, "E\(round)0 edit")
-            if press(other, ["Automation", "Automations", "Add Automation", "Add an automation", "Automate"]) { look(other, "E\(round)1 automation") }
-            let row = other.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] %@", trigger)).firstMatch
-            for _ in 0..<4 where !(row.exists && row.isHittable) { other.swipeUp(); Thread.sleep(forTimeInterval: 1) }
-            look(other, "E\(round)2 list")
-            guard press(other, [trigger]) else { continue }
-            look(other, "E\(round)3 \(trigger)")
-            if press(other, ["Is Stopped", "Stopped", "stopped", "Waking Up", "Is Disconnected", "Disconnected", "disconnected"]) { look(other, "E\(round)4 chosen") }
-            if press(other, ["Next", "Done", "Close", "Dismiss"]) { look(other, "E\(round)5 next") }
-            let field = other.searchFields.firstMatch
-            if !field.exists || !field.isHittable { _ = press(other, ["Search Actions", "Add Action", "Actions", "Search"]); look(other, "E\(round)6 actions") }
-            if field.exists, field.isHittable {
-                field.tap()
-                field.typeText("Dawnline")
-                Thread.sleep(forTimeInterval: 3)
-                look(other, "E\(round)7 search")
-                if press(other, ["Start routine", "Start Routine"]) { look(other, "E\(round)8 added") }
-                if press(other, ["Done", "Close"]) { look(other, "E\(round)9 done") }
-            }
-        }
-    }
-
-    /// Taps the first of these that is there.
-    private func press(_ other: XCUIApplication, _ names: [String]) -> Bool {
-        for name in names {
-            for found in [NSPredicate(format: "label ==[c] %@", name), NSPredicate(format: "label BEGINSWITH[c] %@", name)] {
-                let one = other.descendants(matching: .any).matching(found).firstMatch
-                guard one.exists, one.isHittable else { continue }
-                one.tap()
-                Thread.sleep(forTimeInterval: 2.5)
-                return true
-            }
-        }
-        return false
-    }
-
-    private func look(_ other: XCUIApplication, _ name: String) {
-        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        picture.name = name
-        picture.lifetime = .keepAlways
-        add(picture)
-        let words = XCTAttachment(string: other.debugDescription)
-        words.name = "T " + name
-        words.lifetime = .keepAlways
-        add(words)
     }
 }

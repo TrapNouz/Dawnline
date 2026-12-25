@@ -34,6 +34,7 @@ Bottles can also be added outside the routine, from the start screen.
 - The page is called Today, so it shows what is for today, late or without a date.
 - A later to-do has one place: the Upcoming in its folder, or the one on the page when it has no folder. Upcoming looks like a folder with a calendar page instead of an icon, which shows the day that comes next. It is closed at first and says how many there are and when the next one is, but not which. Open, they are sorted by day for a week, next week, and by month. On its day a to-do moves up into its folder, at midnight if the app is open.
 - What opens near the end of the page moves the page up until it can be seen. Something long stops with its title in the upper third.
+- Two folders called Upcoming on one page were confusing. So everything has a tag with its folder (`FolderTag`), or "No folder". Without any folder there are no tags. The Upcoming in a folder is smaller than the folder, and a fine frame runs around an open folder where it is more than one card.
 - For planning ahead across folders, the menu at the top can gather all later to-dos in one Upcoming on the page. The folders then only say how many wait.
 - Folders are sections. The folder says how much is left and how much is for today. Closed, it also says how many are upcoming.
 - A list can remove its ticked items. They leave after 2 seconds, so a tick on the wrong one can be taken back, and do not go to the bin: a week of groceries would bury everything else in it.
@@ -92,9 +93,9 @@ Bottles can also be added outside the routine, from the start screen.
 - In Obsidian's routine note a profile is a `##` heading with its name. A heading that is no profile stays the writer's own, and its tasks belong to the first one.
 
 **App icon**
-- The Rising switch: steps from night to morning, and the last one is switched on. Dark is the app's own; Light, Automatic (follows the Home Screen) and Glass can be chosen.
-- Those four are Icon Composer files, so iOS adds the glass, the clear and the tinted look itself. Each takes about 5 MB, so the eight others are flat pictures.
-- The eight others wait behind "Show more icons", which is open when one of them is in use.
+- Dawn is the app's own: black, with the sun behind a line of frosted glass. White is the same without colour, and Steps are three steps up to the sun. All three are pictures.
+- The Rising switch was the app's own up to 2.0: steps from night to morning, with the last one switched on. It has four looks: dark, light, auto (follows the Home Screen) and glass. They are Icon Composer files, so iOS adds the glass, the clear and the tinted look itself. Each takes about 5 MB, so all the others are flat pictures.
+- Everything but the first three waits behind "Show more icons", which is open when one of them is in use.
 
 **Mornings**
 - Off until switched on, in the introduction or in Settings. The introduction shows once and can be skipped.

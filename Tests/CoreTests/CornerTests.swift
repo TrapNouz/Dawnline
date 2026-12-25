@@ -62,6 +62,18 @@ import Testing
         }
     }
 
+    /// The frame around an open folder runs along its cards, equally far from them on every side.
+    @Test(arguments: CornerStyle.allCases) func aFrameFollowsTheCardInside(style: CornerStyle) {
+        let card = style.card(), frame = card.around(7)
+        #expect(frame.bend == card.bend)
+        for (inner, outer) in [(card.topLeading, frame.topLeading), (card.topTrailing, frame.topTrailing)] {
+            // Along the line from the tip of the corner to the middle, seen from the tip of the frame.
+            let share = card.bend == .cut ? 1 / 2.0.squareRoot() : 2.0.squareRoot() - 1
+            let gap = 7 * 2.0.squareRoot() + inner * share - outer * share
+            #expect(abs(gap - 7) < 0.02, "\(gap) points at the corner")
+        }
+    }
+
     @Test func theChoiceIsSaved() throws {
         var data = AppData()
         #expect(data.corners == .smooth, "Apple's look comes first")

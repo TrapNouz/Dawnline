@@ -124,6 +124,13 @@ public struct Corners: Equatable, Sendable {
         Corners(topLeading: topLeading * part, topTrailing: topTrailing * part, bottomTrailing: bottomTrailing * part, bottomLeading: bottomLeading * part, bend: bend)
     }
 
+    /// The corners of a frame that runs around this shape, that far outside of it.
+    public func around(_ distance: Double) -> Corners {
+        // A cut corner that is moved out by the same distance on all three sides grows less than a round one.
+        let more = bend == .cut ? distance * 0.586 : distance
+        return Corners(topLeading: topLeading + more, topTrailing: topTrailing + more, bottomTrailing: bottomTrailing + more, bottomLeading: bottomLeading + more, bend: bend)
+    }
+
     /// How round a shape behind this one has to be, so that it shows at no corner. A cut takes more away than a bend that reaches as far.
     public var radiusBehind: Double { max(topLeading, topTrailing, bottomTrailing, bottomLeading) * (bend == .cut ? 1.71 : 1) }
 
