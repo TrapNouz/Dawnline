@@ -1,17 +1,41 @@
 import SwiftUI
 import DawnlineCore
 
-/// The title over a list of tasks. Edit brings out the grips that slide them to another place.
+/// The title over a list of tasks. Edit brings out the grips that slide them to another place, and Track time opens the cards that take the time of one.
 struct TasksTitle: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var isMoving: Bool
     /// One task alone has nowhere to go.
     let canMove: Bool
     var id = "editTasks"
+    /// Gets how far down the screen the button is, for the cards to come from there. Nil without tasks.
+    var track: ((CGFloat) -> Void)?
+    @State private var y: CGFloat = 0
 
     var body: some View {
-        HStack {
+        HStack(spacing: 6) {
             Text("Tasks").sectionTitle()
             Spacer(minLength: 8)
+            if let track, !isMoving {
+                Button { track(y) } label: {
+                    // With very large text, its symbol says enough.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 5) { Image(systemName: "stopwatch"); Text("Track time") }.fixedSize()
+                        Image(systemName: "stopwatch")
+                    }
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Palette.tick)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.press(0.94))
+                .padding(.vertical, -10)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { y = $0 }
+                .accessibilityLabel("Track time")
+                .accessibilityHint("Takes the time while you do a task")
+                .accessibilityIdentifier("trackTime")
+                .transition(.pop(reduceMotion))
+            }
             if canMove {
                 Button { withAnimation(.smooth(duration: 0.3)) { isMoving.toggle() } } label: {
                     Text(isMoving ? "Done" : "Edit")
@@ -105,7 +129,7 @@ struct RoutineFlow: View {
                     }
                     .multilineTextAlignment(.leading)
                     Spacer(minLength: 8)
-                    Text("\(task.minutes) min").foregroundStyle(Palette.soft).monospacedDigit()
+                    LengthText(length: task.length)
                 }
                 .padding(.leading, 14)
                 .padding(.trailing, hasGrips ? 4 : 18)

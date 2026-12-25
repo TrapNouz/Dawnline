@@ -28,20 +28,36 @@ import Testing
     }
 
     @Test func minusAndPlusGoToWholeMinutes() {
-        var task = skincare(452)
-        task.step(to: 6)
-        #expect(task.length == 420, "minus goes down to seven first")
-        task.step(to: 6)
-        #expect(task.length == 360)
-        task.length = 452
-        task.step(to: 8)
-        #expect(task.length == 480)
-        task.length = 25
-        task.step(to: 1)
-        #expect(task.length == 60)
-        task.length = 25
-        task.step(to: -1)
-        #expect(task.length == 60, "never nothing")
+        for (length, less, more) in [(600, 540, 660), (452, 420, 480), (80, 60, 120), (60, 60, 120), (25, 60, 60), (5, 60, 60), (10_800, 10_740, 10_800), (10_799, 10_740, 10_800)] {
+            #expect(RoutineTask.wholeMinute(from: length, up: false) == less, "minus from \(length)")
+            #expect(RoutineTask.wholeMinute(from: length, up: true) == more, "plus from \(length)")
+        }
+    }
+
+    @Test func aSlipIsNoTime() {
+        let task = skincare()
+        var data = AppData(tasks: [task])
+        #expect(!data.isTracking)
+        data.startTrack(of: task.id, now: now)
+        #expect(data.isTracking)
+        data.finishTrack(now: later(4.5))
+        #expect(data.track == nil, "nobody does a task in four seconds")
+        data.startTrack(of: task.id, now: now)
+        data.finishTrack(now: later(5))
+        #expect(data.track?.seconds(at: later(60)) == 5 && !data.isTracking && data.trackedTask != nil)
+    }
+
+    @Test func theClockShowsEverySecondOnce() {
+        // The page looks at it once a second, and those moments are not exact.
+        for start in stride(from: 0.0, to: 1, by: 0.0137) {
+            let track = TimeTrack(task: UUID(), start: now.addingTimeInterval(start))
+            let shown = (0..<200).map { track.seconds(at: Date(timeIntervalSinceReferenceDate: track.start.timeIntervalSinceReferenceDate + Double($0))) }
+            #expect(shown == Array(0..<200))
+        }
+    }
+
+    @Test func shortTasksEarnTheirShare() {
+        #expect([600, 452, 300, 120, 60, 45, 25].map { Journey.worth(skincare($0)) } == [10, 10, 10, 4, 2, 1, 0], "two for a minute, whatever its seconds")
     }
 
     @Test func itIsSavedAndOldFilesStillOpen() throws {

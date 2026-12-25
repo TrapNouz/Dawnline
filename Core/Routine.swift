@@ -58,10 +58,9 @@ public struct RoutineTask: Identifiable, Codable, Hashable, Sendable {
     /// "10 min", or "7 min 32 sec" once it was tracked.
     public var lengthText: String { RunSettings.text(length) }
 
-    /// One minute more or less. A tracked time goes to the next whole minute first.
-    public mutating func step(to newMinutes: Int) {
-        let isLess = newMinutes < minutes
-        minutes = min(Self.longest / 60, max(1, isLess && moreSeconds != nil ? minutes : newMinutes))
+    /// The next whole minute above or below a time, for plus and minus. A tracked time loses its seconds there.
+    public static func wholeMinute(from length: Int, up: Bool) -> Int {
+        min(longest, max(60, up ? (length / 60 + 1) * 60 : (length - 1) / 60 * 60))
     }
 }
 

@@ -285,6 +285,17 @@ struct StepRow: View {
     }
 }
 
+/// How long a task takes. Plus and minus go to whole minutes, also from a time that was tracked.
+struct LengthRow: View {
+    /// In seconds.
+    @Binding var length: Int
+
+    var body: some View {
+        StepRow(title: "Time to finish", value: RunSettings.text(length),
+                amount: Binding(get: { length }, set: { length = RoutineTask.wholeMinute(from: length, up: $0 > length) }), range: 60...RoutineTask.longest, step: 60)
+    }
+}
+
 /// The big badge and name at the top of an editor.
 struct EditorHeader: View {
     let symbol: String
@@ -455,11 +466,20 @@ struct TintPicker: View {
     }
 }
 
+/// At the end of the row of a task.
+struct LengthText: View {
+    /// In seconds.
+    let length: Int
+    // A tracked time is longer. It stays on its line, and the name beside it takes another one if it has to.
+    var body: some View { Text(RunSettings.text(length)).foregroundStyle(Palette.soft).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1) }
+}
+
 /// A task of a routine that is only looked at, such as one in a pack.
 struct TaskPreview: View {
     let name: String
     let symbol: String
-    let minutes: Int
+    /// In seconds.
+    let length: Int
     var isWater = false
     var detail: String?
 
@@ -472,7 +492,7 @@ struct TaskPreview: View {
                 if let detail { Text(detail).font(.subheadline).foregroundStyle(Palette.soft) }
             }
             Spacer(minLength: 8)
-            Text("\(minutes) min").foregroundStyle(Palette.soft).monospacedDigit()
+            LengthText(length: length)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
