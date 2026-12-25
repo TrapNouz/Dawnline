@@ -20,6 +20,8 @@ private struct OnGlass<S: Shape>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .glassEffect(glass, in: shape)
+            // Dark glass has no bright rim of its own, and would melt into a dark page.
+            .overlay { shape.stroke(Color.white.opacity(tone.isDark ? 0.14 : 0), lineWidth: 1).allowsHitTesting(false) }
             // On dark glass everything has the colours of a dark iPhone.
             .environment(\.colorScheme, tone.isDark ? .dark : scheme)
     }
