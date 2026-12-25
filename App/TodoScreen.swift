@@ -321,7 +321,8 @@ struct TodoRow: View {
                                 Text(String(repeating: "!", count: item.priority.rawValue)).foregroundStyle(Tint.orange.ink).fontWeight(.bold)
                                     .accessibilityLabel(item.priority.label)
                             }
-                            Text(item.title).foregroundStyle(Palette.ink)
+                            // As high as it needs. Beside the tag it would be cut off with very large text.
+                            Text(item.title).foregroundStyle(Palette.ink).fixedSize(horizontal: false, vertical: true)
                         }
                         .font(.body.weight(.medium))
                         // Side by side, or below each other when that is too long.
@@ -353,7 +354,9 @@ struct TodoRow: View {
     }
 
     private var tag: some View { FolderTag(id: item.folderID, isAway: isAway) }
-    @ViewBuilder private var when: some View { if let detail { Text(detail).font(.subheadline).foregroundStyle(isLate ? Tint.pink.ink : Palette.soft) } }
+    @ViewBuilder private var when: some View {
+        if let detail { Text(detail).font(.subheadline).foregroundStyle(isLate ? Tint.pink.ink : Palette.soft).fixedSize(horizontal: false, vertical: true) }
+    }
 
     private var isLate: Bool {
         guard !item.isDone, let due = item.due else { return false }
@@ -433,7 +436,10 @@ struct ListGroup: View {
                     Image(systemName: list.symbol).font(.body.weight(.semibold)).foregroundStyle(list.tint.ink).accessibilityHidden(true)
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 8) { Text(list.name).sectionTitle(); FolderTag(id: list.folderID, isAway: flies) }
-                        VStack(alignment: .leading, spacing: 4) { Text(list.name).sectionTitle().multilineTextAlignment(.leading); FolderTag(id: list.folderID, isAway: flies) }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(list.name).sectionTitle().multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                            FolderTag(id: list.folderID, isAway: flies)
+                        }
                     }
                     .layoutPriority(1)
                     Spacer()
