@@ -422,10 +422,12 @@ private struct LitMoon: Shape {
 
 extension View {
     /// Blurs what scrolls under the clock, so the two never run into each other.
-    func coversStatusBar() -> some View { modifier(StatusBarCover()) }
+    /// `isDeep` is for a page that is light on a dark iPhone, where the clock stays white.
+    func coversStatusBar(isDeep: Bool = false) -> some View { modifier(StatusBarCover(isDeep: isDeep)) }
 }
 
 private struct StatusBarCover: ViewModifier {
+    let isDeep: Bool
     @State private var scrolled = false
 
     func body(content: Content) -> some View {
@@ -435,6 +437,7 @@ private struct StatusBarCover: ViewModifier {
                 Color.clear
                     .frame(height: 16)
                     .frame(maxWidth: .infinity)
+                    .background(DawnColors.deepBar.opacity(isDeep ? 0.94 : 0), ignoresSafeAreaEdges: .top)
                     .background(.ultraThinMaterial, ignoresSafeAreaEdges: .top)
                     .mask {
                         LinearGradient(stops: [.init(color: .black, location: 0.7), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)

@@ -45,7 +45,7 @@ struct TodoScreen: View {
             .onChange(of: model.opened) { show(model.opened) }
             .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in model.todoScroll = y }
             .scrollIndicators(.hidden)
-            .coversStatusBar()
+            .coversStatusBar(isDeep: isDawn && lit > 1 && model.land(scheme) == .soft)
             .environment(\.colorScheme, isDawn ? (lit > 1 ? model.land(scheme).scheme : .dark) : scheme)
             .background {
                 ZStack {
@@ -100,6 +100,10 @@ struct TodoScreen: View {
                     }
                     .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity, maxHeight: isDay ? .infinity : nil, alignment: .topLeading)
+                    .background(alignment: .top) {
+                        // It comes once the light is up there, and goes at once.
+                        if land == .soft { SoftSky().offset(y: -geo.safeAreaInsets.top).opacity(isDay ? 1 : 0).animation(.easeInOut(duration: isDay ? 0.5 : 0.2).delay(isDay ? 0.3 : 0), value: isDay) }
+                    }
                     .environment(\.colorScheme, isDay ? land.scheme : .dark)
                     .environment(\.cardGround, isDay ? land.cards : .night)
                 case .line:

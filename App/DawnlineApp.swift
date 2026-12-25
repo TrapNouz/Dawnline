@@ -46,11 +46,10 @@ struct RootView: View {
             if model.isLocked { Palette.page.ignoresSafeArea() } else if model.data.hasSeenIntro { screens.accessibilityHidden(model.openTask != nil) } else { IntroView() }
         }
         .transition(.opacity)
-        .background { if model.data.look == .dawn { DrawingWarmUp(wait: model.data.hasSeenIntro ? 0.5 : 2.6) } }
         .tint(Palette.tick)
         .overlay { QuestionLayer(question: model.question) }
         .overlay { TaskDeckLayer(open: $model.openTask) }
-        .overlay { FlightLayer(trash: model.trash) }
+        .overlay { FlightLayer(flights: model.trash.flights, bin: model.trash.bin) }
         .overlay { if model.showsDawn { DawnView().transition(.opacity) } }
         .animation(.easeInOut(duration: 0.5), value: model.showsDawn)
         .environment(\.pageSpace, pageSpace)

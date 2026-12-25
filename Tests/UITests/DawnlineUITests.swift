@@ -685,6 +685,11 @@ final class DawnlineUITests: XCTestCase {
             shows(wish)
             shot("\(name) all done")
         }
+        // The light goes on up to the clock, which stays white on a dark phone.
+        launch("-todo", "-few", "-finished", "-dark", "-hour", "10")
+        XCTAssertTrue(done("Call the dentist").waitForExistence(timeout: 5))
+        for _ in 0..<3 { app.swipeUp() }
+        shot("J9 dark morning scrolled")
     }
 
     /// Ticked in a folder, it says in the light where it belongs.

@@ -73,13 +73,14 @@ private struct TracksPlace: ViewModifier {
 // MARK: The flight
 
 struct FlightLayer: View {
-    let trash: Trash
+    let flights: [Trash.Flight]
+    let bin: CGRect
 
     var body: some View {
         GeometryReader { geo in
             let origin = geo.frame(in: .global).origin
-            ForEach(trash.flights) { flight in
-                FlyingCard(flight: flight, start: flight.start.frame.offsetBy(dx: -origin.x, dy: -origin.y), bin: trash.bin.offsetBy(dx: -origin.x, dy: -origin.y))
+            ForEach(flights) { flight in
+                FlyingCard(flight: flight, start: flight.start.frame.offsetBy(dx: -origin.x, dy: -origin.y), bin: bin.offsetBy(dx: -origin.x, dy: -origin.y))
             }
         }
         .ignoresSafeArea()
