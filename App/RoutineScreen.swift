@@ -149,7 +149,8 @@ struct BigNumber: View {
         Text(text)
             .font(.system(size: size, weight: .light))
             .monospacedDigit()
-            .tracking(-3)
+            // Letters need more room between them than large numbers.
+            .tracking(size < 80 ? -1.2 : -3)
             .lineLimit(1)
             .minimumScaleFactor(0.4)
             .foregroundStyle(Palette.ink)
@@ -559,8 +560,11 @@ private struct StartBottom: View {
                         .transition(.swap(reduceMotion))
                 }
             }
-            if asksForTime || model.notificationsBlocked || water(in: tasks) != nil {
+            if asksForTime || model.notificationsBlocked || water(in: tasks) != nil || model.data.trackedTask != nil {
                 VStack(spacing: 12) {
+                    if let track = model.data.track, let task = model.data.trackedTask {
+                        TrackRow(task: task, track: track) { model.openTracking(among: tasks, from: $0) }.transition(.settle(reduceMotion))
+                    }
                     if asksForTime {
                         HintCard(title: "Set a start time", text: "Be told when your routine starts") { model.sheet = .startTime }.opensPage("startTime").transition(.settle(reduceMotion))
                     } else if model.notificationsBlocked {
@@ -584,7 +588,7 @@ private struct StartBottom: View {
 
     private func list(of tasks: [RoutineTask], canMove: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            TasksTitle(isMoving: $isMoving, canMove: canMove)
+            TasksTitle(isMoving: $isMoving, canMove: canMove, track: { model.openTracking(among: tasks, from: $0) })
             RoutineFlow(tasks: tasks, profile: model.todaysProfile.id, isMoving: isMoving) { model.open($0, among: tasks, from: $1) }
         }
     }

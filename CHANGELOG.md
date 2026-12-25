@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.6.0
+
+- Track my time: find out how long a task really takes. Tap Track time beside Edit, slide to a task and start. Do it, tap Done, and Dawnline asks if your routine should use exactly that time.
+- You can lock your iPhone or use other apps in between. When you come back, the clock is there. If you forget it, a reminder asks if you are still at it.
+- A task can have seconds now, such as 7 min 32 sec. Plus and minus on its card go to whole minutes. Packs and your Obsidian notes know the seconds too.
+
 ## 2.5.0
 
 - Quick, a new tab for things that only matter for a few minutes. Say what it is, or nothing at all, and tap 5, 10, 15 or 30 minutes. That starts it.

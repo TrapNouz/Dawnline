@@ -147,6 +147,13 @@ extension TestSupport {
             }
         }
         if arguments.contains("-onePage") { data.editStyle = .page }
+        // Seven and a half minutes into a task of ten, or that was how long it took.
+        if arguments.contains("-tracking") || arguments.contains("-tracked") {
+            let skincare = RoutineTask(name: "Skincare", symbol: IconCatalog.match("Skincare") ?? "sun.max.fill", minutes: 10)
+            data.tasks.insert(skincare, at: 1)
+            data.startTrack(of: skincare.id, now: now.addingTimeInterval(-448))
+            if arguments.contains("-tracked") { data.finishTrack(now: now.addingTimeInterval(4)) }
+        }
         // "-corners leaf" starts in that style.
         if let place = arguments.firstIndex(of: "-corners"), let style = arguments.dropFirst(place + 1).first.flatMap(CornerStyle.init) { data.corners = style }
 

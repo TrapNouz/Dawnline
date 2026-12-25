@@ -315,7 +315,13 @@ final class AppModel {
         isJustOpened = false
         // A tapped notification or link arrives right after opening, and may want something else.
         try? await Task.sleep(for: .milliseconds(300))
-        guard data.hasSeenIntro, sheet == nil, openTask == nil, !wasSentElsewhere, data.startsOnOpening(at: .now, calendar: calendar) else { return }
+        guard data.hasSeenIntro, sheet == nil, openTask == nil, !wasSentElsewhere else { return }
+        // Someone is in the middle of a task, and comes back to say that it is done.
+        if data.isTracking {
+            if page == .routine { openTracking(among: todaysTasks) }
+            return
+        }
+        guard data.startsOnOpening(at: .now, calendar: calendar) else { return }
         withAnimation(.smooth) { startRoutine() }
     }
 
@@ -402,7 +408,10 @@ final class AppModel {
         guard !tasks.isEmpty else { return }
         lastStep = .now
         withAnimation(.smooth(duration: 0.5)) {
+            openTask = nil
             change {
+                // The question about a time that was still running waits until later.
+                $0.finishTrack(now: .now)
                 $0.run = RoutineRun(tasks: tasks, cooldown: $0.running.cooldown, now: .now)
                 $0.morning.lastStart = TestSupport.skyTime(calendar) ?? .now
             }
@@ -570,6 +579,25 @@ final class AppModel {
             if data.lists[l].removesDone { leaving[entry.id] = .now.addingTimeInterval(2) }
         }
     }
+
+    // MARK: Taking the time of a task
+
+    /// The cards to take the time of one of these tasks. One that is already on its way comes first, and alone if it is none of these.
+    func tracking(among tasks: [RoutineTask], from y: CGFloat) -> OpenTask? {
+        let tracked = data.trackedTask?.id, ids = tasks.map(\.id)
+        guard let first = tracked ?? ids.first else { return nil }
+        return OpenTask(id: first, ids: ids.contains(first) ? ids : [first], y: y, tracks: true)
+    }
+
+    func openTracking(among tasks: [RoutineTask], from y: CGFloat = 400) {
+        guard !isRunning else { return }
+        withAnimation(TaskDeckLayer.opening) { openTask = tracking(among: tasks, from: y) }
+    }
+
+    func startTrack(of id: UUID) { track { $0.startTrack(of: id, now: .now) } }
+    func finishTrack() { track { $0.finishTrack(now: .now) } }
+    func answerTrack(uses: Bool) { track { $0.answerTrack(uses: uses, now: .now) } }
+    private func track(_ edit: @escaping (inout AppData) -> Void) { withAnimation(.smooth(duration: 0.4)) { step(edit) } }
 
     // MARK: Quick tasks
 
@@ -1168,6 +1196,10 @@ final class AppModel {
     func openNotification(_ id: String) {
         if id.hasPrefix(NotificationPlan.morningPrefix) { startRoutine() }
         else if id.hasPrefix(NotificationPlan.runPrefix) { open(.routine) }
+        else if id.hasPrefix(NotificationPlan.trackPrefix) {
+            open(.routine)
+            openTracking(among: todaysTasks)
+        }
         else if id.hasPrefix(NotificationPlan.todoPrefix) { open(.todo) }
         else if let task = NotificationPlan.quickTask(in: id) {
             open(.quick)
