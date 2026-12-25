@@ -16,6 +16,10 @@ public struct BinItem: Identifiable, Codable, Equatable, Sendable {
         case .list(let list): list.id
         }
     }
+    /// A to-do that was ticked before it came here.
+    public var isDone: Bool {
+        if case .todo(let item) = content { item.isDone } else { false }
+    }
     public var title: String {
         switch content {
         case .todo(let item): item.title

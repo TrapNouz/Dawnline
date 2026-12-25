@@ -1506,6 +1506,11 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Fix the lamp"].exists, "a closed folder must hide its to-dos")
         folder("Home").tap()
         shows("Fix the lamp")
+        // It opened near the end of the page. So the page moves up, and what is in it does not stay behind the tab bar.
+        let list = app.staticTexts["Groceries"].firstMatch, height = app.frame.height
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        for _ in 0..<10 where list.frame.midY > height * 0.75 { Thread.sleep(forTimeInterval: 0.3) }
+        XCTAssertLessThan(list.frame.midY, height * 0.75, "the page does not move up for what was opened")
         shot("32 both folders open")
         folder("Work").tap()
         XCTAssertTrue(app.staticTexts["Send the invoice"].waitForNonExistence(timeout: 5))

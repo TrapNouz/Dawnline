@@ -9,7 +9,10 @@ final class Trash {
         let title: String
         let symbol: String
         let tint: Tint
-        let start: Place
+        /// Where its row was, and the colours it had.
+        let start: CGRect
+        let scheme: ColorScheme
+        let ground: CardGround
         /// It waits for a picture that takes long, so that nothing of the flight is skipped.
         let clock: DawnClock
         let since: Date
@@ -20,6 +23,8 @@ final class Trash {
         let frame: CGRect
         let scheme: ColorScheme
         let ground: CardGround
+        /// What a row turns to when it is ticked.
+        let land: DawnGround
     }
 
     private(set) var flights: [Flight] = []
@@ -35,7 +40,9 @@ final class Trash {
             landings += 1
             return
         }
-        let clock = DawnClock(), since = clock.start(at: .now), flight = Flight(title: item.title, symbol: item.symbol, tint: item.tint, start: start, clock: clock, since: since)
+        let clock = DawnClock(), since = clock.start(at: .now), isLit = start.ground == .night && item.isDone
+        let flight = Flight(title: item.title, symbol: item.symbol, tint: item.tint, start: start.frame, scheme: isLit ? start.land.scheme : start.scheme,
+                            ground: isLit ? start.land.cards : start.ground, clock: clock, since: since)
         flights.append(flight)
         Task {
             _ = await clock.waits(until: since + BinFlight.lid)
@@ -58,13 +65,14 @@ extension View {
 private struct TracksPlace: ViewModifier {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.cardGround) private var ground
+    @Environment(\.land) private var land
     let id: UUID
     let trash: Trash
     @State private var frame = CGRect.zero
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { (frame, trash.rows[id]) = ($0, .init(frame: $0, scheme: scheme, ground: ground)) }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { (frame, trash.rows[id]) = ($0, .init(frame: $0, scheme: scheme, ground: ground, land: land)) }
             // By then the same row can be somewhere else already.
             .onDisappear { if trash.rows[id]?.frame == frame { trash.rows[id] = nil } }
     }
@@ -80,7 +88,7 @@ struct FlightLayer: View {
         GeometryReader { geo in
             let origin = geo.frame(in: .global).origin
             ForEach(flights) { flight in
-                FlyingCard(flight: flight, start: flight.start.frame.offsetBy(dx: -origin.x, dy: -origin.y), bin: bin.offsetBy(dx: -origin.x, dy: -origin.y))
+                FlyingCard(flight: flight, start: flight.start.offsetBy(dx: -origin.x, dy: -origin.y), bin: bin.offsetBy(dx: -origin.x, dy: -origin.y))
             }
         }
         .ignoresSafeArea()
@@ -106,10 +114,10 @@ private struct FlyingCard: View {
             }
             .padding(.leading, CGFloat(8 + 6 * pose.title))
             .frame(width: CGFloat(max(1, pose.width)), height: CGFloat(max(1, pose.height)), alignment: .leading)
-            .background(Palette.card(Palette.tile, on: flight.start.ground))
+            .background(Palette.card(Palette.tile, on: flight.ground))
             .clipShape(CornerShape(corners.card()))
             .shadow(color: .black.opacity(0.16), radius: 14, y: 8)
-            .environment(\.colorScheme, flight.start.scheme)
+            .environment(\.colorScheme, flight.scheme)
             .rotationEffect(.degrees(pose.angle))
             .scaleEffect(CGFloat(pose.scale))
             .opacity(pose.opacity)
