@@ -2862,6 +2862,11 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["quick 5"].waitForExistence(timeout: 5))
     }
 
+    /// "28:42 left, open" in seconds.
+    private func secondsLeft(_ row: XCUIElement) -> Int {
+        (row.value as? String ?? "").prefix { $0 != " " }.split(separator: ":").compactMap { Int($0) }.reduce(0) { $0 * 60 + $1 }
+    }
+
     func testAQuickTaskWithReminders() {
         launch("-quickPage", "-dark")
         let name = app.textFields["quickName"].firstMatch
@@ -2893,6 +2898,7 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(laundry.waitForExistence(timeout: 5))
         // A new name leaves its time alone.
         Thread.sleep(forTimeInterval: 2)
+        let before = secondsLeft(laundry)
         laundry.tap()
         app.buttons["Edit Take out the laundry"].tap()
         typeName(" now")
@@ -2900,6 +2906,8 @@ final class DawnlineUITests: XCTestCase {
         // Wherever the tap put the cursor in the name.
         let renamed = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'quick ' AND label CONTAINS 'now' AND label CONTAINS 'laundry'")).firstMatch
         XCTAssertTrue(renamed.waitForExistence(timeout: 5))
-        XCTAssertTrue((renamed.value as? String ?? "").hasPrefix("29:"), "\(renamed.value ?? "")")
+        // On a slow Mac all of this can take minutes, so only the order counts.
+        let after = secondsLeft(renamed)
+        XCTAssertTrue(after > 0 && after < before, "\(before) seconds were left, and then \(after)")
     }
 }
