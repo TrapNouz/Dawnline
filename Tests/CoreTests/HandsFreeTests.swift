@@ -4,6 +4,7 @@ import Testing
 
 @Suite struct HandsFreeTests {
     private let start = Date(timeIntervalSince1970: 1_800_000_000)
+    private let water = Sounds(names: ["water": 0.7, "rain": 0.5], loudness: -25), quiet = Sounds(names: ["music": 0.1], loudness: -60)
 
     private func task(_ symbol: String = "shower.fill", isHandsFree: Bool = true) -> RoutineTask {
         var task = RoutineTask(name: "Shower", symbol: symbol, minutes: 10)
@@ -17,7 +18,7 @@ import Testing
         for part in parts {
             end += part.seconds
             while time < end {
-                if ear.hear(part.isLoud, at: start.addingTimeInterval(time)) { return (time, stages) }
+                if ear.hear(part.isLoud ? water : quiet, at: start.addingTimeInterval(time)) { return (time, stages) }
                 if stages.last != ear.stage { stages.append(ear.stage) }
                 time += 0.75
             }
@@ -25,9 +26,9 @@ import Testing
         return (nil, stages)
     }
 
-    /// Nothing but quiet from a time on. Returns after how many seconds the task was done.
-    private func quiet(from time: Double, in ear: inout HandsFree) -> Double? {
-        for step in 0..<600 where ear.hear(false, at: start.addingTimeInterval(time + Double(step) * 0.75)) { return Double(step) * 0.75 }
+    /// The same sound from a time on, or nothing but quiet. Returns after how many seconds the task was done.
+    private func quiet(from time: Double, with sound: Sounds? = nil, in ear: inout HandsFree) -> Double? {
+        for step in 0..<600 where ear.hear(sound ?? quiet, at: start.addingTimeInterval(time + Double(step) * 0.75)) { return Double(step) * 0.75 }
         return nil
     }
 
@@ -102,7 +103,7 @@ import Testing
         #expect(play([(true, 120)], in: &ear).done == nil)
         ear.goOn()
         #expect(ear.stage == .hearing)
-        #expect(ear.hear(true, at: start.addingTimeInterval(900)) == false && ear.stage == .hearing)
+        #expect(ear.hear(water, at: start.addingTimeInterval(900)) == false && ear.stage == .hearing)
         #expect(quiet(from: 901, in: &ear) != nil)
     }
 
@@ -111,7 +112,7 @@ import Testing
         var ear = try #require(HandsFree(task()))
         let before = play([(true, 120), (false, 20)], in: &ear)
         #expect(before.done == nil)
-        let isDone = ear.hear(false, at: start.addingTimeInterval(900))
+        let isDone = ear.hear(quiet, at: start.addingTimeInterval(900))
         #expect(!isDone, "a call of twelve minutes")
         #expect(ear.stage == .off)
         // It came in the middle of the warning.
@@ -155,7 +156,7 @@ import Testing
         #expect(ear.heard == 0)
         ear.begin()
         #expect(ear.stage == .listening)
-        let isDone = ear.hear(false, at: start.addingTimeInterval(151))
+        let isDone = ear.hear(quiet, at: start.addingTimeInterval(151))
         #expect(!isDone && ear.stage == .listening)
         let played = quiet(from: 152, in: &ear)
         #expect(played == nil, "it never ran")
@@ -178,20 +179,73 @@ import Testing
     }
 
     @Test func onlyWhatCanBeHeard() {
-        #expect(HandsFree(task("shower.fill")) != nil && HandsFree(task("robotic.vacuum.fill"))?.sign == .vacuum)
+        #expect(HandsFree(task("shower.fill")) != nil && HandsFree(task("robotic.vacuum.fill"))?.sign == .vacuum && HandsFree(task("mouth.fill"))?.sign == .teeth)
         #expect(HandsFree(task("shower.fill", isHandsFree: false)) == nil, "it is off until someone switches it on")
-        #expect(HandsFree(task("mouth.fill")) == nil, "iOS does not know the sound of brushing teeth")
         #expect(HandsFree(task("tshirt.fill")) == nil)
         for sign in SoundSign.allCases { #expect(IconCatalog.all.contains { SoundSign.of($0.symbol) == sign }, "\(sign) has an icon that can be picked") }
+        #expect(IconCatalog.match("Brush teeth").flatMap(SoundSign.of) == .teeth && IconCatalog.match("Vacuum the floor").flatMap(SoundSign.of) == .vacuum)
     }
 
-    /// The numbers are what iOS really said about public recordings.
+    /// The numbers are what iOS really said about public recordings of everyday sounds.
     @Test func whatIOSSaysAboutRealSounds() {
-        let pouring = ["water": 0.63, "liquid_dripping": 0.6, "water_tap_faucet": 0.38], rain = ["water": 0.42, "rain": 0.36, "wind": 0.22]
-        let noise = ["waterfall": 0.17, "music": 0.12, "water": 0.13], silence = ["music": 0.16, "waterfall": 0.14], teeth = ["saw": 0.39, "writing": 0.35, "water": 0.27]
-        #expect(SoundSign.water.isHeard(in: pouring) && SoundSign.water.isHeard(in: rain))
-        for other in [noise, silence, teeth] { #expect(!SoundSign.water.isHeard(in: other)) }
-        #expect(SoundSign.vacuum.isHeard(in: ["vacuum_cleaner": 0.89]) && !SoundSign.vacuum.isHeard(in: pouring))
+        func signs(_ names: [String: Double]) -> [SoundSign] {
+            SoundSign.allCases.filter { sign in
+                var ear = HandsFree(sign: sign)
+                for step in 0..<4 { _ = ear.hear(Sounds(names: names, loudness: -30), at: start.addingTimeInterval(Double(step))) }
+                return ear.stage == .hearing
+            }
+        }
+        #expect(signs(["water": 0.63, "liquid_dripping": 0.6, "water_tap_faucet": 0.38]) == [.water], "a tap")
+        #expect(signs(["water": 0.42, "rain": 0.36, "wind": 0.22]) == [.water], "rain, which is what a shower sounds like")
+        #expect(signs(["toothbrush": 0.32, "writing": 0.19, "dog": 0.12, "music": 0.15]) == [.teeth])
+        #expect(signs(["aircraft": 0.4, "helicopter": 0.23, "vacuum_cleaner": 0.08]) == [.vacuum], "an old one, which iOS is hardly sure about")
+        #expect(signs(["waterfall": 0.17, "music": 0.12, "water": 0.13]).isEmpty, "a quiet room")
+        #expect(signs(["breathing": 0.72, "wind": 0.27, "water": 0.14]).isEmpty)
+        #expect(signs(["music": 0.87, "synthesizer": 0.6, "water": 0.08]).isEmpty, "a song on its own")
+    }
+
+    /// Many sing along in the shower. The music covers the water, but on its own it never sounds like it.
+    @Test func musicInTheShower() throws {
+        var ear = try #require(HandsFree(task()))
+        let both = Sounds(names: ["music": 0.8, "water": 0.15], loudness: -15), song = Sounds(names: ["music": 0.85, "water": 0.04], loudness: -16)
+        let early = quiet(from: 0, with: both, in: &ear)
+        #expect(early == nil && ear.stage == .hearing, "seven minutes of shower and music")
+        let done = try #require(quiet(from: 451, with: song, in: &ear))
+        #expect(abs(done - 60) < 4, "the song goes on, but the water is off: \(done)")
+    }
+
+    /// A fan in the bathroom sounds a little like water, and runs on after the shower. It is softer.
+    @Test func aFanIsNoShower() throws {
+        let fan = Sounds(names: ["waterfall": 0.38, "water": 0.33, "mechanical_fan": 0.3], loudness: -42)
+        var ear = try #require(HandsFree(task()))
+        #expect(play([(true, 200)], in: &ear).done == nil)
+        let done = try #require(quiet(from: 201, with: fan, in: &ear))
+        #expect(abs(done - 60) < 4, "\(done)")
+
+        // A soft shower that iOS is never sure about has nothing to be compared with, and is still heard.
+        var soft = try #require(HandsFree(task()))
+        let end = quiet(from: 0, with: Sounds(names: ["water": 0.36], loudness: -48), in: &soft)
+        #expect(end == nil && soft.stage == .hearing)
+        // Neither does it matter that the music ends, which was louder than the water.
+        var loud = try #require(HandsFree(task()))
+        let first = quiet(from: 0, with: Sounds(names: ["music": 0.7, "water": 0.4], loudness: -10), in: &loud)
+        let second = quiet(from: 451, with: Sounds(names: ["water": 0.4], loudness: -28), in: &loud)
+        #expect(first == nil && second == nil && loud.stage == .hearing)
+    }
+
+    /// Brushing takes two minutes, so nobody should wait one more. A short stop to rinse is fine.
+    @Test func brushingEndsSooner() throws {
+        let brush = Sounds(names: ["toothbrush": 0.2], loudness: -40)
+        var ear = try #require(HandsFree(task("mouth.fill")))
+        var time = 0.0
+        while time < 100 {
+            let isBrushing = !(50..<65).contains(time)
+            let isDone = ear.hear(isBrushing ? brush : water, at: start.addingTimeInterval(time))
+            #expect(!isDone)
+            time += 0.75
+        }
+        let done = try #require(quiet(from: 100, in: &ear))
+        #expect(abs(done - 30) < 3, "\(done)")
     }
 
     @Test func itSaysWhatComesNext() throws {

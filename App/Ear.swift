@@ -2,7 +2,7 @@ import AVFoundation
 import SoundAnalysis
 import DawnlineCore
 
-/// Listens, and says about once a second what is there: the names iOS has for sounds, and how sure it is of each.
+/// Listens, and says about once a second what is there.
 @MainActor
 protocol Ear: AnyObject {
     func start()
@@ -12,12 +12,14 @@ protocol Ear: AnyObject {
 /// The microphone. iOS looks at each second of sound once and then forgets it: nothing is recorded, and nothing leaves the iPhone.
 /// It goes on while the screen is off, or nobody could shower with it.
 nonisolated final class Microphone: NSObject, Ear, SNResultsObserving, @unchecked Sendable {
-    private let report: @MainActor @Sendable ([String: Double]) -> Void
+    private let report: @MainActor @Sendable (Sounds) -> Void
     /// Everything that can take a while happens here, one after the other.
     private let queue = DispatchQueue(label: "app.dawnline.ear", qos: .userInitiated)
     private var engine: AVAudioEngine?
     private var analyzer: SNAudioStreamAnalyzer?
     private var isWanted = false
+    /// How strong the last pieces of sound were. Eight of them are about as long as what iOS looks at.
+    private var strengths: [Double] = []
     private var watching: [any NSObjectProtocol] = []
 
     static var isAllowed: Bool { AVAudioApplication.shared.recordPermission == .granted }
@@ -27,7 +29,7 @@ nonisolated final class Microphone: NSObject, Ear, SNResultsObserving, @unchecke
     /// Asks once; later calls return the earlier answer without showing anything.
     static func ask() async -> Bool { await AVAudioApplication.requestRecordPermission() }
 
-    init(report: @escaping @MainActor @Sendable ([String: Double]) -> Void) {
+    init(report: @escaping @MainActor @Sendable (Sounds) -> Void) {
         self.report = report
         super.init()
         // A phone call takes the microphone away. New headphones change what comes in.
@@ -91,7 +93,10 @@ nonisolated final class Microphone: NSObject, Ear, SNResultsObserving, @unchecke
                 nonisolated(unsafe) let sound = buffer
                 let place = time.sampleTime
                 guard let self else { return }
-                queue.async { self.analyzer?.analyze(sound, atAudioFramePosition: place) }
+                queue.async {
+                    self.strengths = (self.strengths + [Self.strength(of: sound)]).suffix(8)
+                    self.analyzer?.analyze(sound, atAudioFramePosition: place)
+                }
             }
             engine.prepare()
             try engine.start()
@@ -106,25 +111,35 @@ nonisolated final class Microphone: NSObject, Ear, SNResultsObserving, @unchecke
         engine?.stop()
         analyzer?.removeAllRequests()
         (engine, analyzer) = (nil, nil)
+        strengths = []
+    }
+
+    private static func strength(of sound: AVAudioPCMBuffer) -> Double {
+        guard let samples = sound.floatChannelData?[0], sound.frameLength > 0 else { return 0 }
+        var sum: Float = 0
+        for index in 0..<Int(sound.frameLength) { sum += samples[index] * samples[index] }
+        return Double(sum) / Double(sound.frameLength)
     }
 
     func request(_ request: any SNRequest, didProduce result: any SNResult) {
         guard let result = result as? SNClassificationResult else { return }
-        let sounds = Dictionary(result.classifications.map { ($0.identifier, $0.confidence) }) { first, _ in first }, report = report
+        let names = Dictionary(result.classifications.map { ($0.identifier, $0.confidence) }) { first, _ in first }
+        let strength = strengths.reduce(0, +) / Double(max(1, strengths.count))
+        let sounds = Sounds(names: names, loudness: 10 * log10(max(strength, 1e-10))), report = report
         Task { @MainActor in report(sounds) }
     }
 }
 
-/// For the screen tests: three seconds of nothing, nine seconds of water, and then quiet. All of it once the cooldown before the task is over.
+/// For the screen tests: three seconds of nothing, nine seconds of what the task sounds like, and then quiet. All of it once the cooldown before the task is over.
 @MainActor
 final class SampleEar: Ear {
     /// Much faster than a real shower, but slow enough for a busy Mac.
     static let pace = HandsFree.Pace(least: 4, pause: 6, warning: 15)
-    private let report: @MainActor @Sendable ([String: Double]) -> Void
+    private let report: @MainActor @Sendable (Sounds) -> Void
     private let wait: TimeInterval
     private var shower: Task<Void, Never>?
 
-    init(after wait: TimeInterval, report: @escaping @MainActor @Sendable ([String: Double]) -> Void) {
+    init(after wait: TimeInterval, report: @escaping @MainActor @Sendable (Sounds) -> Void) {
         self.report = report
         self.wait = wait
     }
@@ -136,7 +151,8 @@ final class SampleEar: Ear {
             while true {
                 try? await Task.sleep(for: .milliseconds(500))
                 guard !Task.isCancelled else { return }
-                report((3..<12).contains(Date.now.timeIntervalSince(start)) ? ["water": 0.9] : [:])
+                let isLoud = (3..<12).contains(Date.now.timeIntervalSince(start))
+                report(Sounds(names: isLoud ? ["water": 0.9, "toothbrush": 0.9, "vacuum_cleaner": 0.9] : [:], loudness: isLoud ? -20 : -60))
             }
         }
     }

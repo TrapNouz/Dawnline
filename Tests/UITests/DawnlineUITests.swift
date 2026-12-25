@@ -1101,6 +1101,17 @@ final class DawnlineUITests: XCTestCase {
         shot("W3 done by itself")
     }
 
+    func testBrushingEndsByItself() {
+        launch("-handsFree", "-teeth")
+        app.buttons["start"].tap()
+        XCTAssertTrue(ear("Listening for brushing").waitForExistence(timeout: 5))
+        XCTAssertTrue(ear("You're brushing").waitForExistence(timeout: 10))
+        shot("W8 brushing")
+        XCTAssertTrue(ear("You stopped brushing").waitForExistence(timeout: 20))
+        shot("W9 stopped brushing")
+        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 45))
+    }
+
     func testNotYetKeepsTheTaskGoing() {
         launch("-handsFree")
         app.buttons["start"].tap()

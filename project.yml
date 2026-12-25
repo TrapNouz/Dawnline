@@ -37,7 +37,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Dawnline
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Shows today's events under your routine, and adds your tasks to a calendar of their own if you ask for it.
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: Hears when your shower stops, if you make that task hands-free. Nothing is recorded, and nothing leaves your iPhone.
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Hears when you are done with a hands-free task, like a shower or brushing your teeth. Nothing is recorded, and nothing leaves your iPhone.
         INFOPLIST_KEY_NSMotionUsageDescription: Notices your first steps in the morning if you ask for it, to tell you that your routine is ready.
         INFOPLIST_KEY_NSRemindersFullAccessUsageDescription: Shows your reminders in To-do, and updates them when you tick or change them here.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
