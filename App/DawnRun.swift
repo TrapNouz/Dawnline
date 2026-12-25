@@ -132,18 +132,6 @@ private extension View {
     func shows(_ part: Double) -> some View { animation(nil) { $0.opacity(part) } }
 }
 
-private extension DawnClock {
-    /// Until it is that late on this clock, which can fall behind. False when something else came first.
-    @MainActor func waits(until date: Date) async -> Bool {
-        while !Task.isCancelled {
-            let left = date.timeIntervalSince(time(.now))
-            guard left > 0 else { return true }
-            try? await Task.sleep(for: .seconds(left))
-        }
-        return false
-    }
-}
-
 extension DawnFrame {
     init(_ geo: GeometryProxy) {
         let above = Double(geo.safeAreaInsets.top), below = Double(geo.safeAreaInsets.bottom)

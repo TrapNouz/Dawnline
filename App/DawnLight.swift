@@ -270,6 +270,18 @@ struct DrawingWarmUp: View {
     }
 }
 
+extension DawnClock {
+    /// Until it is that late on this clock, which can fall behind. False when something else came first.
+    @MainActor func waits(until date: Date) async -> Bool {
+        while !Task.isCancelled {
+            let left = date.timeIntervalSince(time(.now))
+            guard left > 0 else { return true }
+            try? await Task.sleep(for: .seconds(left))
+        }
+        return false
+    }
+}
+
 // MARK: What follows from it
 
 extension AppModel {

@@ -10,6 +10,9 @@ final class Trash {
         let symbol: String
         let tint: Tint
         let start: Place
+        /// It waits for a picture that takes long, so that nothing of the flight is skipped.
+        let clock: DawnClock
+        let since: Date
     }
 
     /// Where a row is, and the colours it has there: by night it is dark, whatever the iPhone is.
@@ -18,8 +21,6 @@ final class Trash {
         let scheme: ColorScheme
         let ground: CardGround
     }
-
-    static let flightTime = 0.95
 
     private(set) var flights: [Flight] = []
     private(set) var isOpen = false
@@ -34,12 +35,12 @@ final class Trash {
             landings += 1
             return
         }
-        let flight = Flight(title: item.title, symbol: item.symbol, tint: item.tint, start: start)
+        let clock = DawnClock(), since = clock.start(at: .now), flight = Flight(title: item.title, symbol: item.symbol, tint: item.tint, start: start, clock: clock, since: since)
         flights.append(flight)
         Task {
-            try? await Task.sleep(for: .seconds(Self.flightTime * 0.3))
+            _ = await clock.waits(until: since + BinFlight.lid)
             isOpen = true
-            try? await Task.sleep(for: .seconds(Self.flightTime * 0.68))
+            _ = await clock.waits(until: since + BinFlight.length)
             flights.removeAll { $0.id == flight.id }
             landings += 1
             isOpen = !flights.isEmpty
@@ -87,74 +88,32 @@ struct FlightLayer: View {
     }
 }
 
-/// The row folds up around its icon, swings over the bin and drops in.
+/// The row on its way, see `BinFlight`.
 private struct FlyingCard: View {
     @Environment(\.corners) private var corners
     let flight: Trash.Flight
     let start: CGRect
     let bin: CGRect
-    @State private var isFlying = false
-
-    private struct Pose {
-        var x: CGFloat
-        var y: CGFloat
-        var width: CGFloat
-        var height: CGFloat
-        var text = 1.0
-        var scale = 1.0
-        var angle = 0.0
-        var opacity = 1.0
-    }
-
-    private var top: CGFloat { min(start.midY - 30, bin.midY - 150) }
 
     var body: some View {
-        KeyframeAnimator(initialValue: Pose(x: start.midX, y: start.midY, width: start.width, height: start.height), trigger: isFlying) { pose in
+        let way = BinFlight(row: Spot(Double(start.midX), Double(start.midY)), width: Double(start.width), height: Double(start.height), bin: Spot(Double(bin.midX), Double(bin.midY)))
+        TimelineView(.animation(minimumInterval: nil, paused: false)) { time in
+            let pose = way.pose(at: flight.clock.picture(at: time.date).timeIntervalSince(flight.since))
             HStack(spacing: 14) {
                 Badge(symbol: flight.symbol, fill: flight.tint.fill, ink: flight.tint.ink)
-                Text(flight.title).font(.body.weight(.medium)).foregroundStyle(Palette.ink).lineLimit(1).fixedSize().opacity(pose.text)
+                Text(flight.title).font(.body.weight(.medium)).foregroundStyle(Palette.ink).lineLimit(1).fixedSize().opacity(pose.title)
             }
-            .padding(.leading, 8 + 6 * pose.text)
-            .frame(width: max(1, pose.width), height: max(1, pose.height), alignment: .leading)
+            .padding(.leading, CGFloat(8 + 6 * pose.title))
+            .frame(width: CGFloat(max(1, pose.width)), height: CGFloat(max(1, pose.height)), alignment: .leading)
             .background(Palette.card(Palette.tile, on: flight.start.ground))
             .clipShape(CornerShape(corners.card()))
             .shadow(color: .black.opacity(0.16), radius: 14, y: 8)
             .environment(\.colorScheme, flight.start.scheme)
             .rotationEffect(.degrees(pose.angle))
-            .scaleEffect(pose.scale)
+            .scaleEffect(CGFloat(pose.scale))
             .opacity(pose.opacity)
-            .position(x: pose.x, y: pose.y)
-        } keyframes: { _ in
-            KeyframeTrack(\.width) { CubicKeyframe(60, duration: 0.32) }
-            KeyframeTrack(\.height) { CubicKeyframe(60, duration: 0.32) }
-            KeyframeTrack(\.text) { LinearKeyframe(0, duration: 0.2) }
-            KeyframeTrack(\.x) {
-                LinearKeyframe(start.midX, duration: 0.16)
-                CubicKeyframe(bin.midX, duration: 0.56)
-            }
-            KeyframeTrack(\.y) {
-                CubicKeyframe(start.midY - 8, duration: 0.16)
-                CubicKeyframe(top, duration: 0.32)
-                CubicKeyframe(bin.midY - 40, duration: 0.28)
-                CubicKeyframe(bin.midY + 2, duration: 0.17)
-            }
-            KeyframeTrack(\.scale) {
-                CubicKeyframe(1.03, duration: 0.14)
-                CubicKeyframe(0.9, duration: 0.34)
-                CubicKeyframe(0.46, duration: 0.28)
-                CubicKeyframe(0.2, duration: 0.17)
-            }
-            KeyframeTrack(\.angle) {
-                CubicKeyframe(-7, duration: 0.3)
-                CubicKeyframe(16, duration: 0.46)
-                CubicKeyframe(24, duration: 0.17)
-            }
-            KeyframeTrack(\.opacity) {
-                LinearKeyframe(1, duration: 0.84)
-                LinearKeyframe(0, duration: 0.09)
-            }
+            .position(x: CGFloat(pose.x), y: CGFloat(pose.y))
         }
-        .onAppear { isFlying = true }
     }
 }
 
