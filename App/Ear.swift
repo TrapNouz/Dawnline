@@ -17,7 +17,7 @@ nonisolated final class Microphone: NSObject, Ear, SNResultsObserving, @unchecke
     private let queue = DispatchQueue(label: "app.dawnline.ear", qos: .userInitiated)
     private var engine: AVAudioEngine?
     private var analyzer: SNAudioStreamAnalyzer?
-    private var isWanted = false
+    private var isWanted = false, waits = false
     /// How strong the last pieces of sound were. Eight of them are about as long as what iOS looks at.
     private var strengths: [Double] = []
     private var watching: [any NSObjectProtocol] = []
@@ -42,7 +42,8 @@ nonisolated final class Microphone: NSObject, Ear, SNResultsObserving, @unchecke
             },
             center.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: nil) { [weak self] _ in
                 guard let self else { return }
-                queue.async { self.reopen() }
+                // iOS has stopped the engine by then. One that still runs has nothing to fear.
+                queue.async { if self.engine?.isRunning == false { self.reopen() } }
             }
         ]
     }
@@ -72,7 +73,8 @@ nonisolated final class Microphone: NSObject, Ear, SNResultsObserving, @unchecke
     }
 
     private func open() {
-        guard engine == nil else { return }
+        guard isWanted, engine == nil else { return }
+        defer { if engine == nil { openLater() } }
         do {
             let session = AVAudioSession.sharedInstance()
             // Music goes on while it listens.
@@ -83,26 +85,45 @@ nonisolated final class Microphone: NSObject, Ear, SNResultsObserving, @unchecke
             let engine = AVAudioEngine(), format = engine.inputNode.outputFormat(forBus: 0)
             // Without a microphone there is nothing to connect, and trying it would end the app.
             guard format.sampleRate > 0, format.channelCount > 0 else { return }
-            let request = try SNClassifySoundRequest(classifierIdentifier: .version1)
-            request.windowDuration = CMTime(seconds: 1.5, preferredTimescale: 48_000)
-            request.overlapFactor = 0.5
-            let analyzer = SNAudioStreamAnalyzer(format: format)
-            try analyzer.add(request, withObserver: self)
-            engine.inputNode.installTap(onBus: 0, bufferSize: 8192, format: format) { [weak self] buffer, time in
-                // Handed over once, and never touched here again.
-                nonisolated(unsafe) let sound = buffer
-                let place = time.sampleTime
-                guard let self else { return }
-                queue.async {
-                    self.strengths = (self.strengths + [Self.strength(of: sound)]).suffix(8)
-                    self.analyzer?.analyze(sound, atAudioFramePosition: place)
-                }
-            }
+            analyzer = try makeAnalyzer(for: format)
+            engine.inputNode.installTap(onBus: 0, bufferSize: 8192, format: format) { [weak self] sound, time in self?.take(sound, at: time.sampleTime) }
             engine.prepare()
             try engine.start()
-            (self.engine, self.analyzer) = (engine, analyzer)
+            self.engine = engine
         } catch {
             close()
+        }
+    }
+
+    /// Something else has the microphone, like a phone call.
+    private func openLater() {
+        guard !waits else { return }
+        waits = true
+        queue.asyncAfter(deadline: .now() + 10) { [weak self] in
+            self?.waits = false
+            self?.open()
+        }
+    }
+
+    private func makeAnalyzer(for format: AVAudioFormat) throws -> SNAudioStreamAnalyzer {
+        let request = try SNClassifySoundRequest(classifierIdentifier: .version1)
+        request.windowDuration = CMTime(seconds: 1.5, preferredTimescale: 48_000)
+        request.overlapFactor = 0.5
+        let analyzer = SNAudioStreamAnalyzer(format: format)
+        try analyzer.add(request, withObserver: self)
+        return analyzer
+    }
+
+    /// For the app tests: sound comes from them, and no microphone is opened.
+    func prepare(for format: AVAudioFormat) throws { try queue.sync { analyzer = try makeAnalyzer(for: format) } }
+
+    /// A piece of sound, some five of them each second.
+    func take(_ sound: AVAudioPCMBuffer, at place: AVAudioFramePosition) {
+        // Handed over once, and never touched here again.
+        nonisolated(unsafe) let sound = sound
+        queue.async {
+            self.strengths = (self.strengths + [Self.strength(of: sound)]).suffix(8)
+            self.analyzer?.analyze(sound, atAudioFramePosition: place)
         }
     }
 

@@ -57,11 +57,12 @@ final class AVAudioSession: @unchecked Sendable { static func sharedInstance() -
     func setCategory(_ c: Category, options: CategoryOptions) throws {}; func setActive(_ on: Bool, options: SetActiveOptions = []) throws {}; func setAllowHapticsAndSystemSoundsDuringRecording(_ on: Bool) throws {} }
 let AVAudioSessionInterruptionTypeKey = "x"
 extension Notification.Name { static let AVAudioEngineConfigurationChange = Notification.Name("x") }
+typealias AVAudioFramePosition = Int64
 final class AVAudioFormat { var sampleRate: Double { 0 }; var channelCount: UInt32 { 0 } }
 final class AVAudioPCMBuffer { var frameLength: UInt32 { 0 }; var floatChannelData: UnsafePointer<UnsafeMutablePointer<Float>>? { nil } }
 final class AVAudioTime { var sampleTime: Int64 { 0 } }
 final class AVAudioInputNode { func outputFormat(forBus: Int) -> AVAudioFormat { AVAudioFormat() }; func installTap(onBus: Int, bufferSize: UInt32, format: AVAudioFormat?, block: @escaping (AVAudioPCMBuffer, AVAudioTime) -> Void) {}; func removeTap(onBus: Int) {} }
-final class AVAudioEngine { var inputNode: AVAudioInputNode { AVAudioInputNode() }; func prepare() {}; func start() throws {}; func stop() {} }
+final class AVAudioEngine { var inputNode: AVAudioInputNode { AVAudioInputNode() }; var isRunning: Bool { false }; func prepare() {}; func start() throws {}; func stop() {} }
 struct CMTime { init(seconds: Double, preferredTimescale: Int32) {} }
 protocol SNRequest {}
 protocol SNResult {}

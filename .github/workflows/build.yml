@@ -143,10 +143,11 @@ jobs:
           run_tests() {
             xcrun simctl bootstatus "$SIMULATOR" -b
             xcrun simctl status_bar "$SIMULATOR" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
-            # Some tests use Apple's Reminders and Calendar for real, so the app is allowed in beforehand.
+            # Some tests use Apple's Reminders, Calendar and the microphone for real, so the app is allowed in beforehand.
             xcrun simctl install "$SIMULATOR" "$APP"
             xcrun simctl privacy "$SIMULATOR" grant reminders app.dawnline.ios
             xcrun simctl privacy "$SIMULATOR" grant calendar app.dawnline.ios
+            xcrun simctl privacy "$SIMULATOR" grant microphone app.dawnline.ios
             xcodebuild test-without-building -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
               -derivedDataPath TestBuild -parallel-testing-enabled NO -resultBundlePath "$1" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- $(cat "$2")
           }
