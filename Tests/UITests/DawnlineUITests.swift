@@ -2323,68 +2323,151 @@ final class DawnlineUITests: XCTestCase {
         shot("77 folders hidden")
     }
 
-    /// Only to look at: the choices of an alarm and of waking up in the Shortcuts app, and Dawnline's own actions there.
-    func testLookAtShortcuts() {
+    /// Each action in turn, and how long it took.
+    @available(iOS 27, *)
+    func testProbes() async throws {
+        readyToBeTold()
+        XCUIDevice.shared.press(.home)
+        try await Task.sleep(for: .seconds(4))
+        var lines: [String] = []
+        for name in ["ProbePlain", "ProbeMain", "GotUpIntent", "ProbeLong", "ProbeSlow", "FirstStepsIntent"] {
+            let start = Date.now
+            let run = Task { () -> String in
+                do {
+                    let action = IntentDefinitions(bundleIdentifier: "app.dawnline.ios").intents[name]
+                    if name == "FirstStepsIntent" { _ = try await action.makeIntent(hours: 1).run() } else { _ = try await action.makeIntent().run() }
+                    return "done"
+                } catch { return "\(error)" }
+            }
+            if ["ProbeLong", "FirstStepsIntent"].contains(name) {
+                try await Task.sleep(for: .seconds(15))
+                keep("P1 \(name) after 15 s")
+            }
+            let word = await run.value
+            lines.append("\(name): \(Int(Date.now.timeIntervalSince(start))) s, \(word.prefix(260))")
+            keep("P2 \(name) at its end")
+        }
+        words("T probes", lines.joined(separator: "\n"))
+    }
+
+    /// The same from the Shortcuts app, while Dawnline sleeps in the background.
+    func testShortcutRuns() {
+        readyToBeTold()
+        let other = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
+        var lines: [String] = []
+        for (round, action) in ["I'm up", "Probe long", "Wait for my first steps"].enumerated() {
+            guard makeShortcut(other, action) else { lines.append("\(action): not added"); look(other, "S\(round)0 not added"); continue }
+            look(other, "S\(round)1 added")
+            lines.append(run(other, action, "S\(round)", outside: round > 0))
+        }
+        words("T shortcuts", lines.joined(separator: "\n"))
+        seeNotifications("S9 notifications")
+    }
+
+    /// In the morning, Dawnline does not run at all.
+    func testShortcutWithoutTheApp() {
+        app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.buttons["continue"].waitForExistence(timeout: 10))
+        app.buttons["continue"].tap()
+        shows("All in one place")
+        app.buttons["continue"].tap()
+        shows("Start on time?")
+        app.buttons["Not now"].tap()
+        XCTAssertTrue(app.staticTexts["Nothing planned for today"].waitForExistence(timeout: 10))
+        app.buttons["addButton"].tap()
+        app.buttons["Water"].tap()
+        app.buttons["save"].tap()
+        openSettings("Start time")
+        sendOne()
+        Thread.sleep(forTimeInterval: 6)
+        app.terminate()
+        let other = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
+        var lines: [String] = []
+        if makeShortcut(other, "I'm up") { lines.append(run(other, "I'm up", "W1", outside: false)) } else { look(other, "W0 not added") }
+        words("T without the app", lines.joined(separator: "\n"))
+        seeNotifications("W9 notifications")
+    }
+
+    private func readyToBeTold() {
         launch("-notify")
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
-        // Notifications have to be allowed, or the actions say no.
         openSettings("Start time")
+        sendOne()
+        Thread.sleep(forTimeInterval: 6)
+    }
+
+    private func sendOne() {
         app.buttons["When you get up"].tap()
         reach(app.buttons["sendOne"])
         app.buttons["sendOne"].tap()
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let allow = springboard.buttons["Allow"]
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if allow.waitForExistence(timeout: 10) { answer(allow) }
-        // The real app once, so that iOS knows its actions.
-        app = XCUIApplication()
-        app.launch()
+    }
+
+    private func makeShortcut(_ other: XCUIApplication, _ action: String) -> Bool {
+        other.launch()
         Thread.sleep(forTimeInterval: 5)
-        let other = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
-        for (round, plan) in [("Alarm", "Goes Off", "Is Stopped", "I'm up"), ("Sleep", "Wind Down Begins", "Waking Up", "I'm up"), ("Time of Day", "Time", "", "Wait for my first steps")].enumerated() {
-            other.launch()
-            Thread.sleep(forTimeInterval: round == 0 ? 6 : 3)
-            for name in ["Continue", "Get Started", "Not Now", "OK"] where other.buttons[name].firstMatch.exists {
-                other.buttons[name].firstMatch.tap()
-                Thread.sleep(forTimeInterval: 2)
-            }
-            if round == 0 { look(other, "F09 library"); other.swipeUp(); look(other, "F0A library below"); other.swipeDown() }
-            _ = press(other, ["Create Shortcut", "New Shortcut", "Add", "Create"])
-            guard press(other, ["Edit"]) else { look(other, "F\(round)0 no edit"); continue }
-            _ = press(other, ["Automation"])
-            guard press(other, [plan.0]) else { look(other, "F\(round)1 no trigger"); continue }
-            look(other, "F\(round)1 trigger")
-            if press(other, [plan.1]) { look(other, "F\(round)2 choices") }
-            if !plan.2.isEmpty, press(other, [plan.2]) { look(other, "F\(round)3 chosen") }
-            if round == 2 { _ = press(other, ["Done", "Close"]); look(other, "F23 time") }
-            if press(other, ["Expand"]) { look(other, "F\(round)4 more") }
-            let field = other.searchFields.firstMatch
-            guard field.exists, field.isHittable else { look(other, "F\(round)5 no search"); continue }
+        for name in ["Continue", "Get Started", "Not Now", "OK"] where other.buttons[name].firstMatch.exists {
+            other.buttons[name].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 2)
+        }
+        guard press(other, ["New Shortcut", "Create Shortcut"]), press(other, ["Editor", "Edit"]) else { return false }
+        let field = other.searchFields.firstMatch
+        for _ in 0..<3 where !other.staticTexts[action].firstMatch.exists {
+            guard field.waitForExistence(timeout: 5) else { return false }
             field.tap()
             Thread.sleep(forTimeInterval: 1)
             if other.buttons["Continue"].firstMatch.exists { other.buttons["Continue"].firstMatch.tap(); Thread.sleep(forTimeInterval: 1) }
-            field.typeText("Dawnline")
-            Thread.sleep(forTimeInterval: 10)
-            look(other, "F\(round)5 search")
-            if press(other, [plan.3]) { look(other, "F\(round)6 added") }
-            // Runs all of it now, to see what the action does.
-            if press(other, ["play", "Run"]) {
-                look(other, "F\(round)7 runs")
-                Thread.sleep(forTimeInterval: 4)
-                look(other, "F\(round)8 after a moment")
-            }
-            guard round == 2 else { continue }
-            // In a simulator someone walks after a minute and a half. An action on its own would be stopped after thirty seconds.
-            XCUIDevice.shared.press(.home)
-            for turn in 0..<8 {
-                Thread.sleep(forTimeInterval: 15)
-                look(springboard, "G\(turn) waiting")
-            }
+            if other.buttons["Clear text"].firstMatch.exists { other.buttons["Clear text"].firstMatch.tap() }
+            field.typeText(action)
+            Thread.sleep(forTimeInterval: 6)
         }
-        XCUIDevice.shared.press(.home)
-        let start = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.01))
-        start.press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)))
+        return press(other, [action]) && other.buttons["play"].firstMatch.waitForExistence(timeout: 5)
+    }
+
+    /// Runs what is open in the Shortcuts app, and says how long it took. `outside`: goes to the Home Screen meanwhile.
+    private func run(_ other: XCUIApplication, _ action: String, _ name: String, outside: Bool) -> String {
+        let start = Date.now
+        other.buttons["play"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 2)
-        look(springboard, "G9 notifications")
+        look(other, "\(name)2 runs")
+        if outside {
+            XCUIDevice.shared.press(.home)
+            for turn in 1...5 {
+                Thread.sleep(forTimeInterval: 10)
+                keep("\(name)3 outside \(turn)")
+            }
+            other.activate()
+            Thread.sleep(forTimeInterval: 2)
+            look(other, "\(name)4 back")
+        }
+        while Date.now.timeIntervalSince(start) < 130 {
+            if other.buttons["play"].firstMatch.exists {
+                look(other, "\(name)5 over")
+                return "\(action): over after \(Int(Date.now.timeIntervalSince(start))) s"
+            }
+            Thread.sleep(forTimeInterval: 1)
+        }
+        look(other, "\(name)6 never over")
+        return "\(action): still runs after \(Int(Date.now.timeIntervalSince(start))) s"
+    }
+
+    private func seeNotifications(_ name: String) {
+        XCUIDevice.shared.press(.home)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let top = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.01))
+        top.press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)))
+        Thread.sleep(forTimeInterval: 2)
+        look(springboard, name)
+    }
+
+    private func words(_ name: String, _ text: String) {
+        print("PROBE", text.replacingOccurrences(of: "\n", with: "\nPROBE "))
+        let note = XCTAttachment(string: text)
+        note.name = name
+        note.lifetime = .keepAlways
+        add(note)
     }
 
     /// Taps the first of these that is there.
