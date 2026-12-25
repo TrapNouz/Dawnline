@@ -232,4 +232,18 @@ import Testing
         #expect(size < 2500, "\(size) of 4096 bytes")
         #expect(try JSONDecoder().decode(Island.self, from: JSONEncoder().encode(island)) == island)
     }
+
+    /// The theme goes along, and an island that an earlier version left there can still be read.
+    @Test func inInkItHasNoColours() throws {
+        let calendar = Calendar(identifier: .gregorian), now = Date(timeIntervalSinceReferenceDate: 820_000_000)
+        var data = AppData()
+        data.save(QuickTask(name: "Tea", minutes: 5, now: now))
+        let usual = try #require(data.island(at: now, calendar: calendar))
+        #expect(usual.isInk == nil && !IslandFace(usual).isInk)
+        data.look = .ink
+        let ink = try #require(data.island(at: now, calendar: calendar))
+        #expect(IslandFace(ink).isInk && ink != usual)
+        #expect(try JSONDecoder().decode(Island.self, from: JSONEncoder().encode(usual)) == usual)
+        #expect(try !String(decoding: JSONEncoder().encode(usual), as: UTF8.self).contains("isInk"))
+    }
 }

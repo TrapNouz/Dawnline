@@ -36,10 +36,13 @@ public struct IslandFace: Equatable, Sendable {
     public var usual = ""
     /// Where a tap leads to, after "dawnline://".
     public var place = "routine"
+    /// Without any colours.
+    public var isInk = false
 
     /// `isOutdated` is true once its own time is over and the app could not say what came then.
     public init(_ island: Island, isOutdated: Bool = false) {
         let now = island.now
+        isInk = island.isInk ?? false
         (title, detail, symbol, isWater, clock, subject) = (now.name, "", now.symbol, now.isWater, .down(from: now.start, to: now.end), island.subject)
         switch island.kind {
         case .task, .cooldown:
