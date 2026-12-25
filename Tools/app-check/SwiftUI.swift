@@ -88,7 +88,7 @@ extension Shape where Self == RoundedRectangle { public static func rect(cornerR
 @propertyWrapper public struct State<V> { public init(wrappedValue: V) {}; public init(initialValue: V) {}; public var wrappedValue: V { get { fatalError() } nonmutating set {} }; public var projectedValue: Binding<V> { fatalError() } }
 extension State where V: ExpressibleByNilLiteral { public init() {} }
 @propertyWrapper @dynamicMemberLookup public struct Binding<Value> { public init(projectedValue: Binding<Value>) { self = projectedValue }; public subscript<T>(dynamicMember k: WritableKeyPath<Value, T>) -> Binding<T> { fatalError() }; public func animation(_ a: Animation? = nil) -> Binding<Value> { self };  public init(@_inheritActorContext get: @escaping @isolated(any) @Sendable () -> Value, @_inheritActorContext set: @escaping @isolated(any) @Sendable (Value) -> Void) {}; public var wrappedValue: Value { get { fatalError() } nonmutating set {} }; public var projectedValue: Self { self } }
-public struct EnvironmentValues { public var accessibilityReduceMotion: Bool { false }; public var colorScheme: ColorScheme { get { .light } set {} }; public var dynamicTypeSize: DynamicTypeSize { .large } }
+public struct EnvironmentValues { public var accessibilityReduceMotion: Bool { false }; public var accessibilityReduceTransparency: Bool { false }; public var colorScheme: ColorScheme { get { .light } set {} }; public var dynamicTypeSize: DynamicTypeSize { .large } }
 @propertyWrapper public struct Environment<V> { public init(_ k: KeyPath<EnvironmentValues, V>) {}; public init(_ t: V.Type) where V: AnyObject & Observable {}; public var wrappedValue: V { fatalError() } }
 
 // MARK: Views
@@ -440,6 +440,7 @@ extension Gesture {
 public protocol VisualEffect: Sendable {}
 public struct EmptyVisualEffect: VisualEffect {}
 extension VisualEffect {
+    public func brightness(_ amount: Double) -> some VisualEffect { EmptyVisualEffect() }
     public func scaleEffect(_ s: CGFloat, anchor: UnitPoint = .center) -> some VisualEffect { EmptyVisualEffect() }; public func opacity(_ o: Double) -> some VisualEffect { EmptyVisualEffect() }; public func offset(x: CGFloat = 0, y: CGFloat = 0) -> some VisualEffect { EmptyVisualEffect() }
     public func rotation3DEffect(_ a: Angle, axis: (x: CGFloat, y: CGFloat, z: CGFloat), anchor: UnitPoint = .center, anchorZ: CGFloat = 0, perspective: CGFloat = 1) -> some VisualEffect { EmptyVisualEffect() }
 }

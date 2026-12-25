@@ -251,6 +251,6 @@ struct RoutineEditor: View {
         }
         .accessibilityHidden(open != nil)
         .ignoresSafeArea(.keyboard)
-        .overlay { TaskDeckLayer(open: $open) }
+        .showsCards($open, ground: Palette.page)
     }
 }

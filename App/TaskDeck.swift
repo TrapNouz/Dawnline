@@ -9,19 +9,44 @@ struct OpenTask: Equatable {
     let y: CGFloat
 }
 
-/// Puts the cards over a page while a task is open.
+extension View {
+    /// Lets the cards of a routine come up over this page. It stays to be seen behind them, only a touch out of focus.
+    /// `ground` covers what lies behind the strip and the tick, on a page that has nothing there for the tab bar.
+    func showsCards(_ open: Binding<OpenTask?>, ground: Color? = nil) -> some View { modifier(CardsOverPage(open: open, ground: ground)) }
+}
+
+private struct CardsOverPage: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var isPlain
+    @Binding var open: OpenTask?
+    let ground: Color?
+
+    func body(content: Content) -> some View {
+        let isOpen = open != nil
+        content
+            .blur(radius: isOpen && !isPlain ? 2.2 : 0)
+            // A little closer, so that the soft edge of the blur lies outside of the screen.
+            .scaleEffect(isOpen && !reduceMotion ? 1.02 : 1)
+            .overlay { TaskDeckLayer(open: $open, ground: ground) }
+    }
+}
+
+/// The cards, while a task is open.
 struct TaskDeckLayer: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var isPlain
+    @Environment(\.colorScheme) private var scheme
     @Binding var open: OpenTask?
+    let ground: Color?
 
     var body: some View {
         ZStack {
             if let open {
-                Rectangle()
-                    .fill(.regularMaterial)
-                    // Takes the dark buttons of the page away, which would be smudges behind the card.
-                    .overlay { Palette.page.opacity(0.35) }
-                    .overlay { Color.black.opacity(0.14) }
+                // Hardly darker, so that the page can still be seen.
+                (isPlain ? Palette.page.opacity(0.95) : Color.black.opacity(scheme == .dark ? 0.14 : 0.07))
+                    .overlay(alignment: .bottom) {
+                        if let ground { LinearGradient(colors: [ground.opacity(0), ground.opacity(0.9), ground], startPoint: .top, endPoint: .bottom).frame(height: 170) }
+                    }
                     .ignoresSafeArea()
                     .onTapGesture(perform: close)
                     .accessibilityHidden(true)
@@ -201,18 +226,20 @@ private struct TaskDeck: View {
     }
 }
 
-/// A card at the side is a little smaller, turned away and paler. It comes forward while it slides in.
+/// A card at the side is a little smaller, turned away and darker. It comes forward while it slides in.
 private struct CardTilt: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        let isFlat = reduceMotion
+        // Never see-through: the page behind it would mix with what is on the card.
+        let isFlat = reduceMotion, shade = scheme == .dark ? -0.03 : -0.07
         content.scrollTransition(axis: .horizontal) { card, phase in
             let side = max(-1.0, min(1.0, phase.value)), away = abs(side)
             let size: CGFloat = isFlat ? 1 : 1 - 0.09 * away, turn: Double = isFlat ? 0 : -9 * side
             // Its near edge stays where it is, so that it can be seen beside the one in the middle.
             let edge: UnitPoint = side > 0 ? .leading : .trailing
-            return card.scaleEffect(size, anchor: edge).rotation3DEffect(.degrees(turn), axis: (x: 0, y: 1, z: 0), anchor: edge, perspective: 0.5).opacity(1 - 0.35 * away)
+            return card.scaleEffect(size, anchor: edge).rotation3DEffect(.degrees(turn), axis: (x: 0, y: 1, z: 0), anchor: edge, perspective: 0.5).brightness(shade * away)
         }
     }
 }
@@ -221,6 +248,7 @@ private struct CardTilt: ViewModifier {
 private struct TaskCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.corners) private var corners
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let task: RoutineTask
     let place: Int
@@ -270,7 +298,9 @@ private struct TaskCard: View {
             Palette.page.overlay(alignment: .top) { LinearGradient(colors: [Palette.dawnTop, Palette.page], startPoint: .top, endPoint: .bottom).frame(height: 230) }
         }
         .clipShape(shape)
-        .shadow(color: .black.opacity(0.2), radius: 24, y: 10)
+        // On a dark page, black on black would have no edge.
+        .overlay { shape.strokeBorder(Color.white.opacity(scheme == .dark ? 0.13 : 0), lineWidth: 1).allowsHitTesting(false) }
+        .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.24), radius: 24, y: 10)
         .animation(.smooth(duration: 0.3), value: task.kind)
         .sheet(isPresented: $showsIcons) { IconLibrary(chosen: icon.symbol) { icon.pick($0) }.tint(Palette.tick) }
         .onChange(of: isNaming) {

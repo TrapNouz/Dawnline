@@ -551,6 +551,8 @@ private struct StartBottom: View {
                 } else {
                     Button(isDone ? "Start again" : "Start") { withAnimation(.smooth(duration: 0.5)) { model.startRoutine() } }
                         .buttonStyle(MorphButtonStyle(kind: isDone ? .tonal : .main))
+                        // The strongest thing on the page. It steps back while a card is open, or its ends would stick out beside it.
+                        .opacity(model.openTask == nil ? 1 : 0.3)
                         .accessibilityIdentifier("start")
                         .transition(.swap(reduceMotion))
                 }

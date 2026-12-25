@@ -48,7 +48,7 @@ struct RootView: View {
         .transition(.opacity)
         .tint(Palette.tick)
         .overlay { QuestionLayer(question: model.question) }
-        .overlay { TaskDeckLayer(open: $model.openTask) }
+        .showsCards($model.openTask)
         .overlay { FlightLayer(flights: model.trash.flights, bin: model.trash.bin) }
         .overlay { if model.showsDawn { DawnView().transition(.opacity) } }
         .animation(.easeInOut(duration: 0.5), value: model.showsDawn)
@@ -162,7 +162,8 @@ struct RootView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             let isDawn = model.usesDawn(typeSize)
-            BottomBar().background {
+            // While a card is open, its strip of tasks lies here instead.
+            BottomBar().opacity(model.openTask == nil ? 1 : 0).background {
                 // The page fades out behind the bar, so that no half letters stick out beside it. A running routine has none there.
                 if !isDawn || model.page != .routine || !model.isRunning {
                     let ground = barGround(isDawn: isDawn)

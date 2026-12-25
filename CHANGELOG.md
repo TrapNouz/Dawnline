@@ -2,6 +2,7 @@
 
 ## 2.1.0
 
+- Behind the card of a task, your page can be seen now. It is only a touch out of focus, instead of covered in dark.
 - Edit, beside Tasks: the grips that slide tasks to another place show only then, so nothing moves by accident. A tap on a task still opens it at any time.
 - Glass, under Settings > Light and glass: a slider from clear to dark for the tab bar and the round buttons. The middle follows the setting of your iPhone. A small picture shows the difference while you slide.
 
