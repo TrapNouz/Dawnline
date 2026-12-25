@@ -154,7 +154,7 @@ private struct QuickRow: View {
     }
 
     private func card(at now: Date) -> some View {
-        let isOver = task.isOver(at: now), isDone = model.quickDone.contains { $0.id == task.id }, isOpen = (model.openQuick == task.id || isOver) && !isDone
+        let isOver = task.isOver(at: now), isDone = model.quickDone.contains(task.id), isOpen = (model.openQuick == task.id || isOver) && !isDone
         return VStack(spacing: 0) {
             HStack(spacing: 0) {
                 Button {
