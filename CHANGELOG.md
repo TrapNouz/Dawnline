@@ -2,7 +2,7 @@
 
 ## 2.7.0
 
-- Dynamic Island and Lock Screen: leave the app in the middle of your routine, and the task with its time stays at the top of the screen. Hold it, or look at your Lock Screen, for the whole card with Done and Pause. They work without opening Dawnline.
+- Dynamic Island and Lock Screen: leave the app in the middle of your routine, and the task with its time stays at the top of the screen. Hold it, or look at your Lock Screen, for the whole card with Done and Pause. They work without opening Dawnline, and while your iPhone is locked as soon as Face ID has recognized you.
 - It goes on by itself. Every task has a ring that fills when it is its turn, even if you don't touch your iPhone for the whole routine.
 - Quick tasks and the time you track show there too, with their own buttons.
 - Tasks left today, if you like: how many of today's tasks are still open, whenever nothing runs. Switch it on under Settings > Dynamic Island.

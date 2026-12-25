@@ -32,7 +32,10 @@ Bottles can also be added outside the routine, from the start screen.
 - One Live Activity, one thing at a time: the routine first, then a tracked time, then the quick task that ends first. The number of open tasks only when nothing runs, and only for those who switched it on.
 - There is no server, so nobody can change it while the app sleeps. Everything that follows by the clock is in it from the start (`Island`), and iOS counts. Fresh, it shows the current task with a big clock. Once that time is up and the app could not say what came then, it shows a ring for each task instead: each one waits and fills when it is its turn. That is right at any moment, however long nobody touches the iPhone. Never show a name as "now" there that could be wrong.
 - `IslandFace` decides about words, clock and buttons for all sizes, and is tested. `Widgets` only draws. The card on the Lock Screen may be 160 points high, more is cut off.
-- A button runs `IslandPress` inside of the app, without opening it. In a routine it counts for what is going on when it is pressed, not when the island was drawn. A quick task's button knows its task.
+- A button runs `IslandPress` inside of the app, without opening it. "Done" and "Start now" know the task they were drawn for, so a late tap never finishes the next one. "Pause" counts for what goes on when it arrives.
+- From the tap on, the words and the clock are dimmed until the card has changed. While the iPhone is locked, iOS runs a button only once it has recognized the person.
+- For every tap iOS first starts a helper of its own (`BackgroundShortcutRunner`). An iPhone does that at once. On a GitHub Mac it took 27 to 94 seconds, and the app answered within about a second after it. So a slow answer there says nothing about the app, and the tests wait for minutes.
+- After every change iOS draws the whole card anew, and it stops the card's process when that takes longer than about 11 seconds (`ChronodWidgetExtensionWatchdog`). Keep the card light.
 - iOS lets an app start one only while it is open. Changing and ending works at any time. Wiped off the Lock Screen, it stays away until something new begins.
 - A finished routine leaves the island at once and stays on the Lock Screen for 5 minutes as "Routine complete".
 - The colours are those of the app at night, on every wallpaper. The island itself is always black.

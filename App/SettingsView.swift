@@ -198,7 +198,7 @@ private struct LivePage: View {
             Section {
                 Toggle("Timers", isOn: model.setting(\.live.showsTimers)).accessibilityIdentifier("liveTimers")
             } footer: {
-                Text("Your routine, a quick task or the time you track shows at the top of the screen when you leave the app, and on the Lock Screen. Hold it for its buttons.")
+                Text("Your routine, a quick task or the time you track shows at the top of the screen when you leave the app, and on the Lock Screen. Hold it for its buttons. While your iPhone is locked, they work as soon as Face ID has recognized you.")
             }
             Section {
                 Toggle("Tasks left today", isOn: model.setting(\.live.showsLeft)).accessibilityIdentifier("liveLeft")

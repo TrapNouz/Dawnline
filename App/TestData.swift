@@ -186,8 +186,10 @@ extension TestSupport {
 
         if arguments.contains("-running"), let first = data.tasks.first {
             // A minute of water and one of cooldown, then 2:41 left of a five minute stretch.
-            let begin = now.addingTimeInterval(-259)
-            data.run = RoutineRun(tasks: data.tasks, cooldown: 60, now: begin)
+            // With "-patient" the stretch has 45 minutes and every cooldown five, so nothing runs out while a slow Mac deals with a tap.
+            let isPatient = arguments.contains("-patient"), begin = now.addingTimeInterval(isPatient ? -499 : -259)
+            if isPatient { data.tasks[1].minutes = 45 }
+            data.run = RoutineRun(tasks: data.tasks, cooldown: isPatient ? 300 : 60, now: begin)
             data.run?.markDone(first.id, at: begin.addingTimeInterval(60))
             data.run?.catchUp(to: now)
         }

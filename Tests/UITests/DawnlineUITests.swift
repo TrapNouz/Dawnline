@@ -2539,7 +2539,9 @@ final class DawnlineUITests: XCTestCase {
 
     /// Someone leaves the app in the middle of the routine, and goes on without opening it.
     func testTheRoutineInTheDynamicIsland() {
-        launch("-island", "-running", "-dark")
+        // For every tap iOS starts a helper of its own first. An iPhone does that at once, a Mac in up to a minute and a half. The app answers right after it.
+        let patience = 150.0
+        launch("-island", "-running", "-patient", "-dark")
         XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 15))
         XCUIDevice.shared.press(.home)
         lock()
@@ -2548,7 +2550,7 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(pause.waitForExistence(timeout: 30))
         screen("X1 locked")
         pause.tap()
-        let isPaused = goOn.waitForExistence(timeout: 45)
+        let isPaused = goOn.waitForExistence(timeout: patience)
         screen("X2 paused")
         if !isPaused {
             // Did the app never hear of it, or did the card not follow?
@@ -2558,7 +2560,7 @@ final class DawnlineUITests: XCTestCase {
         }
         XCTAssertTrue(isPaused, "paused without opening the app")
         goOn.tap()
-        XCTAssertTrue(done.waitForExistence(timeout: 45))
+        XCTAssertTrue(done.waitForExistence(timeout: patience))
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 4)
         screen("X3 beside the camera")
@@ -2566,10 +2568,45 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 15))
         screen("X4 opened")
         done.tap()
-        XCTAssertTrue(board.buttons["Start now"].firstMatch.waitForExistence(timeout: 45), "the cooldown has begun")
+        // It closes by itself after a while.
+        let next = board.buttons["Start now"].firstMatch
+        for _ in 0..<3 where !next.waitForExistence(timeout: patience / 3) { openIsland() }
+        XCTAssertTrue(next.waitForExistence(timeout: 15), "the cooldown has begun")
         screen("X5 cooldown")
         app.activate()
         shows("Cooldown")
+    }
+
+    /// What else can be there: a quick task, the time someone takes, and what is left today. That one only for those who switch it on.
+    func testOtherThingsInTheIsland() {
+        func leave(until text: String, _ name: String) {
+            XCUIDevice.shared.press(.home)
+            lock()
+            allowIsland()
+            XCTAssertTrue(board.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.waitForExistence(timeout: 60), "\(text) is not on the Lock Screen")
+            screen(name)
+        }
+        launch("-island", "-quickPage", "-dark", "-corners", "round")
+        XCTAssertTrue(app.buttons["quick 15"].waitForExistence(timeout: 15))
+        app.buttons["quick 15"].tap()
+        XCTAssertTrue(quick("15 min timer").waitForExistence(timeout: 5))
+        leave(until: "15 min timer", "X6 quick task")
+        launch("-island", "-tracking", "-dark", "-corners", "round")
+        XCTAssertTrue(app.buttons["finishTrack"].waitForExistence(timeout: 15))
+        leave(until: "in your routine", "X7 taking the time")
+        launch("-island", "-dark", "-corners", "round")
+        openSettings("Dynamic Island")
+        XCTAssertEqual(toggle("liveTimers").value as? String, "1")
+        XCTAssertEqual(toggle("liveLeft").value as? String, "0", "off until someone wants it")
+        turnOn("liveLeft")
+        shot("X8 its settings")
+        app.navigationBars["Dynamic Island"].buttons["Done"].tap()
+        leave(until: "left today", "X9 left today")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 3)
+        screen("X10 left today, beside the camera")
+        openIsland()
+        screen("X11 left today, opened")
     }
 
     /// Nobody touches the iPhone and the app sleeps, while one task follows the other.

@@ -52,6 +52,8 @@ struct IslandWords: View {
         .lineLimit(1)
         .minimumScaleFactor(0.75)
         .contentTransition(.opacity)
+        // Dims from the tap on a button until the card has changed, so the tap is answered at once.
+        .invalidatableContent()
         .accessibilityElement(children: .combine)
     }
 }
@@ -91,6 +93,7 @@ struct IslandClock: View {
             .multilineTextAlignment(.trailing)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
+            .invalidatableContent()
             .frame(width: size * (clock.isLong ? 4.2 : 2.9), alignment: .trailing)
     }
 }
