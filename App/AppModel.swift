@@ -8,15 +8,16 @@ final class AppModel {
     enum Page: Int, CaseIterable { case routine, todo, journey }
 
     enum Sheet: Identifiable {
-        case newTask, editTask(RoutineTask), profiles, newTodo(folder: UUID?), editTodo(TodoItem), editList(TodoList), editFolder(TodoFolder), bin, preset(RoutinePreset), pack(OpenedPack), settings, startTime, xp
+        case newTask, editTask(RoutineTask), profiles, newTodo(folder: UUID?), newList(folder: UUID), editTodo(TodoItem), editList(TodoList, adds: Bool = false), editFolder(TodoFolder), bin, preset(RoutinePreset), pack(OpenedPack), settings, startTime, xp
         var id: String {
             switch self {
             case .newTask: "newTask"
             case .editTask(let task): task.id.uuidString
             case .profiles: "profiles"
             case .newTodo(let folder): folder.map { "newTodo \($0)" } ?? "newTodo"
+            case .newList(let folder): "newList \(folder)"
             case .editTodo(let item): item.id.uuidString
-            case .editList(let list): list.id.uuidString
+            case .editList(let list, _): list.id.uuidString
             case .editFolder(let folder): folder.id.uuidString
             case .bin: "bin"
             case .preset(let preset): preset.id
@@ -568,6 +569,12 @@ final class AppModel {
     func toggleFolder(_ id: UUID) {
         change { data in
             if let index = data.folders.firstIndex(where: { $0.id == id }) { data.folders[index].isOpen.toggle() }
+        }
+    }
+
+    func toggleList(_ id: UUID) {
+        change { data in
+            if let index = data.lists.firstIndex(where: { $0.id == id }) { data.lists[index].isOpen.toggle() }
         }
     }
 

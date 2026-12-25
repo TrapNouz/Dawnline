@@ -101,7 +101,8 @@ struct RootView: View {
             case .profiles: NavigationStack { ProfileList().toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } } }
             case .newTodo(let folder): TodoEditor(folderID: folder)
             case .editTodo(let item): TodoEditor(item: item)
-            case .editList(let list): TodoEditor(list: list)
+            case .newList(let folder): TodoEditor(folderID: folder, makesList: true)
+            case .editList(let list, let adds): TodoEditor(list: list, addsItem: adds)
             case .editFolder(let folder): TodoEditor(folder: folder)
             case .bin: BinSheet()
             case .preset(let preset):

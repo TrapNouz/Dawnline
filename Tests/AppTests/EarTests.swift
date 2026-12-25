@@ -44,6 +44,22 @@ import DawnlineCore
         ear.stop()
     }
 
+    /// From the real microphone to the rules, and not a moment longer than it is asked for.
+    @Test func theRealMicrophoneIsHeardAndClosed() async throws {
+        let heard = Heard(), ear = Microphone { heard.reports.append($0) }
+        ear.start()
+        try await wait(15) { heard.reports.count >= 4 }
+        let hasOne = AVAudioSession.sharedInstance().isInputAvailable
+        print("LOOK the microphone of this machine: \(hasOne), \(heard.reports.count) reports, loudness \(heard.reports.map { Int($0.loudness) })")
+        if hasOne { #expect(heard.reports.count >= 4 && heard.reports.allSatisfy { $0.names.count > 100 }) }
+        ear.stop()
+        // One can still be on its way.
+        try await Task.sleep(for: .milliseconds(500))
+        let last = heard.reports.count
+        try await Task.sleep(for: .seconds(3))
+        #expect(heard.reports.count == last, "nobody listens any more")
+    }
+
     /// The real microphone, opened and closed at the worst moments. iOS ends an app that does this without care.
     @Test func openingAndClosingIsSafe() async throws {
         let heard = Heard()
@@ -60,6 +76,5 @@ import DawnlineCore
             ear.stop()
         }
         try await Task.sleep(for: .milliseconds(500))
-        print("LOOK the microphone of this machine gave \(heard.reports.count) reports")
     }
 }
