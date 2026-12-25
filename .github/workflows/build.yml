@@ -151,15 +151,17 @@ jobs:
             xcodebuild test-without-building -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
               -derivedDataPath TestBuild -parallel-testing-enabled NO -resultBundlePath "$1" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- $(cat "$2")
           }
-          run_tests TestResults.xcresult "$RUNNER_TEMP/chosen.txt" && exit 0
-          # A Mac that is short of memory can trip a test. Up to three failed ones get a second try, with the simulator started anew and the app as new.
+          if run_tests TestResults.xcresult "$RUNNER_TEMP/chosen.txt"; then python3 Tools/test_results.py complete "$RUNNER_TEMP/chosen.txt" TestResults.xcresult; exit; fi
+          # A Mac that is short of memory can trip a test, or the test tool itself. Up to three failed ones get a second try, with the simulator started anew
+          # and the app as new. When not a single one ran, all of them do.
           python3 Tools/test_results.py again TestResults.xcresult "$RUNNER_TEMP/chosen.txt" > "$RUNNER_TEMP/again.txt"
           COUNT=$(grep -c only-testing "$RUNNER_TEMP/again.txt" || true)
-          if [ "$COUNT" -lt 1 ] || [ "$COUNT" -gt 3 ]; then echo "No second try for $COUNT failed tests"; exit 1; fi
+          if [ "$COUNT" -lt 1 ]; then echo "No second try, too many failed"; exit 1; fi
           echo "::warning::Needed a second try: $(sed 's|.*[/:]||' "$RUNNER_TEMP/again.txt" | tr '\n' ' ')"
           xcrun simctl uninstall "$SIMULATOR" app.dawnline.ios
           xcrun simctl shutdown "$SIMULATOR"
-          run_tests SecondTry.xcresult "$RUNNER_TEMP/again.txt"
+          run_tests SecondTry.xcresult "$RUNNER_TEMP/again.txt" || true
+          python3 Tools/test_results.py complete "$RUNNER_TEMP/chosen.txt" TestResults.xcresult SecondTry.xcresult
       - name: Export the screenshots
         if: always()
         run: python3 Tools/test_results.py save Screenshots TestResults.xcresult SecondTry.xcresult
