@@ -49,6 +49,7 @@ struct RootView: View {
         .transition(.opacity)
         .tint(Palette.tick)
         .overlay { QuestionLayer(question: model.question) }
+        .onAppear { IslandTrial.start() }
         .showsCards($model.openTask)
         .overlay { FlightLayer(flights: model.trash.flights, bin: model.trash.bin) }
         .overlay { if model.showsDawn { DawnView().transition(.opacity) } }

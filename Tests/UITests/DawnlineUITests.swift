@@ -2502,6 +2502,37 @@ final class DawnlineUITests: XCTestCase {
         shot("77 folders hidden")
     }
 
+    func testIslandTrial() {
+        let begin = Date.now
+        launch("-island", "-dark")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 15))
+        func look(_ name: String, at seconds: Double) {
+            let left = seconds - Date.now.timeIntervalSince(begin)
+            if left > 0 { Thread.sleep(forTimeInterval: left) }
+            let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            picture.name = "\(name) \(Int(Date.now.timeIntervalSince(begin)))s"
+            picture.lifetime = .keepAlways
+            add(picture)
+        }
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard"), lock = NSSelectorFromString("pressLockButton")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 2)
+        look("I1 home", at: 0)
+        board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.3)
+        Thread.sleep(forTimeInterval: 1)
+        look("I2 open", at: 0)
+        XCUIDevice.shared.press(.home)
+        XCUIDevice.shared.perform(lock)
+        Thread.sleep(forTimeInterval: 2)
+        XCUIDevice.shared.perform(lock)
+        Thread.sleep(forTimeInterval: 2)
+        look("I3 locked", at: 0)
+        look("I4 cooldown", at: 56)
+        look("I5 second", at: 85)
+        look("I6 third", at: 150)
+        look("I7 over", at: 215)
+    }
+
     // MARK: Taking the time of a task
 
     /// Someone chooses a task, does it, and keeps the time it had.
