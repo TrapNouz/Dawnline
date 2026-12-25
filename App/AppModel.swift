@@ -140,6 +140,7 @@ final class AppModel {
             eventSource = SampleEvents()
             data = TestSupport.data()
             page = TestSupport.page
+            quick = data.quickTasks(at: .now)
             return
         }
         let store = DataFile(url: URL.applicationSupportDirectory.appending(path: "Dawnline/data.json"))
@@ -155,6 +156,8 @@ final class AppModel {
             data = AppData()
             problem = Self.startedFresh
         }
+        // There from the first moment, not only once the clock runs.
+        quick = data.quickTasks(at: .now)
     }
 
     private static let startedFresh = "Your saved tasks could not be read, so Dawnline started fresh. The old file was kept."
@@ -178,6 +181,7 @@ final class AppModel {
         self.reminders = reminders
         eventSource = events
         file = nil
+        quick = data.quickTasks(at: .now)
     }
 
     // MARK: Changes
