@@ -1,5 +1,18 @@
 import Foundation
 
+/// What the Dynamic Island and the Lock Screen may show.
+public struct LiveSettings: Codable, Equatable, Sendable {
+    /// Whatever runs: the routine, a quick task, or a time that is being taken.
+    public var showsTimers = true
+    /// How many of today's tasks are still open, while nothing runs.
+    public var showsLeft = false
+
+    public init(showsTimers: Bool = true, showsLeft: Bool = false) { (self.showsTimers, self.showsLeft) = (showsTimers, showsLeft) }
+}
+
+/// The buttons in the Dynamic Island and on the Lock Screen.
+public enum IslandButton: String, CaseIterable, Sendable { case done, pause, resume, next, more, use, keep }
+
 /// What the Dynamic Island and the Lock Screen show while Dawnline is closed.
 /// Nobody can change it while the app sleeps, so everything that follows by the clock is in here with its times.
 public struct Island: Codable, Hashable, Sendable {
@@ -16,6 +29,8 @@ public struct Island: Codable, Hashable, Sendable {
         case tracked(usual: Int)
         /// What is still open today, and what was done.
         case left(Int, done: Int)
+        /// The routine is over, with so many of its tasks done. Stays for a moment.
+        case finished(Int, of: Int)
     }
 
     public struct Step: Codable, Hashable, Sendable {
@@ -38,16 +53,19 @@ public struct Island: Codable, Hashable, Sendable {
     public var later: [Step] = []
     /// How many tasks of the routine came before.
     public var before = 0
+    /// The quick task its buttons are for. In a routine they are for whatever goes on when someone presses them.
+    public var subject: UUID?
 
     /// More would not be seen, and there is only so much room.
     public static let most = 7
+    /// How long a routine that is over stays on the Lock Screen, in seconds.
+    public static let goodbye = 300.0
 
     /// When it says something that is no longer true, unless Dawnline changes it before that.
     public var outdated: Date? {
         switch kind {
-        case .task, .cooldown, .quick: now.end
-        case .left: now.end
-        case .paused, .tracking, .tracked: nil
+        case .task, .cooldown, .quick, .left: now.end
+        case .paused, .tracking, .tracked, .finished: nil
         }
     }
 
@@ -62,13 +80,48 @@ public struct Island: Codable, Hashable, Sendable {
 
 extension AppData {
     /// Nil when there is nothing to show. One thing at a time: a routine first, then a time that is taken, then quick tasks. The number of open tasks only when nothing runs.
-    public func island(at now: Date, calendar: Calendar, showsTimers: Bool, showsLeft: Bool) -> Island? {
-        if showsTimers {
-            if let run, !run.isOver { return Island(run) }
+    public func island(at now: Date, calendar: Calendar) -> Island? {
+        if live.showsTimers {
+            if let run {
+                if !run.isOver { return Island(run) }
+                // Good news for the Lock Screen, if there are any.
+                if let ended = run.endedAt, !run.finished.isEmpty, now < ended.addingTimeInterval(Island.goodbye) {
+                    return Island(kind: .finished(run.finished.count, of: run.tasks.count), now: .init(name: "", symbol: "checkmark", start: ended, end: ended.addingTimeInterval(Island.goodbye)))
+                }
+            }
             if let track, let task = trackedTask { return Island(track, of: task, at: now) }
             if let quick = Island(quick.filter { !$0.isOver(at: now) }) { return quick }
         }
-        return showsLeft ? left(at: now, calendar: calendar) : nil
+        return live.showsLeft ? left(at: now, calendar: calendar) : nil
+    }
+
+    /// What a button does. The island may have been drawn long before, so in a routine it counts for what is going on now.
+    public mutating func press(_ button: IslandButton, on subject: UUID? = nil, at now: Date) {
+        if var run, !run.isOver {
+            run.catchUp(to: now)
+            switch button {
+            // In a cooldown, for the task whose time ran out right before it.
+            case .done: run.markDone(run.timeUp ?? run.current.id, at: now)
+            case .pause: run.pause(at: now)
+            case .resume: run.resume(at: now)
+            case .next: run.startNext(after: run.current.id, at: now)
+            case .more, .use, .keep: break
+            }
+            self.run = run
+        } else if track != nil {
+            switch button {
+            case .done: finishTrack(now: now)
+            case .use: answerTrack(uses: true, now: now)
+            case .keep: answerTrack(uses: false, now: now)
+            case .pause, .resume, .next, .more: break
+            }
+        } else if let task = subject ?? nextQuick(at: now)?.id {
+            switch button {
+            case .done: removeQuick(task)
+            case .more: extendQuick(task, byMinutes: 5, now: now)
+            case .pause, .resume, .next, .use, .keep: break
+            }
+        }
     }
 
     private func left(at now: Date, calendar: Calendar) -> Island? {
@@ -97,11 +150,12 @@ extension Island {
     }
 
     init?(_ quick: [QuickTask]) {
-        let steps = quick.sorted { $0.end < $1.end }.map { Step(name: $0.name, symbol: $0.symbol, start: $0.start, end: $0.end) }
+        let all = quick.sorted { $0.end < $1.end }, steps = all.map { Step(name: $0.name, symbol: $0.symbol, start: $0.start, end: $0.end) }
         guard let first = steps.first else { return nil }
         kind = .quick
         now = first
         later = Array(steps.dropFirst().prefix(Self.most))
+        subject = all.first?.id
     }
 }
 

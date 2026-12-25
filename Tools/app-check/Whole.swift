@@ -33,7 +33,7 @@ protocol IntentResult: Sendable {}
 struct EmptyResult: IntentResult {}
 extension IntentResult where Self == EmptyResult { static func result() -> EmptyResult { EmptyResult() } }
 protocol AppIntent: Sendable { associatedtype Outcome: IntentResult; static var title: LocalizedStringResource { get }; init(); func perform() async throws -> Outcome }
-@propertyWrapper final class IntentParameter<Value>: @unchecked Sendable { var wrappedValue: Value { get { fatalError() } set {} }; var projectedValue: IntentParameter<Value> { self }; init(title: LocalizedStringResource, default value: Value, inclusiveRange: (Value, Value)) {} }
+@propertyWrapper final class IntentParameter<Value>: @unchecked Sendable { var wrappedValue: Value { get { fatalError() } set {} }; var projectedValue: IntentParameter<Value> { self }; init(title: LocalizedStringResource) {}; init(title: LocalizedStringResource, default value: Value, inclusiveRange: (Value, Value)) {} }
 protocol ParameterSummary {}
 struct IntentParameterSummary<Intent>: ParameterSummary { struct Words: ExpressibleByStringInterpolation { struct Parts: StringInterpolationProtocol { init(literalCapacity: Int, interpolationCount: Int) {}; mutating func appendLiteral(_ s: String) {}; mutating func appendInterpolation<V>(_ path: KeyPath<Intent, IntentParameter<V>>) {} }
     init(stringLiteral value: String) {}; init(stringInterpolation: Parts) {} }; init(_ words: Words) {} }
@@ -45,6 +45,18 @@ struct AppShortcutPhrase<I>: ExpressibleByStringInterpolation { enum Token { cas
 struct AppShortcut { init<I: AppIntent>(intent: I, phrases: [AppShortcutPhrase<I>], shortTitle: LocalizedStringResource, systemImageName: String) {} }
 @resultBuilder enum AppShortcutsBuilder { static func buildBlock(_ all: AppShortcut...) -> [AppShortcut] { all } }
 protocol AppShortcutsProvider { @AppShortcutsBuilder static var appShortcuts: [AppShortcut] { get } }
+protocol LiveActivityIntent: AppIntent {}
+// Live Activities. An activity must not go from one thread to another, as in the real one.
+protocol ActivityAttributes: Codable { associatedtype ContentState: Codable, Hashable }
+struct ActivityContent<State: Codable & Hashable> { let state: State; init(state: State, staleDate: Date?, relevanceScore: Double = 0) { self.state = state } }
+extension ActivityContent: Sendable where State: Sendable {}
+struct ActivityUIDismissalPolicy: Sendable { static let immediate = Self(), `default` = Self(); static func after(_ d: Date) -> Self { Self() } }
+enum ActivityState: Sendable { case active, pending, stale, ended, dismissed }
+struct PushType {}
+final class Activity<A: ActivityAttributes>: Identifiable { let id = ""; var activityState: ActivityState { .active }; static var activities: [Activity<A>] { [] }
+    static func request(attributes: A, content: ActivityContent<A.ContentState>, pushType: PushType? = nil) throws -> Activity<A> { fatalError() }
+    func update(_ c: ActivityContent<A.ContentState>) async {}; func end(_ c: ActivityContent<A.ContentState>?, dismissalPolicy: ActivityUIDismissalPolicy = .default) async {} }
+final class ActivityAuthorizationInfo { init() {}; var areActivitiesEnabled: Bool { true } }
 enum CMAuthorizationStatus { case notDetermined, restricted, denied, authorized }
 final class CMPedometerData { var numberOfSteps: NSNumber { 0 } }
 final class CMPedometer { static func isStepCountingAvailable() -> Bool { false }; static func authorizationStatus() -> CMAuthorizationStatus { .denied }; func queryPedometerData(from: Date, to: Date, withHandler: @escaping (CMPedometerData?, (any Error)?) -> Void) {} }

@@ -14,7 +14,11 @@ import Testing
         data.run = RoutineRun(tasks: data.tasks, cooldown: 60, now: now)
         return data
     }
-    private func shown(_ data: AppData, at time: Date, timers: Bool = true, left: Bool = false) -> Island? { data.island(at: time, calendar: calendar, showsTimers: timers, showsLeft: left) }
+    private func shown(_ data: AppData, at time: Date, timers: Bool = true, left: Bool = false) -> Island? {
+        var data = data
+        data.live = LiveSettings(showsTimers: timers, showsLeft: left)
+        return data.island(at: time, calendar: calendar)
+    }
 
     @Test func aTaskAndAllThatFollowsByTheClock() throws {
         let island = try #require(shown(running(), at: later(5)))
@@ -53,9 +57,20 @@ import Testing
         #expect(island.remaining == 90 && island.outdated == nil)
     }
 
+    @Test func theEndIsShownForAMoment() throws {
+        var data = running()
+        data.run?.markDone(water.id, at: later(40))
+        data.run?.catchUp(to: later(5000))
+        let ended = try #require(data.run?.endedAt)
+        let over = try #require(shown(data, at: ended.addingTimeInterval(10)))
+        #expect(over.kind == .finished(1, of: 3) && over.now.end == ended.addingTimeInterval(300) && over.outdated == nil)
+        #expect(shown(data, at: ended.addingTimeInterval(301)) == nil)
+    }
+
     @Test func nothingOnceItIsOver() {
         var data = running()
         data.run?.catchUp(to: later(5000))
+        #expect(shown(data, at: data.run?.endedAt ?? now) == nil, "nothing was done, so there is no good news")
         #expect(shown(data, at: later(5000)) == nil)
         #expect(shown(running(), at: later(5), timers: false) == nil)
         #expect(shown(AppData(), at: now, left: true) == nil)
@@ -108,6 +123,69 @@ import Testing
         #expect(shown(data, at: now, left: true)?.kind == .quick)
         for index in data.todos.indices { data.todos[index].setDone(true, at: now) }
         #expect(shown(data, at: later(400), left: true) == nil, "nothing is left")
+    }
+
+    @Test func theButtonsOfARoutine() {
+        var data = running()
+        data.press(.pause, at: later(30))
+        #expect(data.run?.isPaused == true)
+        data.press(.resume, at: later(90))
+        #expect(data.run?.isPaused == false && data.run?.endsAt == later(180))
+        data.press(.done, at: later(100))
+        #expect(data.run?.finished == [water.id] && data.run?.isResting == true)
+        data.press(.next, at: later(110))
+        #expect(data.run?.current.id == shower.id && data.run?.isResting == false)
+        // Pressed two tasks later, on an old island: it counts for what goes on by then.
+        data.press(.done, at: later(110 + 600 + 60 + 5))
+        #expect(data.run?.finished == [water.id, dress.id])
+        #expect(data.run?.isOver == true, "that was the last one")
+        data.press(.done, at: later(2000))
+        #expect(data.run?.finished == [water.id, dress.id], "nothing is left to press")
+    }
+
+    @Test func doneInACooldownIsForTheTaskBefore() {
+        var data = running()
+        data.press(.done, at: later(130))
+        #expect(data.run?.finished == [water.id] && data.run?.isResting == true && data.run?.endsAt == later(180), "its time ran out ten seconds ago")
+        // Once more changes nothing.
+        data.press(.done, at: later(135))
+        #expect(data.run?.finished == [water.id] && data.run?.isResting == true)
+    }
+
+    @Test func theButtonsOfAQuickTask() {
+        var data = AppData()
+        let pizza = QuickTask(name: "Pizza", minutes: 5, now: now), tea = QuickTask(name: "Tea", minutes: 20, now: now)
+        data.save(pizza)
+        data.save(tea)
+        // Its time is up, and the tea would be next: the buttons are still for the pizza.
+        data.press(.more, on: pizza.id, at: later(330))
+        #expect(data.quick.first { $0.id == pizza.id }?.end == later(630))
+        #expect(data.quick.first { $0.id == tea.id }?.end == later(1200))
+        data.press(.done, on: pizza.id, at: later(340))
+        #expect(data.quick.map(\.id) == [tea.id])
+    }
+
+    @Test func theButtonsOfATrackedTime() {
+        var data = AppData(tasks: [shower])
+        data.startTrack(of: shower.id, now: now)
+        data.press(.done, at: later(452))
+        #expect(data.track?.isDone == true)
+        data.press(.use, at: later(500))
+        #expect(data.track == nil && data.tasks[0].length == 452)
+        data.startTrack(of: shower.id, now: later(600))
+        data.press(.done, at: later(700))
+        data.press(.keep, at: later(701))
+        #expect(data.track == nil && data.tasks[0].length == 452)
+    }
+
+    @Test func whatIsChosenIsKept() throws {
+        var data = AppData()
+        #expect(data.live == LiveSettings(showsTimers: true, showsLeft: false), "the number of open tasks only for those who ask for it")
+        data.live = LiveSettings(showsTimers: false, showsLeft: true)
+        #expect(try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(data)).live == data.live)
+        var old = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(data)) as? [String: Any])
+        #expect(old.removeValue(forKey: "live") != nil)
+        #expect(try JSONDecoder().decode(AppData.self, from: JSONSerialization.data(withJSONObject: old)).live == LiveSettings(), "a file from before 2.7.0")
     }
 
     @Test func itFitsIntoFourKilobytes() throws {

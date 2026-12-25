@@ -129,6 +129,8 @@ public struct AppData: Codable, Equatable, Sendable {
     public var quick: [QuickTask] = []
     /// A task of the routine whose time is being taken.
     public var track: TimeTrack?
+    /// What the Dynamic Island and the Lock Screen may show.
+    public var live = LiveSettings()
 
     public init(tasks: [RoutineTask] = [], run: RoutineRun? = nil, water: [String: Int] = [:], todos: [TodoItem] = [],
                 lists: [TodoList] = [], morning: MorningSettings = MorningSettings()) {
@@ -169,6 +171,7 @@ public struct AppData: Codable, Equatable, Sendable {
         journey = try values.decodeIfPresent(Journey.self, forKey: .journey) ?? Journey()
         quick = try values.decodeIfPresent([QuickTask].self, forKey: .quick) ?? []
         track = try values.decodeIfPresent(TimeTrack.self, forKey: .track)
+        live = try values.decodeIfPresent(LiveSettings.self, forKey: .live) ?? LiveSettings()
         // A style that only a later version knows must not make the whole file unreadable.
         corners = try values.decodeIfPresent(String.self, forKey: .corners).flatMap(CornerStyle.init) ?? .smooth
         look = try values.decodeIfPresent(String.self, forKey: .look).flatMap(Look.init) ?? .dawn

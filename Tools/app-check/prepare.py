@@ -16,7 +16,7 @@ CUTS = {
 os.makedirs(to, exist_ok=True)
 for old in glob.glob(os.path.join(to, '*.swift')):
     os.remove(old)
-for path in sorted(glob.glob(os.path.join(app, '*.swift'))):
+for path in sorted(glob.glob(os.path.join(app, '*.swift')) + glob.glob(os.path.join(app, '..', 'Shared', '*.swift'))):
     name = os.path.basename(path)
     if name in SKIP:
         continue
@@ -28,7 +28,7 @@ for path in sorted(glob.glob(os.path.join(app, '*.swift'))):
         text = text[:start] + '\n' * text.count('\n', start, end) + text[end:]
     # These bring Foundation along on a Mac.
     text = text.replace('import AppIntents\n', 'import Foundation\n').replace('import AVFoundation\n', 'import Foundation\n')
-    for module in ('EventKit', 'CoreMotion', 'SoundAnalysis', 'UserNotifications', 'UniformTypeIdentifiers'):
+    for module in ('EventKit', 'CoreMotion', 'SoundAnalysis', 'UserNotifications', 'UniformTypeIdentifiers', 'ActivityKit'):
         text = text.replace(f'import {module}\n', '\n')
     text = text.replace(' as CFArray', '.withoutActuallyArray')
     text = text.replace('{ SentTransferredFile(try $0.write()) }', '{ (p: PackFile) in SentTransferredFile(try p.write()) }')

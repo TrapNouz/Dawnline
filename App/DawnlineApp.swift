@@ -11,6 +11,8 @@ struct DawnlineApp: App {
     init() {
         UNUserNotificationCenter.current().delegate = notifications
         Notifications.addButtons()
+        IslandPress.handle = { await AppModel.shared.press($0, on: $1) }
+        if TestSupport.hasIsland { AppModel.shared.island = IslandKeeper() }
         // Ready before the first editor opens.
         Task.detached(priority: .utility) { IconCatalog.prepare() }
     }
@@ -234,6 +236,8 @@ enum TestSupport {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-uiTest")
     /// Nothing moves by itself, so screenshots can be compared. "-motion" is for filming.
     static let isCalm = isOn && !has("-motion")
+    /// Only the tests that look at the Dynamic Island put something there.
+    static let hasIsland = !isOn || has("-island")
     /// Notifications stay off, except in the test that waits for one.
     static let isSilent = isOn && !has("-notify")
     private static func has(_ flag: String) -> Bool { ProcessInfo.processInfo.arguments.contains(flag) }

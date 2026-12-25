@@ -189,6 +189,7 @@ final class AppModel {
         let news = fromReminders ? [] : copy.reminderChanges(since: data)
         data = copy
         followSound()
+        followIsland()
         save()
         updateNotifications()
         if !fromVault { syncVaultSoon() }
@@ -207,7 +208,10 @@ final class AppModel {
     func tick() {
         unlock()
         guard !isLocked else { return }
-        defer { followSound() }
+        defer {
+            followSound()
+            followIsland()
+        }
         let now = Date.now
         let day = calendar.startOfDay(for: now)
         if day != today { withAnimation(.smooth) { today = day } }
@@ -569,6 +573,25 @@ final class AppModel {
             // Long enough to take back a tick on the wrong one.
             if data.lists[l].removesDone { leaving[entry.id] = .now.addingTimeInterval(2) }
         }
+    }
+
+    // MARK: Dynamic Island and Lock Screen
+
+    /// Only the app itself has one, no test and no preview.
+    var island: IslandKeeper?
+
+    private func followIsland() { island?.show(data.island(at: .now, calendar: calendar)) }
+
+    /// A button in the Dynamic Island or on the Lock Screen. The app was only woken for this, so what follows from it has to be done before iOS puts it to sleep again.
+    func press(_ button: IslandButton, on subject: UUID?) async {
+        let time = ExtraTime()
+        tick()
+        change { $0.press(button, on: subject, at: .now) }
+        followQuick()
+        await saveTask?.value
+        await syncTask?.value
+        await island?.settle()
+        time.end()
     }
 
     // MARK: Taking the time of a task
