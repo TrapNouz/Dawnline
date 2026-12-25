@@ -143,6 +143,40 @@ import Testing
         #expect(data.run?.finished == [water.id, dress.id], "nothing is left to press")
     }
 
+    /// The Lock Screen still says "Drink water, 0:00", but the shower is already running.
+    @Test func aLateDoneCountsForTheTaskItShows() throws {
+        var data = running()
+        let old = try #require(shown(data, at: later(5)))
+        #expect(old.subject == water.id)
+        data.press(.done, on: old.subject, at: later(200))
+        #expect(data.run?.finished == [water.id] && data.run?.current.id == shower.id && data.run?.isResting == false, "the shower goes on")
+        data.press(.done, on: old.subject, at: later(201))
+        #expect(data.run?.finished == [water.id])
+        // Once it says "Your routine", Done is for what goes on.
+        #expect(IslandFace(old, isOutdated: true).subject == nil && IslandFace(old).subject == water.id)
+        data.press(.done, at: later(210))
+        #expect(data.run?.finished == [water.id, shower.id] && data.run?.isResting == true)
+    }
+
+    @Test func startNowNeverSkipsATask() throws {
+        var data = running()
+        data.press(.done, at: later(40))
+        let rest = try #require(shown(data, at: later(41)))
+        // The cooldown was over ten seconds ago, and the shower began by itself.
+        data.press(.next, on: rest.subject, at: later(110))
+        #expect(data.run?.current.id == shower.id && data.run?.isResting == false)
+        data.press(.next, at: later(111))
+        #expect(data.run?.current.id == shower.id && data.run?.isResting == false)
+    }
+
+    @Test func aSkippedTaskIsNotDoneLater() {
+        var data = running()
+        data.run?.startNext(after: water.id, at: later(10))
+        #expect(data.run?.current.id == shower.id)
+        data.press(.done, on: water.id, at: later(20))
+        #expect(data.run?.finished == [], "it never ran to its end")
+    }
+
     @Test func doneInACooldownIsForTheTaskBefore() {
         var data = running()
         data.press(.done, at: later(130))

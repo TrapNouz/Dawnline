@@ -197,12 +197,17 @@ public struct RoutineRun: Codable, Equatable, Sendable {
     }
 
     /// Marks a task done. What is left of its time is gone; the cooldown starts now. If its time just ran out, the cooldown goes on.
-    /// The id guards against a tap that lands just after the next task started.
+    /// The id guards against a tap that lands just after the next task started: it counts for the one it was meant for.
     public mutating func markDone(_ id: UUID, at now: Date) {
         catchUp(to: now)
         if timeUp == id {
             finished.insert(id)
             timeUp = nil
+            return
+        }
+        // A tap that comes late, such as on the Lock Screen: its time ran out, and the next one has started by now.
+        if ran[id] != nil, tasks.prefix(index).contains(where: { $0.id == id }) {
+            finished.insert(id)
             return
         }
         guard !isOver, !isPaused, !isResting, current.id == id else { return }

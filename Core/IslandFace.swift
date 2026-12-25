@@ -44,6 +44,8 @@ public struct IslandFace: Equatable, Sendable {
         switch island.kind {
         case .task, .cooldown:
             buttons = island.kind == .cooldown ? [.next, .pause] : [.done, .pause]
+            // It no longer says which task is on, so its buttons are for the one that is.
+            if isOutdated { subject = nil }
             if isOutdated, !island.later.isEmpty {
                 (title, detail, symbol, isWater) = ("Your routine", "until \(Self.time(island.end))", "sunrise.fill", false)
                 clock = .down(from: now.end, to: island.end)

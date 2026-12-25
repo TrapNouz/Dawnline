@@ -55,7 +55,7 @@ public struct Island: Codable, Hashable, Sendable {
     public var later: [Step] = []
     /// How many tasks of the routine came before.
     public var before = 0
-    /// The quick task its buttons are for. In a routine they are for whatever goes on when someone presses them.
+    /// The task its buttons are for. iOS can be a minute behind, and by then another one may have started.
     public var subject: UUID?
 
     /// More would not be seen, and there is only so much room.
@@ -97,16 +97,17 @@ extension AppData {
         return live.showsLeft ? left(at: now, calendar: calendar) : nil
     }
 
-    /// What a button does. The island may have been drawn long before, so in a routine it counts for what is going on now.
+    /// What a button does. The island may have been drawn long before.
     public mutating func press(_ button: IslandButton, on subject: UUID? = nil, at now: Date) {
         if var run, !run.isOver {
             run.catchUp(to: now)
             switch button {
-            // In a cooldown, for the task whose time ran out right before it.
-            case .done: run.markDone(run.timeUp ?? run.current.id, at: now)
+            // Without a task it is for what goes on now. In a cooldown that is the task whose time ran out right before it.
+            case .done: run.markDone(subject ?? run.timeUp ?? run.current.id, at: now)
             case .pause: run.pause(at: now)
             case .resume: run.resume(at: now)
-            case .next: run.startNext(after: run.current.id, at: now)
+            // Never past a task that has already started by itself.
+            case .next: if run.isResting { run.startNext(after: subject ?? run.current.id, at: now) }
             case .more, .use, .keep: break
             }
             self.run = run
@@ -144,6 +145,7 @@ extension Island {
         now = run.isResting ? Step(name: "Cooldown", symbol: "cup.and.saucer.fill", isRest: true, start: run.startedAt, end: run.endsAt) : Step(task, start: run.startedAt, end: run.endsAt)
         later = run.upcoming.prefix(Self.most).map { Step($0.task, start: $0.start, end: $0.start.addingTimeInterval($0.task.duration)) }
         before = run.index + (run.isResting ? 1 : 0)
+        subject = task.id
     }
 
     init(_ track: TimeTrack, of task: RoutineTask, at time: Date) {
