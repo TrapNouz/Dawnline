@@ -8,6 +8,7 @@
 - Move to: hold a to-do or a list to put it into another folder.
 - Edit, beside Tasks: the grips that slide tasks to another place show only then, so nothing moves by accident. A tap on a task still opens it at any time.
 - Open by itself, in Settings: the steps now fit the Shortcuts app of iOS 27.
+- Fixed: with a lot in it, a folder that was opened at the end of the page sometimes stayed behind the tab bar.
 - Glass, under Settings > Light and glass: a slider from clear to dark for the tab bar and the round buttons. The middle follows the setting of your iPhone. A small picture shows the difference while you slide.
 
 ## 2.0.0

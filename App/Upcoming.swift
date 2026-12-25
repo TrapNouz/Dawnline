@@ -171,7 +171,11 @@ private struct DaySheet: View {
 struct RisesWhenOpened: ViewModifier {
     /// The name of everything on the page, whose places stay the same while it scrolls.
     nonisolated static let page = "page"
-    private final class Place { var frame = CGRect.zero }
+    private final class Place {
+        var frame = CGRect.zero
+        /// When it last became higher.
+        var grew = ContinuousClock.now - .seconds(60)
+    }
 
     @Environment(AppModel.self) private var model
     let isOpen: Bool
@@ -179,11 +183,22 @@ struct RisesWhenOpened: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.page)) } action: { place.frame = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.page)) } action: { new in
+                if new.height > place.frame.height + 1 { place.grew = .now }
+                place.frame = new
+            }
             .onChange(of: isOpen) {
                 guard isOpen else { return }
-                // The new height is known once the page has been laid out again.
-                Task { try? await Task.sleep(for: .milliseconds(30)); model.opened = place.frame }
+                let start = ContinuousClock.now
+                Task {
+                    // The new height is known once the page has been laid out again. With a lot in it that can take a while, and with the old height the page would stay where it is.
+                    var height: CGFloat
+                    repeat {
+                        height = place.frame.height
+                        try? await Task.sleep(for: .milliseconds(30))
+                    } while (place.grew < start - .milliseconds(100) || place.frame.height != height) && .now - start < .seconds(1)
+                    model.opened = place.frame
+                }
             }
     }
 }
