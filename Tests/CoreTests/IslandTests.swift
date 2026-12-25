@@ -197,6 +197,7 @@ import Testing
         #expect(data.quick.first { $0.id == tea.id }?.end == later(1200))
         data.press(.done, on: pizza.id, at: later(340))
         #expect(data.quick.map(\.id) == [tea.id])
+        #expect(data.quickHistory(at: later(341)).map(\.isDone) == [true])
     }
 
     @Test func theButtonsOfATrackedTime() {

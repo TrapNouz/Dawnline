@@ -120,7 +120,8 @@ extension AppData {
             }
         } else if let task = subject ?? nextQuick(at: now)?.id {
             switch button {
-            case .done: removeQuick(task)
+            // It also lands in the history.
+            case .done: finishQuick(task, now: now)
             case .more: extendQuick(task, byMinutes: 5, now: now)
             case .pause, .resume, .next, .use, .keep: break
             }
