@@ -21,7 +21,8 @@ struct PartTitle: View {
                 HStack(spacing: 9) { name; tag; Spacer(minLength: 8); when }
                 VStack(alignment: .leading, spacing: 4) { name; tag; when }
             }
-            Spacer(minLength: 0)
+            // All of the width. With a second space beside it, it would only get half.
+            .frame(maxWidth: .infinity, alignment: .leading)
             if let isOpen {
                 Image(systemName: "chevron.down").font(.footnote.weight(.bold)).foregroundStyle(Palette.quietInk).rotationEffect(.degrees(isOpen ? 180 : 0))
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -139,6 +140,8 @@ private struct DayGroup: View {
     let count: Int
     let isLast: Bool
     let isAway: Bool
+    /// How high a date is.
+    @ScaledMetric(relativeTo: .title2) private var dateHeight = 41.0
 
     var body: some View {
         let isLarge = typeSize.isAccessibilitySize
@@ -153,7 +156,7 @@ private struct DayGroup: View {
         }
         // The days hang together on a thin line.
         .background(alignment: .topLeading) {
-            if !isLast, !isLarge, !hasYear { Capsule().fill(Tint.violet.ink.opacity(0.3)).frame(width: 2).padding(.leading, 33).padding(.top, 57).padding(.bottom, -5).accessibilityHidden(true) }
+            if !isLast, !isLarge, !hasYear { Capsule().fill(Tint.violet.ink.opacity(0.3)).frame(width: 2).padding(.leading, 33).padding(.top, dateHeight + 15).padding(.bottom, -5).accessibilityHidden(true) }
         }
     }
 
