@@ -221,8 +221,8 @@ final class AppModel {
             withAnimation(.smooth(duration: 0.4)) { change { $0.removeDoneEntries(except: Set(leaving.keys)) } }
         }
         var copy = data
-        let hasNews = copy.refresh(now: now, calendar: calendar)
-        guard copy.answerMorning(at: now, calendar: calendar) || hasNews else { return }
+        let hasNews = copy.refresh(now: now, calendar: calendar), hasSeen = copy.sawWakeUp(at: now, calendar: calendar)
+        guard copy.answerMorning(at: now, calendar: calendar) || hasNews || hasSeen else { return }
         copy.earn(since: data, clock: .now, calendar: calendar)
         if copy.run?.index != data.run?.index || copy.run?.isResting != data.run?.isResting { lastStep = now }
         withAnimation(.smooth(duration: 0.5)) { data = copy }
@@ -519,6 +519,9 @@ final class AppModel {
             withAnimation(.smooth(duration: 0.25)) { _ = flying.remove(id) }
         }
     }
+
+    /// Puts a to-do or a list into a folder, or takes it out of all of them.
+    func move(_ id: UUID, to folder: UUID?) { withAnimation(.smooth(duration: 0.45)) { change { $0.move(id, to: folder) } } }
 
     /// Puts a to-do or a list in the bin, where it can be brought back.
     func throwAway(_ id: UUID) {
@@ -906,6 +909,38 @@ final class AppModel {
     func finishVault() {
         guard data.vault != nil, data != vaultData else { return }
         beforeSleep { await self.syncVault() }
+    }
+
+    // MARK: Getting up
+
+    /// Today's routine is still ahead.
+    var waitsForSteps: Bool { data.waitsForSteps(at: .now, calendar: calendar) }
+
+    /// Throws what is in the way of telling someone that they are up.
+    func checkWakeUp() async throws {
+        unlock()
+        guard !isLocked else { throw WakeError.locked }
+        guard await Notifications.isAllowed() else { throw WakeError.notificationsOff }
+    }
+
+    /// An automation of the Shortcuts app says that someone got up. The app may be asleep, and goes back to sleep right after this.
+    func gotUp() async throws {
+        try await checkWakeUp()
+        var copy = data
+        let notice = copy.gotUp(at: .now, calendar: calendar)
+        data = copy
+        save()
+        if let notice { try await Notifications.send(notice) }
+        await saveTask?.value
+    }
+
+    /// What it looks and sounds like, to try it.
+    var upSample: PlannedNotification { data.upSample(at: .now, calendar: calendar) }
+
+    func sendUpSample() async {
+        await askForNotifications()
+        guard !notificationsBlocked, !TestSupport.isSilent else { return }
+        do { try await Notifications.send(upSample) } catch { problem = "The notification could not be sent: \(error.localizedDescription)" }
     }
 
     // MARK: Notifications

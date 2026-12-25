@@ -27,7 +27,7 @@ public struct UnitPoint: Sendable { public init(x: CGFloat, y: CGFloat) {}; publ
 public enum ColorScheme { case light, dark }
 public struct Alignment { public static let top = Self(), bottom = Self(), leading = Self(), trailing = Self(), center = Self(), topLeading = Self(), bottomTrailing = Self(), bottomLeading = Self() }
 public enum HorizontalAlignment { case leading, center, trailing }
-public enum VerticalAlignment { case top, center, bottom }
+public enum VerticalAlignment { case top, center, bottom, firstTextBaseline }
 public struct Edge { public struct Set: OptionSet { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let horizontal = Self(rawValue: 1), vertical = Self(rawValue: 2), top = Self(rawValue: 4), bottom = Self(rawValue: 8), leading = Self(rawValue: 16), trailing = Self(rawValue: 32), all = Self(rawValue: 63) } }
 public struct Animation: Sendable {
     public static let smooth = Self(); public static func smooth(duration: Double = 0.5, extraBounce: Double = 0) -> Self { Self() }

@@ -16,7 +16,8 @@ An iPhone app that walks you through your morning one task at a time, with a to-
 - **Bin:** deleted to-dos drop into a bin, can be put back, and are deleted forever after a time you choose.
 - **Icons:** over 900, picked from the words you type: "clean my clothes" gets a washing machine.
 - **Start time:** a notification when your routine starts, repeated every 2 minutes until you open the app if you want that. The routine begins when you open it.
-- **App icons:** light, dark, glass, or following the Home Screen.
+- **You're up:** a notification as soon as you are out of bed, from your first steps, your alarm, waking up or your charger. Off until you set it up.
+- **App icons:** the sun behind a line of frosted glass, and nineteen others to choose from.
 - **Corners:** six styles for every card, row and button, from smooth like the iPhone to cut.
 
 Built for iOS 27. No account and no servers: what you write stays on the phone, and in Apple's Calendar, Reminders or your Obsidian vault if you connect them.
@@ -46,7 +47,7 @@ open Dawnline.xcodeproj
 
 The "Build, test and IPA" workflow does the same on GitHub and makes an unsigned `.ipa` for SideStore, Feather or AltStore.
 
-The design is in [docs/design.md](docs/design.md). The app icons are drawn by `Tools/make_icons.py`.
+The design is in [docs/design.md](docs/design.md). The app icons are drawn by `Tools/make_glass_icons.py` and `Tools/make_icons.py`.
 
 ## Licence
 

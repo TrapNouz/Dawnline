@@ -187,8 +187,10 @@ private struct EditorPage: ViewModifier {
 /// The round tick that closes a sheet.
 struct DoneButton: View {
     @Environment(\.dismiss) private var dismiss
+    /// It steps back while a card lies over its page, which has a tick of its own.
+    var isQuiet = false
     var body: some View {
-        Button { dismiss() } label: { Label("Done", systemImage: "checkmark").foregroundStyle(Palette.onInk) }.tint(Palette.ink)
+        Button { dismiss() } label: { Label("Done", systemImage: "checkmark").foregroundStyle(Palette.onInk) }.tint(Palette.ink.opacity(isQuiet ? 0.3 : 1))
     }
 }
 
@@ -245,7 +247,7 @@ struct RoutineEditor: View {
             .background(Palette.page.ignoresSafeArea())
             .navigationTitle(model.data.profile(profile).name)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton(isQuiet: open != nil) } }
             .sheet(item: $editing) { TaskEditor(task: $0) }
             .sheet(isPresented: $adding) { TaskEditor(task: nil, profile: profile) }
         }

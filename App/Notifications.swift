@@ -7,6 +7,11 @@ enum Notifications {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
     }
 
+    /// Whether one can be shown right now.
+    static func isAllowed() async -> Bool {
+        [.authorized, .provisional, .ephemeral].contains(await UNUserNotificationCenter.current().notificationSettings().authorizationStatus)
+    }
+
     static func isBlocked() async -> Bool {
         await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
     }
@@ -29,14 +34,6 @@ enum Notifications {
         if !gone.isEmpty { center.removePendingNotificationRequests(withIdentifiers: Array(gone)) }
         let same = Dictionary((old ?? []).map { ($0.id, $0) }) { first, _ in first }
         for item in plan where same[item.id] != item {
-            let content = UNMutableNotificationContent()
-            content.title = item.title
-            content.body = item.body
-            content.sound = .default
-            // Like Calendar's: a start time, a reminder or a forgotten pause should not wait for a summary or the end of a Focus.
-            // iOS treats it as a normal one in a build that is signed without that permission.
-            let isStep = item.id.hasPrefix(NotificationPlan.runPrefix) && !item.id.hasPrefix(NotificationPlan.pausedPrefix)
-            content.interruptionLevel = isStep ? .active : .timeSensitive
             let trigger: UNCalendarNotificationTrigger
             switch item.trigger {
             case .at(let date):
@@ -46,8 +43,25 @@ enum Notifications {
                 trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: hour, minute: minute, weekday: weekday), repeats: true)
             }
             // Without permission this fails, which is expected: the app shows that notifications are off.
-            try? await center.add(UNNotificationRequest(identifier: item.id, content: content, trigger: trigger))
+            try? await center.add(UNNotificationRequest(identifier: item.id, content: content(of: item), trigger: trigger))
         }
+    }
+
+    /// Right now, whatever its trigger says. Unlike the planned ones, this tells when it could not be sent.
+    static func send(_ item: PlannedNotification) async throws {
+        try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: item.id, content: content(of: item), trigger: nil))
+    }
+
+    private static func content(of item: PlannedNotification) -> UNNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.title = item.title
+        content.body = item.body
+        content.sound = .default
+        // Like Calendar's: a start time, a reminder or a forgotten pause should not wait for a summary or the end of a Focus.
+        // iOS treats it as a normal one in a build that is signed without that permission.
+        let isStep = item.id.hasPrefix(NotificationPlan.runPrefix) && !item.id.hasPrefix(NotificationPlan.pausedPrefix)
+        content.interruptionLevel = isStep ? .active : .timeSensitive
+        return content
     }
 }
 

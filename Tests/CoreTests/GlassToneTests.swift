@@ -14,7 +14,7 @@ import Testing
         let clear = stride(from: -1.0, through: -0.1, by: 0.1).map { GlassTone($0).shade }
         #expect(clear == clear.sorted() && clear[0] == 0)
         let dark = stride(from: 0.1, through: 1.0, by: 0.1).map { GlassTone($0).shade }
-        #expect(dark == dark.sorted() && dark.last! > 0.8)
+        #expect(dark == dark.sorted() && dark.last! > 0.7 && dark.last! < 0.8, "smoked, but never plain black")
     }
 
     /// Wherever the slider stands, symbols can be read on the glass. What the glass itself adds only helps.

@@ -1,9 +1,18 @@
 # Changelog
 
+## 2.2.0
+
+- You're up: Dawnline can tell you that your routine is ready as soon as you're out of bed. Choose what gives the signal: your first steps, your alarm, waking up or unplugging your iPhone. Under Settings > Start time > When you get up.
+- Two new actions for Apple's Shortcuts app: "I'm up", and "Wait for my first steps", which waits quietly until you walk (iOS 27).
+
 ## 2.1.0
 
+- A new app icon: black, with the sun behind a line of frosted glass. White and Steps are two more in the same style, and all the icons from before are still there, under Settings > App icon.
 - Behind the card of a task, your page can be seen now. It is only a touch out of focus, instead of covered in dark.
+- Folder tags: every to-do, every list and every Upcoming has a small tag with the folder it is in, in its colour. What is in none says "No folder". The menu at the top of To-do switches them off. A fine frame holds an open folder together with everything in it.
+- Move to: hold a to-do or a list to put it into another folder.
 - Edit, beside Tasks: the grips that slide tasks to another place show only then, so nothing moves by accident. A tap on a task still opens it at any time.
+- Open by itself, in Settings: the steps now fit the Shortcuts app of iOS 27.
 - Glass, under Settings > Light and glass: a slider from clear to dark for the tab bar and the round buttons. The middle follows the setting of your iPhone. A small picture shows the difference while you slide.
 
 ## 2.0.0

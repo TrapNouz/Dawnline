@@ -19,7 +19,7 @@ struct SettingsView: View {
                     row("Light and glass", "The look of the app", "sun.horizon.fill", .violet, value: Text(model.data.look.title)) { LookPage().closesSettings() }
                     row("Corners", "Cards and buttons", "rectangle.grid.1x2.fill", .pink, value: Text(model.data.corners.title)) { CornerPage().closesSettings() }
                     row("Editing tasks", "Cards or one page", "rectangle.stack.fill", .orange, value: Text(model.data.editStyle.title)) { EditStylePage().closesSettings() }
-                    row("App icon", "On your Home Screen", "app.fill", .blue, value: Text((AppIcon.current ?? .dark).title)) { AppIconPage().closesSettings() }
+                    row("App icon", "On your Home Screen", "app.fill", .blue, value: Text((AppIcon.current ?? .dawn).title)) { AppIconPage().closesSettings() }
                 }
                 Section {
                     row("Connections", "Your other apps", "link", .violet, value: Text(connections)) { ConnectionsPage() }
@@ -125,9 +125,10 @@ struct StartTimePage: View {
             }
             NotificationsOff()
             Section {
+                NavigationLink("When you get up", destination: WakePage().closesSettings())
                 NavigationLink("Open by itself", destination: ShortcutGuide().closesSettings())
             } footer: {
-                Text("Use Apple's Shortcuts app to open Dawnline at a set time.")
+                Text("With Apple's Shortcuts app, Dawnline can tell you that your routine is ready as soon as you're up, or open at a set time.")
             }
         }
         .animation(.smooth, value: model.notificationsBlocked)
@@ -211,29 +212,20 @@ private struct AboutPage: View {
 }
 
 struct ShortcutGuide: View {
-    private let steps: [LocalizedStringKey] = [
-        "Open the Shortcuts app and go to **Automation**.",
-        "Tap **+** and choose **Time of Day**.",
-        "Pick your time, choose **Run Immediately**, then continue.",
-        "Search for **Dawnline** and choose **Start routine**."
-    ]
+    private var steps: [LocalizedStringKey] {
+        // Since iOS 27 an automation is a part of a shortcut, and no longer has a page of its own.
+        guard #available(iOS 27, *) else {
+            return ["Open the Shortcuts app and go to **Automation**.", "Tap **+** and choose **Time of Day**.", "Pick your time, choose **Run Immediately**, then continue.", "Search for **Dawnline** and choose **Start routine**."]
+        }
+        return ["Open the Shortcuts app and tap **+**.", "Tap **Automation**, then **Time of Day**.", "Tap **Time** and pick yours.", "Search for **Dawnline** and choose **Start routine**."]
+    }
 
     var body: some View {
         Form {
             Section {
-                ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-                    HStack(spacing: 14) {
-                        Text("\(index + 1)")
-                            .font(.headline)
-                            .foregroundStyle(Palette.toneInk)
-                            .frame(width: 36, height: 36)
-                            .background { ScallopShape(amount: 1).fill(Palette.tone) }
-                        Text(step)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
+                ForEach(Array(steps.enumerated()), id: \.offset) { index, step in GuideStep(number: index + 1, text: step) }
             } footer: {
-                Text("If your iPhone is locked at that time, it may not open the app. Keep the start time on as a backup.")
+                Text("Choose Alarm instead of Time of Day to start with your alarm. If your iPhone is locked at that time, it may not open the app. Keep the start time on as a backup.")
             }
             Section { ShortcutsLink().frame(maxWidth: .infinity) }.listRowBackground(Color.clear)
         }

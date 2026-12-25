@@ -37,14 +37,15 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Dawnline
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Shows today's events under your routine, and adds your tasks to a calendar of their own if you ask for it.
+        INFOPLIST_KEY_NSMotionUsageDescription: Notices your first steps in the morning if you ask for it, to tell you that your routine is ready.
         INFOPLIST_KEY_NSRemindersFullAccessUsageDescription: Shows your reminders in To-do, and updates them when you tick or change them here.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIconDawn
         # The other icons can be chosen in the app's settings.
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: >-
-          AppIconLight AppIconAutomatic AppIconGlass AppIconSunTimer AppIconDSwitch AppIconDawnLines AppIconNewPage AppIconHalfSun AppIconLetterD AppIconOneLine AppIconFirstLight AppIconDone AppIconComet AppIconReflection AppIconSunrise AppIconDawnCrystal
+          AppIconWhite AppIconSteps AppIcon AppIconLight AppIconAutomatic AppIconGlass AppIconSunTimer AppIconDSwitch AppIconDawnLines AppIconNewPage AppIconHalfSun AppIconLetterD AppIconOneLine AppIconFirstLight AppIconDone AppIconComet AppIconReflection AppIconSunrise AppIconDawnCrystal
       configs:
         # The tests stop at any code iOS runs on the wrong thread. For people using the app, going on is better than closing.
         release:
