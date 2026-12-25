@@ -2167,27 +2167,30 @@ final class DawnlineUITests: XCTestCase {
         for (round, trigger) in ["Alarm", "Sleep", "Charger", "Time of Day"].enumerated() {
             other.launch()
             Thread.sleep(forTimeInterval: round == 0 ? 6 : 3)
-            look(other, "S\(round)0 opened")
             for name in ["Continue", "Get Started", "Not Now", "OK"] where other.buttons[name].firstMatch.exists {
                 other.buttons[name].firstMatch.tap()
                 Thread.sleep(forTimeInterval: 2)
-                look(other, "S\(round)1 after \(name)")
             }
-            if press(other, ["Automation", "Automations"]) { look(other, "S\(round)2 automation tab") }
-            if press(other, ["New Automation", "Create Shortcut", "New Shortcut", "Create Personal Automation", "Add", "Create"]) { look(other, "S\(round)3 plus") }
-            if press(other, ["Automation", "Automations", "Add Automation", "Add Trigger", "New Automation", "When"]) { look(other, "S\(round)4 automation") }
+            _ = press(other, ["Create Shortcut", "New Shortcut", "Add", "Create"])
+            guard press(other, ["Edit"]) else { look(other, "E\(round)0 no edit"); continue }
+            look(other, "E\(round)0 edit")
+            if press(other, ["Automation", "Automations", "Add Automation", "Add an automation", "Automate"]) { look(other, "E\(round)1 automation") }
+            let row = other.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] %@", trigger)).firstMatch
+            for _ in 0..<4 where !(row.exists && row.isHittable) { other.swipeUp(); Thread.sleep(forTimeInterval: 1) }
+            look(other, "E\(round)2 list")
             guard press(other, [trigger]) else { continue }
-            look(other, "S\(round)5 \(trigger)")
-            if press(other, ["Is Stopped", "Stopped", "Waking Up", "Is Disconnected", "Disconnected"]) { look(other, "S\(round)6 chosen") }
-            if press(other, ["Run Immediately"]) { look(other, "S\(round)7 run immediately") }
-            if press(other, ["Next", "Done", "Add"]) { look(other, "S\(round)8 next") }
-            if press(other, ["Create New Shortcut", "New Blank Automation", "Add Action", "Search Actions", "Search"]) { look(other, "S\(round)9 actions") }
+            look(other, "E\(round)3 \(trigger)")
+            if press(other, ["Is Stopped", "Stopped", "stopped", "Waking Up", "Is Disconnected", "Disconnected", "disconnected"]) { look(other, "E\(round)4 chosen") }
+            if press(other, ["Next", "Done", "Close", "Dismiss"]) { look(other, "E\(round)5 next") }
             let field = other.searchFields.firstMatch
+            if !field.exists || !field.isHittable { _ = press(other, ["Search Actions", "Add Action", "Actions", "Search"]); look(other, "E\(round)6 actions") }
             if field.exists, field.isHittable {
                 field.tap()
                 field.typeText("Dawnline")
                 Thread.sleep(forTimeInterval: 3)
-                look(other, "S\(round)A search")
+                look(other, "E\(round)7 search")
+                if press(other, ["Start routine", "Start Routine"]) { look(other, "E\(round)8 added") }
+                if press(other, ["Done", "Close"]) { look(other, "E\(round)9 done") }
             }
         }
     }
