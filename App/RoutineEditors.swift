@@ -187,8 +187,10 @@ private struct EditorPage: ViewModifier {
 /// The round tick that closes a sheet.
 struct DoneButton: View {
     @Environment(\.dismiss) private var dismiss
+    /// It steps back while a card lies over its page, which has a tick of its own.
+    var isQuiet = false
     var body: some View {
-        Button { dismiss() } label: { Label("Done", systemImage: "checkmark").foregroundStyle(Palette.onInk) }.tint(Palette.ink)
+        Button { dismiss() } label: { Label("Done", systemImage: "checkmark").foregroundStyle(Palette.onInk) }.tint(Palette.ink.opacity(isQuiet ? 0.3 : 1))
     }
 }
 
@@ -200,13 +202,16 @@ struct RoutineEditor: View {
     @State private var open: OpenTask?
     @State private var editing: RoutineTask?
     @State private var adding = false
+    /// The order of the tasks is being changed.
+    @State private var isMoving = false
 
     var body: some View {
         let tasks = model.data.tasks(in: profile)
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
-                    RoutineFlow(tasks: tasks, profile: profile, fill: Palette.tile, showsDays: true) { task, y in
+                    TasksTitle(isMoving: $isMoving, canMove: tasks.count > 1, id: "editRoutine").padding(.horizontal, 16)
+                    RoutineFlow(tasks: tasks, profile: profile, isMoving: isMoving, fill: Palette.tile, showsDays: true) { task, y in
                         if model.data.editStyle == .page { editing = task } else {
                             withAnimation(TaskDeckLayer.opening) { open = OpenTask(id: task.id, ids: tasks.map(\.id), y: y) }
                         }
@@ -228,7 +233,7 @@ struct RoutineEditor: View {
                             .padding(.trailing, 8)
                             .frame(minHeight: 56)
                             .tile()
-                            Text("Slide a task by its grip to change the order. Changes count from the next start.")
+                            Text("Tap Edit to change the order. Changes count from the next start.")
                                 .font(.footnote).foregroundStyle(Palette.soft).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18)
                         }
                         .padding(.top, 10)
@@ -242,12 +247,12 @@ struct RoutineEditor: View {
             .background(Palette.page.ignoresSafeArea())
             .navigationTitle(model.data.profile(profile).name)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton(isQuiet: open != nil) } }
             .sheet(item: $editing) { TaskEditor(task: $0) }
             .sheet(isPresented: $adding) { TaskEditor(task: nil, profile: profile) }
         }
         .accessibilityHidden(open != nil)
         .ignoresSafeArea(.keyboard)
-        .overlay { TaskDeckLayer(open: $open) }
+        .showsCards($open, ground: Palette.page)
     }
 }

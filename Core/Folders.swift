@@ -70,6 +70,19 @@ extension AppData {
         folders.removeAll { $0.id == id }
     }
 
+    /// Whether something says which folder it is in. Without any folder there is nothing to tell apart.
+    /// `isAway` is for what lies outside of its folder. That says it even when the tags are switched off.
+    public func showsTag(of folder: UUID?, isAway: Bool = false) -> Bool {
+        !folders.isEmpty && (todoView.showsTags || isAway && folders.contains { $0.id == folder })
+    }
+
+    /// Puts a to-do or a list into a folder. Nil takes it out of all of them.
+    public mutating func move(_ id: UUID, to folder: UUID?) {
+        guard folder == nil || folders.contains(where: { $0.id == folder }) else { return }
+        if let index = todos.firstIndex(where: { $0.id == id }) { todos[index].folderID = folder }
+        if let index = lists.firstIndex(where: { $0.id == id }) { lists[index].folderID = folder }
+    }
+
     public mutating func moveFolder(_ id: UUID, by step: Int) {
         guard let index = folders.firstIndex(where: { $0.id == id }), folders.indices.contains(index + step) else { return }
         folders.swapAt(index, index + step)

@@ -9,6 +9,8 @@ struct TodoScreen: View {
     @State private var position: ScrollPosition
     @State private var showsAllDone = false
     @State private var visible = 0.0
+    /// How far the page can be moved.
+    @State private var room = 0.0
     /// What the line has passed: nothing, the tab bar, or the clock as well.
     @State private var lit = 0
     @Namespace private var rowSpace
@@ -45,6 +47,7 @@ struct TodoScreen: View {
             .onGeometryChange(for: Double.self) { $0.size.height } action: { visible = $0 }
             .onChange(of: opened) { show(opened) }
             .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in model.todoScroll = y }
+            .onScrollGeometryChange(for: Double.self) { $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom - $0.containerSize.height } action: { _, new in room = new }
             .scrollIndicators(.hidden)
             .coversStatusBar(isDeep: isDawn && lit > 1 && land == .soft)
             .environment(\.colorScheme, isDawn ? (lit > 1 ? land.scheme : .dark) : scheme)
@@ -138,7 +141,7 @@ struct TodoScreen: View {
             if !sections.finished.isEmpty {
                 Rows(awaitsFirst: !reduceMotion && awaitsOne) {
                     ForEach(Array(sections.finished.enumerated()), id: \.element.id) { index, item in
-                        TodoRow(item: item, index: index, count: sections.finished.count, folder: home(of: item)).transition(.flight(reduceMotion))
+                        TodoRow(item: item, index: index, count: sections.finished.count, isAway: true).transition(.flight(reduceMotion))
                     }
                 }
                 .transition(.flight(reduceMotion))
@@ -149,14 +152,23 @@ struct TodoScreen: View {
         .padding(.top, sections.finishedCount == 0 && !showsOld ? 0 : 6)
     }
 
-    private func home(of item: TodoItem) -> TodoFolder? { item.folderID.flatMap { id in model.data.folders.first { $0.id == id } } }
-
     /// Moves the page up when what was opened goes on behind the tab bar.
     private func show(_ opened: CGRect?) {
         guard let opened else { return }
         model.opened = nil
-        guard visible > 0, let y = Unfolding.scroll(top: opened.minY, bottom: opened.maxY, from: model.todoScroll, visible: visible) else { return }
-        withAnimation(reduceMotion ? nil : .smooth(duration: 0.5)) { position.scrollTo(y: y) }
+        let start = model.todoScroll
+        guard visible > 0, let y = Unfolding.scroll(top: opened.minY, bottom: opened.maxY, from: start, visible: visible) else { return }
+        Task {
+            // iOS moves a page only as far as it is long at that moment. At the end of the page that is not at all, until it has taken in what came out.
+            for _ in 0..<40 where room < y - 1 { try? await Task.sleep(for: .milliseconds(25)) }
+            for turn in 0..<3 {
+                // A hair further each time, or it would be the same wish as before.
+                withAnimation(reduceMotion ? nil : .smooth(duration: 0.5)) { position.scrollTo(y: y + Double(turn) * 0.1) }
+                try? await Task.sleep(for: .milliseconds(150))
+                // It is on its way, or someone moves it by hand.
+                if abs(model.todoScroll - start) > 1 { return }
+            }
+        }
     }
 
     private var isEmpty: Bool { !model.hasTodos }
@@ -197,7 +209,9 @@ struct TodoScreen: View {
                 .transition(.settle(reduceMotion))
         }
         if shown.contains(.lists) { ForEach(sections.lists) { list in ListGroup(list: list, flies: isDawn).transition(.settle(reduceMotion)) } }
-        if shown.contains(.upcoming) { UpcomingFolder(items: sections.upcoming).transition(.settle(reduceMotion)) }
+        if shown.contains(.upcoming) {
+            UpcomingFolder(items: sections.upcoming).transition(.settle(reduceMotion))
+        }
         if shown.contains(.done) { finishedBefore(sections).transition(.settle(reduceMotion)) }
     }
 
@@ -272,12 +286,12 @@ struct TodoRow: View {
     let item: TodoItem
     let index: Int
     let count: Int
-    /// Where it goes on its day, for a row outside its folder.
-    var folder: TodoFolder?
     /// False under a heading that already names the day.
     var namesDay = true
     /// True in Upcoming, where rows lie in a tile themselves.
     var isInside = false
+    /// Outside of its folder: in the light, or among all that comes later.
+    var isAway = false
     /// Only to look at: the same row in other colours, on top of the real one.
     var isPicture = false
 
@@ -295,13 +309,14 @@ struct TodoRow: View {
                 .sensoryFeedback(.success, trigger: item.isDone) { _, done in done }
                 .contextMenu {
                     Button("Edit", systemImage: "pencil") { model.sheet = .editTodo(item) }
+                    MoveMenu(current: item.folderID) { model.move(item.id, to: $0) }
                     Button("Delete", systemImage: "trash", role: .destructive) { model.throwAway(item.id) }
                 }
         }
     }
 
     private var lit: some View {
-        TodoRow(item: item, index: 0, count: 1, folder: folder, namesDay: namesDay, isPicture: true)
+        TodoRow(item: item, index: 0, count: 1, namesDay: namesDay, isAway: isAway, isPicture: true)
             .environment(\.colorScheme, land.scheme)
             .environment(\.cardGround, land.cards)
             .allowsHitTesting(false)
@@ -320,14 +335,17 @@ struct TodoRow: View {
                                 Text(String(repeating: "!", count: item.priority.rawValue)).foregroundStyle(Tint.orange.ink).fontWeight(.bold)
                                     .accessibilityLabel(item.priority.label)
                             }
-                            Text(item.title).foregroundStyle(Palette.ink)
+                            // As high as it needs. Beside the tag it would be cut off with very large text.
+                            Text(item.title).foregroundStyle(Palette.ink).fixedSize(horizontal: false, vertical: true)
                         }
                         .font(.body.weight(.medium))
-                        if let folder {
-                            Text("\(Image(systemName: folder.symbol)) \(folder.name)").font(.subheadline.weight(.medium)).foregroundStyle(folder.tint.ink)
-                                .accessibilityLabel("In \(folder.name)")
+                        // Side by side, or below each other when that is too long.
+                        if detail != nil || model.data.showsTag(of: item.folderID, isAway: isAway) {
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: 8) { tag; when }
+                                VStack(alignment: .leading, spacing: 4) { tag; when }
+                            }
                         }
-                        if let detail { Text(detail).font(.subheadline).foregroundStyle(isLate ? Tint.pink.ink : Palette.soft) }
                     }
                     .opacity(item.isDone ? 0.65 : 1)
                     Spacer(minLength: 0)
@@ -347,6 +365,11 @@ struct TodoRow: View {
         .padding(.trailing, 4)
         .padding(.vertical, 9)
         .tile(isAlone ? 0 : index, of: isAlone ? 1 : count, isDone: item.isDone, isInside: isInside, line: 72)
+    }
+
+    private var tag: some View { FolderTag(id: item.folderID, isAway: isAway) }
+    @ViewBuilder private var when: some View {
+        if let detail { Text(detail).font(.subheadline).foregroundStyle(isLate ? Tint.pink.ink : Palette.soft).fixedSize(horizontal: false, vertical: true) }
     }
 
     private var isLate: Bool {
@@ -425,9 +448,16 @@ struct ListGroup: View {
             Button { model.sheet = .editList(list) } label: {
                 HStack(spacing: 10) {
                     Image(systemName: list.symbol).font(.body.weight(.semibold)).foregroundStyle(list.tint.ink).accessibilityHidden(true)
-                    Text(list.name).sectionTitle().multilineTextAlignment(.leading)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { Text(list.name).sectionTitle(); FolderTag(id: list.folderID, isAway: flies) }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(list.name).sectionTitle().multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                            FolderTag(id: list.folderID, isAway: flies)
+                        }
+                    }
+                    .layoutPriority(1)
                     Spacer()
-                    Text(list.entries.isEmpty ? "Empty" : list.removesDone ? "\(list.entries.count - list.doneCount) left" : "\(list.doneCount) of \(list.entries.count)").font(.subheadline).foregroundStyle(Palette.soft).contentTransition(.numericText())
+                    Text(list.entries.isEmpty ? "Empty" : list.removesDone ? "\(list.entries.count - list.doneCount) left" : "\(list.doneCount) of \(list.entries.count)").font(.subheadline).foregroundStyle(Palette.soft).contentTransition(.numericText()).fixedSize()
                 }
                 .padding(.horizontal, 16)
                 .frame(minHeight: 32)
@@ -437,6 +467,7 @@ struct ListGroup: View {
             .accessibilityHint("Opens the list to make changes")
             .contextMenu {
                 Button("Edit", systemImage: "pencil") { model.sheet = .editList(list) }
+                MoveMenu(current: list.folderID) { model.move(list.id, to: $0) }
                 Button("Delete list", systemImage: "trash", role: .destructive) { model.throwAway(list.id) }
             }
             .opensPage(list.id.uuidString, radius: 16)

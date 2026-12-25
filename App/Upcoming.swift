@@ -45,8 +45,12 @@ struct UpcomingFolder: View {
             HStack(spacing: 14) {
                 DaySheet(top: sheetTop, day: next.formatted(.dateTime.day()), tint: folder?.tint ?? .orange)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Upcoming").font(.title3.weight(.semibold)).foregroundStyle(Palette.ink)
-                    Text(detail).font(.subheadline).foregroundStyle(Palette.soft).contentTransition(.numericText())
+                    // Says which folder it belongs to, and is smaller than that folder. It must never look like a folder beside it.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { name; tag }
+                        VStack(alignment: .leading, spacing: 4) { name; tag }
+                    }
+                    Text(detail).font(.subheadline).foregroundStyle(Palette.soft).contentTransition(.numericText()).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 4)
                 // Above the ticks of the rows.
@@ -65,19 +69,23 @@ struct UpcomingFolder: View {
         }
         .buttonStyle(.press(0.98))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(folder.map { "Upcoming in \($0.name)" } ?? "Upcoming")
+        .accessibilityLabel(folder.map { "Upcoming in \($0.name)" } ?? (model.data.todoView.gathersUpcoming || !model.data.showsTag(of: nil) ? "Upcoming" : "Upcoming in no folder"))
         .accessibilityValue("\(detail), \(isOpen ? "open" : "closed")")
         .accessibilityHint(isOpen ? "Closes it" : "Shows what comes later")
         .accessibilityAddTraits([.isButton, .isHeader])
         .accessibilityIdentifier(folder.map { "upcoming \($0.name)" } ?? "upcoming")
     }
 
+    private var name: some View { Text("Upcoming").font((folder == nil ? Font.title3 : .body).weight(.semibold)).foregroundStyle(Palette.ink) }
+    /// Those that are gathered from all folders say it themselves.
+    @ViewBuilder private var tag: some View { if folder != nil || !model.data.todoView.gathersUpcoming { FolderTag(id: folder?.id) } }
+
     private func section(_ group: UpcomingGroup) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             Text(title(group.when)).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.soft).padding(.horizontal, 16).accessibilityAddTraits(.isHeader)
             Rows(isInside: true) {
                 ForEach(Array(group.items.enumerated()), id: \.element.id) { index, item in
-                    TodoRow(item: item, index: index, count: group.items.count, folder: home(of: item), namesDay: !isOneDay(group.when), isInside: true)
+                    TodoRow(item: item, index: index, count: group.items.count, namesDay: !isOneDay(group.when), isInside: true, isAway: folder == nil)
                         .transition(.settle(reduceMotion))
                 }
             }
@@ -85,18 +93,12 @@ struct UpcomingFolder: View {
         .padding(.horizontal, 8)
     }
 
-    /// Where it goes on its day. Inside a folder that goes without saying.
-    private func home(of item: TodoItem) -> TodoFolder? {
-        guard folder == nil, let id = item.folderID else { return nil }
-        return model.data.folders.first { $0.id == id }
-    }
-
-    private var name: UpcomingGroup.DayName { UpcomingGroup.name(of: next, now: model.today, calendar: model.calendar) }
+    private var day: UpcomingGroup.DayName { UpcomingGroup.name(of: next, now: model.today, calendar: model.calendar) }
 
     /// How many there are and when the next one is. Not which one, because it isn't for today.
     private var detail: String {
         guard !left.isEmpty else { return "All done" }
-        let day = switch name {
+        let day = switch self.day {
         case .tomorrow: "tomorrow"
         case .weekday: "on \(next.formatted(.dateTime.weekday(.wide)))"
         case .date: "on \(next.formatted(.dateTime.month(.abbreviated).day()))"
@@ -106,7 +108,7 @@ struct UpcomingFolder: View {
     }
 
     private var sheetTop: String {
-        switch name {
+        switch day {
         case .tomorrow, .weekday: next.formatted(.dateTime.weekday(.abbreviated))
         case .date, .dateWithYear: next.formatted(.dateTime.month(.abbreviated))
         }
@@ -169,7 +171,11 @@ private struct DaySheet: View {
 struct RisesWhenOpened: ViewModifier {
     /// The name of everything on the page, whose places stay the same while it scrolls.
     nonisolated static let page = "page"
-    private final class Place { var frame = CGRect.zero }
+    private final class Place {
+        var frame = CGRect.zero
+        /// When it last became higher.
+        var grew = ContinuousClock.now - .seconds(60)
+    }
 
     @Environment(AppModel.self) private var model
     let isOpen: Bool
@@ -177,11 +183,22 @@ struct RisesWhenOpened: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.page)) } action: { place.frame = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.page)) } action: { new in
+                if new.height > place.frame.height + 1 { place.grew = .now }
+                place.frame = new
+            }
             .onChange(of: isOpen) {
                 guard isOpen else { return }
-                // The new height is known once the page has been laid out again.
-                Task { try? await Task.sleep(for: .milliseconds(30)); model.opened = place.frame }
+                let start = ContinuousClock.now
+                Task {
+                    // The new height is known once the page has been laid out again. With a lot in it that can take a while, and with the old height the page would stay where it is.
+                    var height: CGFloat
+                    repeat {
+                        height = place.frame.height
+                        try? await Task.sleep(for: .milliseconds(30))
+                    } while (place.grew < start - .milliseconds(100) || place.frame.height != height) && .now - start < .seconds(1)
+                    model.opened = place.frame
+                }
             }
     }
 }
@@ -241,6 +258,13 @@ struct SectionMenu: View {
                     })) { Label("All upcoming in one place", systemImage: "calendar.badge.clock") }
                 }
             }
+            if !model.data.folders.isEmpty {
+                Section {
+                    Toggle(isOn: Binding(get: { model.data.todoView.showsTags }, set: { on in
+                        withAnimation(.smooth) { model.change { $0.todoView.showsTags = on } }
+                    })) { Label("Folder tags", systemImage: "tag") }
+                }
+            }
         } label: {
             Image(systemName: "line.3.horizontal.decrease")
                 .font(.system(size: 17, weight: .semibold))
@@ -249,7 +273,7 @@ struct SectionMenu: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
+        .onGlass(in: .circle)
         .accessibilityLabel("Choose sections")
         .accessibilityValue(hidden.isEmpty ? "" : "\(hidden.count) hidden")
         .accessibilityIdentifier("sectionMenu")
