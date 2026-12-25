@@ -86,6 +86,7 @@ extension Shape where Self == Circle { public static var circle: Circle { Circle
 extension Shape where Self == RoundedRectangle { public static func rect(cornerRadius: CGFloat, style: RoundedCornerStyle = .continuous) -> RoundedRectangle { RoundedRectangle(cornerRadius: cornerRadius) } }
 
 // MARK: State
+extension View { public func safeAreaPadding(_ edges: Edge.Set = .all, _ length: CGFloat? = nil) -> some View { AnyV() } }
 extension Font { public enum TextStyle: Hashable, Sendable { case largeTitle, title, title2, title3, headline, subheadline, body, callout, footnote, caption, caption2 } }
 @propertyWrapper public struct ScaledMetric<Value: BinaryFloatingPoint> { public init(wrappedValue: Value, relativeTo style: Font.TextStyle) { self.wrappedValue = wrappedValue }; public init(wrappedValue: Value) { self.wrappedValue = wrappedValue }; public private(set) var wrappedValue: Value }
 @propertyWrapper public struct State<V> { public init(wrappedValue: V) {}; public init(initialValue: V) {}; public var wrappedValue: V { get { fatalError() } nonmutating set {} }; public var projectedValue: Binding<V> { fatalError() } }
