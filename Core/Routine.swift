@@ -10,7 +10,9 @@ public struct RoutineTask: Identifiable, Codable, Hashable, Sendable {
     public var id: UUID
     public var name: String
     public var symbol: String
-    public var minutes: Int
+    /// Whole minutes. A time that was tracked has seconds on top of them, see `length`.
+    public var minutes: Int { didSet { moreSeconds = nil } }
+    private var moreSeconds: Int?
     public var kind: TaskKind
     /// Calendar weekdays, 1 (Sunday) to 7 (Saturday).
     public var weekdays: Set<Int>
@@ -38,7 +40,29 @@ public struct RoutineTask: Identifiable, Codable, Hashable, Sendable {
         self.weekdays = weekdays
     }
 
-    public var duration: TimeInterval { TimeInterval(max(1, minutes) * 60) }
+    public static let shortest = 5, longest = 180 * 60
+
+    /// How long it takes, in seconds.
+    public var length: Int {
+        get {
+            let all = minutes * 60 + (moreSeconds ?? 0)
+            return all > 0 ? all : 60
+        }
+        set {
+            let all = min(Self.longest, max(Self.shortest, newValue))
+            minutes = all / 60
+            moreSeconds = all % 60 == 0 ? nil : all % 60
+        }
+    }
+    public var duration: TimeInterval { TimeInterval(length) }
+    /// "10 min", or "7 min 32 sec" once it was tracked.
+    public var lengthText: String { RunSettings.text(length) }
+
+    /// One minute more or less. A tracked time goes to the next whole minute first.
+    public mutating func step(to newMinutes: Int) {
+        let isLess = newMinutes < minutes
+        minutes = min(Self.longest / 60, max(1, isLess && moreSeconds != nil ? minutes : newMinutes))
+    }
 }
 
 /// How a routine goes from one task to the next.
