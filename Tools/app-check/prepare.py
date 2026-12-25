@@ -1,4 +1,4 @@
-"""Copies App/ to a folder, without the parts that talk to Calendar, Reminders, the vault and notifications.
+"""Copies App/ to a folder, without the parts that talk to Calendar, Reminders, the vault, notifications and the microphone.
 Whole.swift stands in for those. Lines keep their numbers. Usage: prepare.py <App> <to>"""
 import glob
 import os
@@ -6,7 +6,7 @@ import re
 import sys
 
 app, to = sys.argv[1:3]
-SKIP = {'Clock.swift', 'Notifications.swift'}
+SKIP = {'Clock.swift', 'Notifications.swift', 'Ear.swift'}
 CUTS = {
     'Calendars.swift': ("/// Apple's Calendar. Google and Outlook", '// MARK: On the start screen'),
     'Reminders.swift': ('actor AppleReminders: ReminderSource {', '// MARK: Settings'),

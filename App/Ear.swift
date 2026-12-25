@@ -1,0 +1,133 @@
+import AVFoundation
+import SoundAnalysis
+import DawnlineCore
+
+/// Listens for one kind of sound, and says about once a second whether it is there.
+@MainActor
+protocol Ear: AnyObject {
+    func start()
+    func stop()
+}
+
+/// The microphone, for as long as one task runs. iOS looks at each second of sound once and then forgets it: nothing is recorded, and nothing leaves the iPhone.
+/// It goes on while the screen is off, or nobody could shower with it.
+final class Microphone: NSObject, Ear, SNResultsObserving, @unchecked Sendable {
+    private let sign: SoundSign
+    private let report: @MainActor @Sendable (Bool) -> Void
+    /// Everything that can take a while happens here, one after the other.
+    private let queue = DispatchQueue(label: "app.dawnline.ear", qos: .userInitiated)
+    private var engine: AVAudioEngine?
+    private var analyzer: SNAudioStreamAnalyzer?
+    private var isWanted = false
+
+    static var isAllowed: Bool { AVAudioApplication.shared.recordPermission == .granted }
+    static var isBlocked: Bool { AVAudioApplication.shared.recordPermission == .denied }
+    /// Asks once; later calls return the earlier answer without showing anything.
+    static func ask() async -> Bool { await AVAudioApplication.requestRecordPermission() }
+
+    init(for sign: SoundSign, report: @escaping @MainActor @Sendable (Bool) -> Void) {
+        self.sign = sign
+        self.report = report
+        super.init()
+        let center = NotificationCenter.default
+        // A phone call takes the microphone away. New headphones change what comes in.
+        center.addObserver(self, selector: #selector(interrupted), name: AVAudioSession.interruptionNotification, object: nil)
+        center.addObserver(self, selector: #selector(changed), name: .AVAudioEngineConfigurationChange, object: nil)
+    }
+
+    func start() {
+        queue.async {
+            self.isWanted = true
+            self.open()
+        }
+    }
+
+    func stop() {
+        queue.async {
+            self.isWanted = false
+            self.close()
+            // Whatever was playing before may be loud again.
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+    }
+
+    @objc private func interrupted(_ notification: Notification) {
+        guard let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
+        let isOver = AVAudioSession.InterruptionType(rawValue: type) == .ended
+        queue.async { if isOver { self.reopen() } else { self.close() } }
+    }
+
+    @objc private func changed() { queue.async { self.reopen() } }
+
+    private func reopen() {
+        guard isWanted else { return }
+        close()
+        open()
+    }
+
+    private func open() {
+        guard engine == nil else { return }
+        do {
+            let session = AVAudioSession.sharedInstance()
+            // Music goes on while it listens.
+            try session.setCategory(.playAndRecord, options: [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
+            // Otherwise iOS would mute the sound that says that the time is up.
+            try session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+            try session.setActive(true)
+            let engine = AVAudioEngine(), format = engine.inputNode.outputFormat(forBus: 0)
+            // Without a microphone there is nothing to connect, and trying it would end the app.
+            guard format.sampleRate > 0, format.channelCount > 0 else { return }
+            let request = try SNClassifySoundRequest(classifierIdentifier: .version1)
+            request.windowDuration = CMTime(seconds: 1.5, preferredTimescale: 48_000)
+            request.overlapFactor = 0.5
+            let analyzer = SNAudioStreamAnalyzer(format: format)
+            try analyzer.add(request, withObserver: self)
+            engine.inputNode.installTap(onBus: 0, bufferSize: 8192, format: format) { [weak self] buffer, time in
+                // Handed over once, and never touched here again.
+                nonisolated(unsafe) let sound = buffer
+                let place = time.sampleTime
+                self?.queue.async { self?.analyzer?.analyze(sound, atAudioFramePosition: place) }
+            }
+            engine.prepare()
+            try engine.start()
+            (self.engine, self.analyzer) = (engine, analyzer)
+        } catch {
+            close()
+        }
+    }
+
+    private func close() {
+        engine?.inputNode.removeTap(onBus: 0)
+        engine?.stop()
+        analyzer?.removeAllRequests()
+        (engine, analyzer) = (nil, nil)
+    }
+
+    func request(_ request: any SNRequest, didProduce result: any SNResult) {
+        guard let result = result as? SNClassificationResult else { return }
+        let isThere = sign.isHeard(in: Dictionary(result.classifications.map { ($0.identifier, $0.confidence) }) { first, _ in first }), report = report
+        Task { @MainActor in report(isThere) }
+    }
+}
+
+/// For the screen tests: three seconds of nothing, nine seconds of water, and then quiet.
+@MainActor
+final class SampleEar: Ear {
+    static let pace = HandsFree.Pace(least: 4, pause: 4, warning: 6)
+    private let report: @MainActor @Sendable (Bool) -> Void
+    private var shower: Task<Void, Never>?
+
+    init(report: @escaping @MainActor @Sendable (Bool) -> Void) { self.report = report }
+
+    func start() {
+        shower = Task {
+            for step in 0... {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled else { return }
+                report((6..<24).contains(step))
+            }
+        }
+    }
+
+    func stop() { shower?.cancel() }
+}

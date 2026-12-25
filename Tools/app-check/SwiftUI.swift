@@ -473,3 +473,5 @@ extension View { public func hidden() -> some View { AnyV() } }
 extension View { public func animation<V: View>(_ a: Animation?, @ViewBuilder body: (AnyV) -> V) -> some View { AnyV() } }
 extension ProcessInfo { public var isLowPowerModeEnabled: Bool { false } }
 extension View where Self: Equatable { public func equatable() -> some View { AnyV() } }
+public struct VariableColorEffect { public static let variableColor = Self(); public var iterative: Self { self } }
+extension View { public func symbolEffect(_ e: VariableColorEffect, isActive: Bool) -> some View { AnyV() } }

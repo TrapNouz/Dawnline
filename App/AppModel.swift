@@ -184,6 +184,7 @@ final class AppModel {
         copy.earn(since: data, clock: .now, calendar: calendar)
         let news = fromReminders ? [] : copy.reminderChanges(since: data)
         data = copy
+        followSound()
         save()
         updateNotifications()
         if !fromVault { syncVaultSoon() }
@@ -202,6 +203,7 @@ final class AppModel {
     func tick() {
         unlock()
         guard !isLocked else { return }
+        followSound()
         let now = Date.now
         let day = calendar.startOfDay(for: now)
         if day != today { withAnimation(.smooth) { today = day } }
@@ -909,6 +911,74 @@ final class AppModel {
     func finishVault() {
         guard data.vault != nil, data != vaultData else { return }
         beforeSleep { await self.syncVault() }
+    }
+
+    // MARK: Hands-free
+
+    /// What is heard of the current task. Nil while nothing is listened for.
+    struct Heard: Equatable {
+        let sign: SoundSign
+        let stage: HandsFree.Stage
+    }
+    private(set) var heard: Heard?
+    /// The microphone is off for the app in iOS Settings.
+    private(set) var isDeaf = Microphone.isBlocked
+    @ObservationIgnored private var handsFree: HandsFree?
+    @ObservationIgnored private var ear: (any Ear)?
+
+    func askForMicrophone() async {
+        guard !TestSupport.isOn else { return }
+        let isAllowed = await Microphone.ask()
+        withAnimation(.smooth) { isDeaf = !isAllowed }
+        followSound()
+    }
+
+    /// Listens while a task runs that someone made hands-free, and not a moment longer.
+    private func followSound() {
+        var wanted: HandsFree?
+        // One whose time ran out can still be heard out, until the next one starts.
+        if let run, !run.isOver, !run.isResting || run.timeUp != nil, TestSupport.isOn || Microphone.isAllowed {
+            wanted = HandsFree(run.current, pace: TestSupport.isOn ? SampleEar.pace : .usual)
+        }
+        let isNew = wanted?.task != handsFree?.task || wanted?.sign != handsFree?.sign
+        // While the routine is paused nobody listens, but what was heard before still counts after that.
+        let listens = wanted != nil && run?.isPaused == false
+        guard isNew || listens != (ear != nil) else { return }
+        ear?.stop()
+        ear = nil
+        if isNew { handsFree = wanted }
+        withAnimation(.smooth(duration: 0.4)) { heard = listens ? handsFree.map { Heard(sign: $0.sign, stage: $0.stage) } : nil }
+        guard listens, let handsFree else { return }
+        let report: @MainActor @Sendable (Bool) -> Void = { [weak self] in self?.hear($0) }
+        ear = TestSupport.isOn ? SampleEar(report: report) : Microphone(for: handsFree.sign, report: report)
+        ear?.start()
+    }
+
+    private func hear(_ isThere: Bool) {
+        // With the screen off, nobody else moves the routine on.
+        tick()
+        // A last report can still be on its way when nobody listens any more.
+        guard ear != nil, var sound = handsFree else { return }
+        let isDone = sound.hear(isThere, at: .now)
+        handsFree = sound
+        let new = Heard(sign: sound.sign, stage: sound.stage)
+        if new != heard { withAnimation(.smooth(duration: 0.4)) { heard = new } }
+        guard isDone else { return }
+        withAnimation(.smooth(duration: 0.5)) { finish(sound.task) }
+        guard let notice = data.heardNotice(for: sound.task, at: .now), !TestSupport.isSilent else { return }
+        // While the page is on the screen it only makes its sound.
+        Task { try? await Notifications.send(notice) }
+        // Without the microphone iOS puts the app back to sleep. What comes next has to be planned before that.
+        beforeSleep {
+            await self.saveTask?.value
+            await self.syncTask?.value
+        }
+    }
+
+    /// Someone is not done yet, although it is quiet.
+    func notYet() {
+        handsFree?.notYet()
+        if let handsFree { heard = Heard(sign: handsFree.sign, stage: handsFree.stage) }
     }
 
     // MARK: Getting up

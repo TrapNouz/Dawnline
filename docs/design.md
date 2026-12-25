@@ -92,6 +92,15 @@ Bottles can also be added outside the routine, from the start screen.
 - A profile can have its own start time. Copying tasks into a new profile makes them separate tasks.
 - In Obsidian's routine note a profile is a `##` heading with its name. A heading that is no profile stays the writer's own, and its tasks belong to the first one.
 
+**Hands-free**
+- A task can end by the sound it makes, so that nobody has to touch the phone with wet hands. Off for every task until someone switches it on, on its card.
+- Only sounds that iOS really knows (`SNClassifySoundRequest`, on the iPhone itself). Tried with public recordings: running water and vacuum cleaners are heard well. Brushing teeth is taken for a saw or a dog, so it is not offered.
+- Which task can be heard depends on its icon, not on its name, so it works in every language (`SoundSign`).
+- The rules are plain values in `Core/HandsFree.swift`: 30 seconds of sound in all before its end means anything, 45 seconds of quiet, then 15 seconds in which "Not yet" waits twice as long.
+- Between the two round buttons stands what is heard: listening, running, off, done in a few seconds.
+- The microphone runs only while such a task runs, also with the screen off, and music goes on. Each second of sound is looked at once and forgotten.
+- A task whose time ran out is still heard out during its cooldown, and then counts as done.
+
 **When you get up**
 - A notification that the routine is ready, as soon as someone is out of bed. Nothing of it is on before they set it up.
 - iOS lets an app sleep all night, and tells it about steps only about once an hour. So the signal comes from an automation in Apple's Shortcuts app: an alarm that is stopped, waking up, or an iPhone that leaves its charger. The action is "I'm up".

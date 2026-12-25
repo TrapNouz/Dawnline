@@ -190,7 +190,9 @@ struct RunTopBar: View {
                     .accessibilityIdentifier("endRoutine")
                     Button("Keep going") { confirmsEnd = false }
                 }
-            Spacer()
+            Spacer(minLength: 8)
+            EarChip()
+            Spacer(minLength: 8)
             if !run.isPaused {
                 GlassIconButton(title: "Pause", symbol: "pause.fill") { withAnimation(.smooth) { model.pauseRun() } }.transition(.pop(reduceMotion))
             }

@@ -99,6 +99,11 @@ extension TestSupport {
             data.tasks = [RoutineTask(name: "Stretch", symbol: "figure.flexibility", minutes: 1), RoutineTask(name: "Breakfast", symbol: "fork.knife", minutes: 1)]
             data.running.cooldown = 0
         }
+        // A shower that ends by itself, with something after it.
+        if arguments.contains("-handsFree") {
+            data.tasks = [RoutineTask(name: "Shower", symbol: "shower.fill", minutes: 10), RoutineTask(name: "Get dressed", symbol: "tshirt.fill", minutes: 5)]
+            data.tasks[0].isHandsFree = true
+        }
         // Three to-dos and nothing else.
         if arguments.contains("-few") {
             data.todos = Array(data.todos.prefix(2)) + [TodoItem(title: "Buy flowers", symbol: "camera.macro", tint: .pink)]

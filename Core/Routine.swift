@@ -20,6 +20,12 @@ public struct RoutineTask: Identifiable, Codable, Hashable, Sendable {
     public var profileID: UUID?
     /// Seconds of cooldown between it and whatever comes next that day. Nil is the usual one.
     public var cooldown: Int?
+    /// It ends by itself once its sound stops, see `HandsFree`. Nil is off, and is not written into the file.
+    private var handsFree: Bool?
+    public var isHandsFree: Bool {
+        get { handsFree ?? false }
+        set { handsFree = newValue ? true : nil }
+    }
 
     public static let everyDay = Set(1...7)
 

@@ -204,7 +204,7 @@ private struct AboutPage: View {
             Section {
                 LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
             } footer: {
-                Text("No account, no tracking. What you write stays on this iPhone, and in Calendar, Reminders or your Obsidian vault if you connect them.")
+                Text("No account, no tracking. What you write stays on this iPhone, and in Calendar, Reminders or your Obsidian vault if you connect them. The microphone only listens during a hands-free task, and nothing is recorded.")
             }
         }
         .settingsPage("About")

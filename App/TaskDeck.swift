@@ -370,9 +370,16 @@ private struct TaskCard: View {
                     .tile(1, of: 3).transition(.settle(reduceMotion))
             }
             StepRow(title: "Time to finish", value: "\(task.minutes) min", amount: Binding(get: { task.minutes }, set: { new in change { $0.minutes = new } }), range: 1...180)
-                .tile(isWater ? 2 : 0, of: isWater ? 3 : 1)
+                .tile(isWater ? 2 : 0, of: isWater ? 3 : sign == nil ? 1 : 2)
+            if let sign {
+                HandsFreeRow(sign: sign, isOn: Binding(get: { task.isHandsFree }, set: { new in change { $0.isHandsFree = new } }))
+                    .tile(1, of: 2).transition(.settle(reduceMotion))
+            }
         }
     }
+
+    /// Nil for a task that can't be heard.
+    private var sign: SoundSign? { isWater ? nil : SoundSign.of(task.symbol) }
 
     private var isWater: Bool { if case .water = task.kind { true } else { false } }
 

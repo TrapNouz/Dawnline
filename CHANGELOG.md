@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.0
+
+- Hands-free: a shower, a bath, the dishes or vacuuming can be done by themselves. Dawnline hears the water while that task runs. When it has been off for a minute, the task is done and your cooldown starts. While you only use soap, nothing happens, and "Not yet" gives you more time.
+- It is off until you switch it on, on the card of a task. The microphone only listens while that task runs. Nothing is recorded, and nothing leaves your iPhone.
+
 ## 2.2.0
 
 - You're up: Dawnline can tell you that your routine is ready as soon as you're out of bed. Choose what gives the signal: your first steps, your alarm, waking up or unplugging your iPhone. Under Settings > Start time > When you get up.

@@ -48,3 +48,6 @@ protocol AppShortcutsProvider { @AppShortcutsBuilder static var appShortcuts: [A
 enum CMAuthorizationStatus { case notDetermined, restricted, denied, authorized }
 final class CMPedometerData { var numberOfSteps: NSNumber { 0 } }
 final class CMPedometer { static func isStepCountingAvailable() -> Bool { false }; static func authorizationStatus() -> CMAuthorizationStatus { .denied }; func queryPedometerData(from: Date, to: Date, withHandler: @escaping (CMPedometerData?, (any Error)?) -> Void) {} }
+@MainActor protocol Ear: AnyObject { func start(); func stop() }
+final class Microphone: Ear { static var isAllowed: Bool { false }; static var isBlocked: Bool { false }; static func ask() async -> Bool { false }; init(for sign: SoundSign, report: @escaping @MainActor @Sendable (Bool) -> Void) {}; func start() {}; func stop() {} }
+final class SampleEar: Ear { static let pace = HandsFree.Pace.usual; init(report: @escaping @MainActor @Sendable (Bool) -> Void) {}; func start() {}; func stop() {} }
