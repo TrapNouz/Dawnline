@@ -32,7 +32,7 @@ public enum SoundSign: String, CaseIterable, Sendable {
 
 /// Follows a task by its sound, and finds out when it is done. Plain values, so that a whole shower can be played in a test.
 public struct HandsFree: Equatable, Sendable {
-    public enum Stage: Equatable, Sendable {
+    public enum Stage: Hashable, Sendable {
         /// Nothing yet.
         case listening
         /// There it is.

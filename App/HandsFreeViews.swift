@@ -71,6 +71,8 @@ struct EarChip: View {
                     .minimumScaleFactor(0.7)
                     .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     .frame(height: 46)
+                    // The longer text before it would stick out of the glass while that gets shorter.
+                    .clipShape(.capsule)
                     .onGlass(in: .capsule, reacts: false)
                     .transition(.swap(reduceMotion))
             }
@@ -98,7 +100,7 @@ struct EarChip: View {
                 Image(systemName: stage == .off ? "waveform.slash" : "waveform")
                     .symbolEffect(.variableColor.iterative, isActive: stage == .hearing && !reduceMotion && !TestSupport.isCalm)
                     .contentTransition(.symbolEffect(.replace))
-                Text(sign.text(stage)).contentTransition(.opacity)
+                ZStack(alignment: .leading) { Text(sign.text(stage)).id(stage).transition(.swap(reduceMotion)) }
             }
             .padding(.horizontal, 16)
             .accessibilityElement(children: .combine)
