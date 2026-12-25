@@ -158,7 +158,7 @@ struct IslandButtons: View {
         case .next: "Start now"
         case .more: "5 more minutes"
         case .use: "Use this time"
-        case .keep: "Keep mine"
+        case .keep: "Keep \(face.usual)"
         }
     }
 

@@ -32,6 +32,8 @@ public struct IslandFace: Equatable, Sendable {
     /// The first one is the main one.
     public var buttons: [IslandButton] = []
     public var subject: UUID?
+    /// "10 min", for the button that leaves the routine as it is.
+    public var usual = ""
     /// Where a tap leads to, after "dawnline://".
     public var place = "routine"
 
@@ -63,10 +65,12 @@ public struct IslandFace: Equatable, Sendable {
             rings = isOutdated ? Array(island.later.prefix(Self.mostRings)) : []
             buttons = [.done, .more]
             place = "quick"
-        case .tracking(let usual):
-            (detail, clock, buttons) = ("\(RunSettings.text(usual)) in your routine", .up(since: now.start), [.done])
-        case .tracked(let usual):
-            (title, detail, symbol) = ("\(now.name) took", "\(RunSettings.text(usual)) in your routine", "checkmark")
+        case .tracking(let seconds):
+            usual = RunSettings.text(seconds)
+            (detail, clock, buttons) = ("\(usual) in your routine", .up(since: now.start), [.done])
+        case .tracked(let seconds):
+            usual = RunSettings.text(seconds)
+            (title, detail, symbol) = ("\(now.name) took", "\(usual) in your routine", "checkmark")
             (clock, buttons) = (.still(QuickTask.clock(now.end.timeIntervalSince(now.start).rounded(.down))), [.use, .keep])
         case .left(let count, let done):
             (title, detail) = (count == 1 ? "1 task left today" : "\(count) tasks left today", "Next: \(now.name)")

@@ -12,6 +12,11 @@ final class IslandKeeper {
     /// Someone wiped it off the Lock Screen. It only comes back for something new.
     private var isWiped = false
     private var isThere = false
+    /// iOS did not let it start: from the background nothing new can, or it is switched off.
+    private var isRefused = false
+
+    /// The app is on the screen again, so what was refused may work now.
+    func tryAgain() { if isRefused { (isRefused, isKnown) = (false, false) } }
 
     func show(_ island: Island?) {
         guard !isKnown || island != shown else { return }
@@ -25,8 +30,7 @@ final class IslandKeeper {
             switch await Self.put(island, isThere: isThere) {
             case .there: isThere = island != nil
             case .wiped: isWiped = true
-            // From the background nothing new can start. The next time the app is open, it is tried again.
-            case .refused: if shown == island { isKnown = false }
+            case .refused: isRefused = true
             }
         }
     }

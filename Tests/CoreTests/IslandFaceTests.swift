@@ -77,7 +77,7 @@ import Testing
         #expect(going.title == "Shower" && going.detail == "10 min in your routine" && going.clock == .up(since: now) && going.buttons == [.done])
         data.finishTrack(now: later(452))
         let done = IslandFace(try #require(data.island(at: later(460), calendar: .current)))
-        #expect(done.title == "Shower took" && done.clock == .still("7:32") && done.buttons == [.use, .keep] && done.symbol == "checkmark")
+        #expect(done.title == "Shower took" && done.clock == .still("7:32") && done.buttons == [.use, .keep] && done.symbol == "checkmark" && done.usual == "10 min")
     }
 
     @Test func whatIsLeftAndTheEnd() {

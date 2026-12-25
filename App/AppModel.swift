@@ -307,6 +307,7 @@ final class AppModel {
         // A phone call can take the microphone away, and only an app on the screen gets it back.
         ear?.start()
         guard isJustOpened else { return }
+        island?.tryAgain()
         isJustOpened = false
         // A tapped notification or link arrives right after opening, and may want something else.
         try? await Task.sleep(for: .milliseconds(300))
