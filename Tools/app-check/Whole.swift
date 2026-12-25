@@ -5,8 +5,6 @@ extension String { init(localized s: String) { self = s } }
 extension ClockReading { static var now: ClockReading { ClockReading(date: Date(), uptime: 0, boot: nil) } }
 enum Notifications { static func ask() async -> Bool { false }; static func isBlocked() async -> Bool { false }; static func clearAnswered() async {}; static func replace(_ old: [PlannedNotification]?, with plan: [PlannedNotification]) async {}
     static func isAllowed() async -> Bool { false }; static func send(_ item: PlannedNotification) async throws {} }
-enum WakeError: Error { case locked, notificationsOff, noSteps, stepsOff }
-@MainActor enum Pedometer { static let isThere = true, isBlocked = false, isAllowed = false; static func ask() async {}; static func steps(since start: Date) async throws -> Int { 0 } }
 actor AppleCalendar: EventSource { func hasAccess() -> Bool { false }; func askForAccess() async -> Bool { false }; func calendars() -> [CalendarInfo] { [] }; func events(in days: DateInterval, hiding hidden: Set<String>) -> [DayEvent] { [] }
     func write(_ events: [OwnEvent], to id: String?, within days: DateInterval) throws -> String? { nil }; func removeOwn(_ id: String, within days: DateInterval) throws {} }
 actor AppleReminders: ReminderSource { func hasAccess() -> Bool { false }; func askForAccess() async -> Bool { false }; func lists() -> [ReminderListInfo] { [] }; func reminders(hiding lists: Set<String>, known: [String]) async -> [RemoteReminder]? { nil }; func apply(_ change: ReminderChange) throws {} }
@@ -26,3 +24,27 @@ extension URL { static var documentsDirectory: URL { URL(fileURLWithPath: "/") }
 struct ShortcutsLink: View { init() {}; init(action: @escaping () -> Void) {}; var body: some View { EmptyView() } }
 enum ShortcutsLinkStyle { case automatic }
 extension View { func shortcutsLinkStyle(_ s: ShortcutsLinkStyle) -> some View { EmptyView() } }
+// Shortcuts and steps. The closure of a long task is taken as it is in the real one, which is what finds mistakes with threads.
+struct LocalizedStringResource: ExpressibleByStringInterpolation, Sendable { init(stringLiteral value: String) {} }
+protocol CustomLocalizedStringResourceConvertible { var localizedStringResource: LocalizedStringResource { get } }
+struct IntentDescription: ExpressibleByStringInterpolation, Sendable { init(stringLiteral value: String) {}; init(_ text: LocalizedStringResource) {} }
+struct IntentModes: OptionSet, Sendable { let rawValue: Int; static let background = IntentModes(rawValue: 1), foreground = IntentModes(rawValue: 2) }
+protocol IntentResult: Sendable {}
+struct EmptyResult: IntentResult {}
+extension IntentResult where Self == EmptyResult { static func result() -> EmptyResult { EmptyResult() } }
+protocol AppIntent: Sendable { associatedtype Outcome: IntentResult; static var title: LocalizedStringResource { get }; init(); func perform() async throws -> Outcome }
+@propertyWrapper final class IntentParameter<Value>: @unchecked Sendable { var wrappedValue: Value { get { fatalError() } set {} }; var projectedValue: IntentParameter<Value> { self }; init(title: LocalizedStringResource, default value: Value, inclusiveRange: (Value, Value)) {} }
+protocol ParameterSummary {}
+struct IntentParameterSummary<Intent>: ParameterSummary { struct Words: ExpressibleByStringInterpolation { struct Parts: StringInterpolationProtocol { init(literalCapacity: Int, interpolationCount: Int) {}; mutating func appendLiteral(_ s: String) {}; mutating func appendInterpolation<V>(_ path: KeyPath<Intent, IntentParameter<V>>) {} }
+    init(stringLiteral value: String) {}; init(stringInterpolation: Parts) {} }; init(_ words: Words) {} }
+extension AppIntent { typealias Parameter = IntentParameter; typealias Summary = IntentParameterSummary<Self> }
+protocol LongRunningIntent: AppIntent { var progress: Progress { get } }
+extension LongRunningIntent { var progress: Progress { fatalError() }; @discardableResult func performBackgroundTask<T>(operation: @escaping () async throws -> T) async throws -> T { try await operation() } }
+extension Progress { var localizedDescription: String! { get { "" } set {} }; var localizedAdditionalDescription: String! { get { "" } set {} } }
+struct AppShortcutPhrase<I>: ExpressibleByStringInterpolation { enum Token { case applicationName }; struct Parts: StringInterpolationProtocol { init(literalCapacity: Int, interpolationCount: Int) {}; mutating func appendLiteral(_ s: String) {}; mutating func appendInterpolation(_ token: Token) {} }; init(stringLiteral value: String) {}; init(stringInterpolation: Parts) {} }
+struct AppShortcut { init<I: AppIntent>(intent: I, phrases: [AppShortcutPhrase<I>], shortTitle: LocalizedStringResource, systemImageName: String) {} }
+@resultBuilder enum AppShortcutsBuilder { static func buildBlock(_ all: AppShortcut...) -> [AppShortcut] { all } }
+protocol AppShortcutsProvider { @AppShortcutsBuilder static var appShortcuts: [AppShortcut] { get } }
+enum CMAuthorizationStatus { case notDetermined, restricted, denied, authorized }
+final class CMPedometerData { var numberOfSteps: NSNumber { 0 } }
+final class CMPedometer { static func isStepCountingAvailable() -> Bool { false }; static func authorizationStatus() -> CMAuthorizationStatus { .denied }; func queryPedometerData(from: Date, to: Date, withHandler: @escaping (CMPedometerData?, (any Error)?) -> Void) {} }
