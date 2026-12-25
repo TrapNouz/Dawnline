@@ -107,7 +107,8 @@ struct IntroView: View {
         guard isDawn, !isCalm else { return withAnimation(.smooth) { model.finishIntro(with: morning) } }
         withAnimation(.smooth(duration: 0.35)) { isLeaving = true }
         Task {
-            try? await Task.sleep(for: .seconds(0.7))
+            // Just as the light goes past the top, so that nobody looks at an empty screen.
+            try? await Task.sleep(for: .seconds(0.42))
             withAnimation(.smooth(duration: 0.5)) { model.finishIntro(with: morning) }
         }
     }
