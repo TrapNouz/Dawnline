@@ -1,43 +1,43 @@
 import SwiftUI
 import DawnlineCore
 
-/// A folder as a section: its own row on top, and everything in it unfolding from underneath.
+/// A folder as one card: its own row on top, and everything in it below, sorted under small titles.
 struct FolderGroup: View {
     @Environment(AppModel.self) private var model
     @Environment(\.corners) private var corners
+    @Environment(\.cardGround) private var ground
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let section: FolderSection
     @State private var confirmsRemove = false
 
     private var folder: TodoFolder { section.folder }
     private var hasUpcoming: Bool { !section.upcoming.isEmpty && model.data.todoView.upcomingIsInFolders }
-    private var rowCount: Int { section.items.count + (hasUpcoming ? 1 : 0) + 2 }
-    /// Holds an open folder and everything in it together, where that is more than one card.
-    private var hasFrame: Bool { folder.isOpen && (!corners.joinsRows || !section.lists.isEmpty) }
 
     var body: some View {
+        // How many rows are above each part. They come out one after another.
+        let lists = section.items.isEmpty ? 0 : section.items.count + 1, end = lists + (section.lists.isEmpty ? 0 : section.lists.count + 1)
         VStack(spacing: 0) {
-            Rows {
-                header.zIndex(1)
-                if folder.isOpen {
-                    ForEach(Array(section.items.enumerated()), id: \.element.id) { index, item in
-                        TodoRow(item: item, index: index + 1, count: rowCount).transition(model.flying.contains(item.id) ? .flight(reduceMotion) : unfold(index))
-                    }
-                    if hasUpcoming {
-                        UpcomingFolder(items: section.upcoming, folder: folder, index: section.items.count + 1, count: rowCount).transition(unfold(section.items.count))
-                    }
-                    addRow.transition(unfold(rowCount - 2))
-                }
-            }
-            .zIndex(1)
+            header.zIndex(1)
             if folder.isOpen {
-                ForEach(Array(section.lists.enumerated()), id: \.element.id) { index, list in
-                    ListGroup(list: list).padding(.top, 14).transition(unfold(rowCount - 1 + index))
+                if !section.items.isEmpty {
+                    PartTitle(part: .today, count: section.items.count { !$0.isDone }, isInside: true).transition(unfold(0))
+                    ForEach(Array(section.items.enumerated()), id: \.element.id) { index, item in
+                        TodoRow(item: item, index: index, count: section.items.count, isInside: true)
+                            .padding(.horizontal, 6)
+                            .transition(model.flying.contains(item.id) ? .flight(reduceMotion) : unfold(index + 1))
+                    }
                 }
+                if !section.lists.isEmpty {
+                    PartTitle(part: .lists, count: section.lists.count, isInside: true).transition(unfold(lists))
+                    ForEach(Array(section.lists.enumerated()), id: \.element.id) { index, list in
+                        ListGroup(list: list, isInside: true).transition(unfold(lists + 1 + index))
+                    }
+                }
+                if hasUpcoming { UpcomingSection(items: section.upcoming, folder: folder).transition(unfold(end)) }
+                addButtons.transition(unfold(end + (hasUpcoming ? 1 : 0)))
             }
         }
-        .padding(.vertical, hasFrame ? FolderFrame.room : 0)
-        .background { if hasFrame { FolderFrame().transition(.opacity) } }
+        .onOneCard()
         .risesWhenOpened(folder.isOpen)
         .sensoryFeedback(.selection, trigger: folder.isOpen)
     }
@@ -45,47 +45,27 @@ struct FolderGroup: View {
     private func unfold(_ index: Int) -> AnyTransition { .unfold(index, reduceMotion: reduceMotion) }
 
     private var header: some View {
-        HStack(spacing: 0) {
-            Button { withAnimation(.spring(duration: 0.45, bounce: 0.18)) { model.toggleFolder(folder.id) } } label: {
-                HStack(spacing: 14) {
-                    Badge(symbol: folder.symbol, scalloped: folder.isOpen, fill: folder.tint.fill, ink: folder.tint.ink)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(folder.name).font(.title3.weight(.semibold)).foregroundStyle(Palette.ink)
-                        Text(detail).font(.subheadline).foregroundStyle(section.dueCount > 0 ? Tint.orange.ink : Palette.soft).contentTransition(.numericText())
-                    }
-                    // Large text takes as many lines as it needs.
-                    .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 4)
-                    Image(systemName: "chevron.down")
-                        .font(.footnote.weight(.bold))
-                        .foregroundStyle(Palette.quietInk)
-                        .rotationEffect(.degrees(folder.isOpen ? 180 : 0))
-                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                        .accessibilityHidden(true)
+        CardHeader(kind: "folder", name: folder.name, state: detail, badge: Badge(symbol: folder.symbol, scalloped: folder.isOpen, fill: folder.tint.fill, ink: folder.tint.ink),
+                   font: .title3.weight(.semibold), isOpen: folder.isOpen) {
+            model.toggleFolder(folder.id)
+        } detail: {
+            Text(detail).font(.subheadline).foregroundStyle(section.dueCount > 0 ? Tint.orange.ink : Palette.soft).contentTransition(.numericText())
+        } options: {
+            Menu { menu } label: { OptionsDots() }
+                .opensPage(folder.id.uuidString, radius: 20)
+                .accessibilityLabel("Options for \(folder.name)")
+                // Comes from the button that was tapped.
+                .asks("Remove “\(folder.name)”?", note: hasReminders ? "Throwing everything away also deletes its reminders from Apple's Reminders app." : nil, when: $confirmsRemove) {
+                    Button("Keep what's inside") { remove(withContents: false) }
+                    if !section.isEmpty { Button("Throw everything in the bin", role: .destructive) { remove(withContents: true) } }
                 }
-                .multilineTextAlignment(.leading)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.press(0.98))
-            .accessibilityLabel(folder.name)
-            .accessibilityValue("\(detail), \(folder.isOpen ? "open" : "closed")")
-            .accessibilityHint(folder.isOpen ? "Closes the folder" : "Opens the folder")
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier("folder \(folder.name)")
-            Menu { menu } label: {
-                Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(Palette.quietInk).dynamicTypeSize(...DynamicTypeSize.xxLarge).frame(width: 48, height: 52).contentShape(.rect)
-            }
-            .opensPage(folder.id.uuidString, radius: 20)
-            .accessibilityLabel("Options for \(folder.name)")
-            // Comes from the button that was tapped.
-            .asks("Remove “\(folder.name)”?", note: hasReminders ? "Throwing everything away also deletes its reminders from Apple's Reminders app." : nil, when: $confirmsRemove) {
-                Button("Keep what's inside") { remove(withContents: false) }
-                if !section.isEmpty { Button("Throw everything in the bin", role: .destructive) { remove(withContents: true) } }
-            }
         }
-        .padding(.leading, 14)
         .padding(.vertical, 9)
-        .tile(0, of: folder.isOpen ? rowCount : 1, line: 72)
+        .background {
+            // What is in the folder comes out from behind this. Open, it has a glow in the colour of the folder.
+            Palette.card(Palette.tile, on: ground)
+            LinearGradient(colors: [folder.tint.ink.opacity(0.1), folder.tint.ink.opacity(0)], startPoint: .top, endPoint: .bottom).opacity(folder.isOpen ? 1 : 0)
+        }
         .contextMenu { menu }
     }
 
@@ -107,43 +87,50 @@ struct FolderGroup: View {
         Button("Remove folder", systemImage: "folder.badge.minus", role: .destructive) { confirmsRemove = true }
     }
 
-    private var addRow: some View {
-        Button { model.sheet = .newTodo(folder: folder.id) } label: {
-            Label("Add to \(folder.name)", systemImage: "plus")
-                .font(.body.weight(.medium))
-                .foregroundStyle(Palette.tick)
-                .padding(.horizontal, 20)
-                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                .contentShape(.rect)
+    /// Each says what it adds.
+    private var addButtons: some View {
+        let task = add("Task", label: "Add a task to \(folder.name)", page: "newTodo \(folder.id)") { model.sheet = .newTodo(folder: folder.id) }
+        let list = add("List", label: "Add a list to \(folder.name)", page: "newList \(folder.id)") { model.sheet = .newList(folder: folder.id) }
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 9) { task; list }
+            VStack(alignment: .leading, spacing: 3) { task; list }
         }
-        .buttonStyle(.press(0.98))
-        .tile(rowCount - 1, of: rowCount)
-        .opensPage("newTodo \(folder.id)", fill: Palette.tile)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.top, section.isEmpty ? 0 : 7)
+        .padding(.bottom, 12)
+    }
+
+    private func add(_ title: LocalizedStringKey, label: String, page: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: "plus").font(.footnote.weight(.bold))
+                Text(title).font(.subheadline.weight(.semibold))
+            }
+            .foregroundStyle(Palette.tick)
+            .padding(.leading, 13)
+            .padding(.trailing, 16)
+            .frame(minHeight: 38)
+            .background(Palette.card(Palette.quiet, on: ground), in: CornerShape(corners.button(height: 38)))
+            .opensPage(page, radius: CGFloat(corners.button(height: 38).radiusBehind), fill: Palette.quiet)
+            // As high as a finger needs.
+            .padding(.vertical, 3)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.press(0.95))
+        .accessibilityLabel(label)
     }
 
     private var detail: String {
         if section.isEmpty { return "Empty" }
         if section.leftCount == 0 {
-            let now = section.items.isEmpty && section.lists.allSatisfy(\.entries.isEmpty) && section.finished.isEmpty && section.upcomingCount > 0 ? "Nothing today" : "All done"
-            // Said once: in an open folder the row for it is right below.
+            let isUntouched = section.items.isEmpty && section.lists.allSatisfy(\.entries.isEmpty) && section.finished.isEmpty
+            if isUntouched, section.upcomingCount == 0, !section.lists.isEmpty { return section.lists.count == 1 ? "1 empty list" : "\(section.lists.count) empty lists" }
+            let now = isUntouched && section.upcomingCount > 0 ? "Nothing today" : "All done"
+            // Said once: in an open folder the title for it is right below.
             return section.upcomingCount == 0 || folder.isOpen && hasUpcoming ? now : "\(now), \(section.upcomingCount) upcoming"
         }
         return section.dueCount > 0 ? "\(section.leftCount) left, \(section.dueCount) for today" : "\(section.leftCount) left"
-    }
-}
-
-/// A fine line around an open folder, a little outside of its cards.
-private struct FolderFrame: View {
-    static let room = 7.0
-    @Environment(\.corners) private var corners
-
-    var body: some View {
-        let shape = CornerShape(corners.card().around(Self.room))
-        shape
-            .fill(Palette.ink.opacity(0.03))
-            .overlay { shape.strokeBorder(Palette.ink.opacity(0.11), lineWidth: 1) }
-            .padding(.horizontal, -Self.room)
-            .accessibilityHidden(true)
     }
 }
 

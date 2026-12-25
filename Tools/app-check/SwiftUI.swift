@@ -48,7 +48,7 @@ public enum TextAlignment { case leading, center, trailing }
 public enum RoundedCornerStyle { case circular, continuous }
 public enum CGLineCap { case butt, round, square }
 public enum CGLineJoin { case miter, round, bevel }
-public struct StrokeStyle { public init(lineWidth: CGFloat = 1, lineCap: CGLineCap = .butt, lineJoin: CGLineJoin = .miter) {} }
+public struct StrokeStyle { public init(lineWidth: CGFloat = 1, lineCap: CGLineCap = .butt, lineJoin: CGLineJoin = .miter, miterLimit: CGFloat = 10, dash: [CGFloat] = [], dashPhase: CGFloat = 0) {} }
 public enum DynamicTypeSize: Comparable { case large, xLarge, accessibility1 }
 public struct AccessibilityTraits: OptionSet { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let isHeader = Self(rawValue: 1), isSelected = Self(rawValue: 2), isModal = Self(rawValue: 4), isButton = Self(rawValue: 8) }
 public enum AccessibilityChildBehavior { case combine, contain, ignore }
@@ -70,7 +70,8 @@ extension Path: Shape { nonisolated public func path(in rect: CGRect) -> Path { 
 public protocol Shape: View, Sendable { nonisolated func path(in rect: CGRect) -> Path }
 extension Shape { public var body: AnyV { AnyV() }
     public func fill<S: ShapeStyle>(_ s: S) -> some View { AnyV() }; public func stroke(style: StrokeStyle) -> some Shape { Path() }; public func stroke<S: ShapeStyle>(_ s: S, style: StrokeStyle) -> some View { AnyV() }; public func stroke<S: ShapeStyle>(_ s: S, lineWidth: CGFloat = 1) -> some View { AnyV() }
-    public func strokeBorder<S: ShapeStyle>(_ s: S, lineWidth: CGFloat = 1) -> some View { AnyV() } }
+    public func strokeBorder<S: ShapeStyle>(_ s: S, lineWidth: CGFloat = 1) -> some View { AnyV() }
+    public func strokeBorder<S: ShapeStyle>(_ s: S, style: StrokeStyle, antialiased: Bool = true) -> some View { AnyV() } }
 public struct Capsule: Sendable { public init() {} }
 extension Capsule: Shape { nonisolated public func path(in rect: CGRect) -> Path { Path() } }
 public struct Circle: Sendable { public init() {} }

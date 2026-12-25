@@ -59,7 +59,6 @@ struct Rows<Content: View>: View {
     @Environment(\.corners) private var corners
     @Environment(\.cardGround) private var ground
     var fill = Palette.tile
-    var isInside = false
     /// Something flies here to be the first row. The card behind the rows then waits until it is there, or it would lie there empty.
     var awaitsFirst = false
     @ViewBuilder let content: Content
@@ -68,16 +67,20 @@ struct Rows<Content: View>: View {
     var body: some View {
         VStack(spacing: corners.gap) { content }
             // One card behind them, so that no hole opens up while a row comes or goes.
-            .background { if corners.joinsRows { CornerShape(corners.card(isInside: isInside)).fill(Palette.card(isInside ? Palette.quiet : fill, on: ground)).opacity(isThere || !awaitsFirst ? 1 : 0) } }
+            .background { if corners.joinsRows { CornerShape(corners.card()).fill(Palette.card(fill, on: ground)).opacity(isThere || !awaitsFirst ? 1 : 0) } }
             .onAppear { if awaitsFirst { withAnimation(.smooth(duration: 0.2).delay(0.4)) { isThere = true } } else { isThere = true } }
     }
 }
 
 extension View {
     /// One row of `Rows`, or a card that stands alone. `line` is where the line below it begins, when all of them lie on one card.
-    func tile(_ index: Int = 0, of count: Int = 1, isDone: Bool = false, isInside: Bool = false, fill: Color = Palette.tile, line: CGFloat = 18) -> some View {
-        modifier(Tile(index: index, count: count, isDone: isDone, isInside: isInside, fill: fill, line: line))
+    /// `isInside` is for a row on a card that holds more. It can't be told from that card until it is lifted off.
+    func tile(_ index: Int = 0, of count: Int = 1, isDone: Bool = false, isInside: Bool = false, isLifted: Bool = false, fill: Color = Palette.tile, line: CGFloat = 18) -> some View {
+        modifier(Tile(index: index, count: count, isDone: isDone, isInside: isInside, isLifted: isLifted, fill: fill, line: line))
     }
+
+    /// One card for all that belongs together, whatever the chosen corners do with single rows.
+    func onOneCard() -> some View { modifier(OneCard()) }
 
     /// Puts it on a card of its own, as wide as it is.
     func onCard(_ fill: Color = Palette.card) -> some View { modifier(OnCard(fill: fill)) }
@@ -90,6 +93,7 @@ private struct Tile: ViewModifier {
     let count: Int
     let isDone: Bool
     let isInside: Bool
+    let isLifted: Bool
     let fill: Color
     let line: CGFloat
 
@@ -98,10 +102,24 @@ private struct Tile: ViewModifier {
         let isAlone = isDone && corners == .stacked
         content
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.card(isInside ? Palette.quiet : fill, on: ground), in: CornerShape(isAlone ? corners.card(isInside: isInside) : corners.card(index, of: count, isInside: isInside)))
+            .background(Palette.card(isInside && isLifted ? Palette.quiet : fill, on: ground), in: CornerShape(isInside || isAlone ? corners.card(isInside: isInside) : corners.card(index, of: count)))
             .overlay(alignment: .bottom) {
-                if corners.joinsRows, index < count - 1 { Palette.hairline.frame(height: 1).padding(.leading, line).accessibilityHidden(true) }
+                if corners.joinsRows || isInside, index < count - 1 {
+                    Palette.hairline.frame(height: 1).padding(.leading, line).padding(.trailing, isInside ? 12 : 0).accessibilityHidden(true)
+                }
             }
+    }
+}
+
+private struct OneCard: ViewModifier {
+    @Environment(\.corners) private var corners
+    @Environment(\.cardGround) private var ground
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.card(Palette.tile, on: ground))
+            .clipShape(CornerShape(corners.card()))
     }
 }
 
