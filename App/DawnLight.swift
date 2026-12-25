@@ -254,6 +254,8 @@ struct DrawingWarmUp: View {
                     }
                 }
                 .frame(width: 220, height: 200)
+                // So that nothing of it shines through while one page fades into another.
+                .overlay { Palette.page }
             }
         }
         .task {
