@@ -333,41 +333,37 @@ private struct DawnFlights: View {
 
 /// Night, day and the line between them, for a page that sends the line from place to place.
 struct GlidingDawn: View {
-    let place: DawnGlide.Place
+    let place: DawnFollower.Place
     let isSoft: Bool
     let isCalm: Bool
-    @State private var glide: DawnGlide
-    @State private var clock = DawnClock()
+    @State private var follower: DawnFollower
     @State private var isMoving = false
 
-    init(place: DawnGlide.Place, isSoft: Bool, isCalm: Bool) {
+    init(place: DawnFollower.Place, isSoft: Bool, isCalm: Bool) {
         self.place = place
         self.isSoft = isSoft
         self.isCalm = isCalm
-        _glide = State(initialValue: DawnGlide(to: place))
+        _follower = State(initialValue: DawnFollower(at: place))
     }
 
     var body: some View {
         GeometryReader { geo in
             let arc = DawnArc(width: Double(geo.size.width))
             TimelineView(.animation(paused: !isMoving)) { time in
-                let now = glide.place(at: isMoving ? clock.picture(at: time.date) : .distantFuture), x = 34 + now.sun * (arc.width - 68)
+                let now = isMoving ? follower.picture(at: time.date, to: place) : place, x = 34 + now.sun * (arc.width - 68)
                 ZStack {
                     DawnScene(top: now.top, here: 1, sun: Spot(x, arc.y(at: x, top: now.top) - 5), up: 1, glow: 0.78, flash: 0, promise: 0, isEvening: false, isSoft: isSoft)
                     DawnStars(top: now.top, isBelow: false, seconds: 0)
                 }
             }
         }
-        .onChange(of: place) { _, new in
-            guard !isCalm else { return glide = DawnGlide(to: new) }
-            let now = clock.start(at: .now)
-            glide = DawnGlide(from: glide.place(at: now), to: new, since: now)
-            isMoving = true
-        }
-        .task(id: glide) {
-            guard isMoving, await clock.waits(until: glide.endsAt) else { return }
+        .onChange(of: place) { if !isCalm { isMoving = true } }
+        .task(id: place) {
+            guard isMoving else { return }
+            repeat { try? await Task.sleep(for: .milliseconds(120)) } while !Task.isCancelled && !follower.hasArrived(at: place)
+            guard !Task.isCancelled else { return }
             isMoving = false
-            clock.rest()
+            follower.rest(at: place)
         }
         .accessibilityHidden(true)
     }

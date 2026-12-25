@@ -43,11 +43,8 @@ public struct DawnFrame: Equatable, Sendable {
     public var arc: DawnArc { DawnArc(width: width) }
 }
 
-/// Takes the line and its sun from where they are to a new place.
-public struct DawnGlide: Equatable, Sendable {
-    /// After this long it stands still.
-    public static let length = 1.8
-
+/// Takes the line and its sun to wherever they are sent, as if on a soft spring. The place may change on the way, even with every picture.
+public final class DawnFollower {
     public struct Place: Equatable, Sendable {
         /// The highest point of the line.
         public var top: Double
@@ -60,23 +57,37 @@ public struct DawnGlide: Equatable, Sendable {
         }
     }
 
-    private let from: Place
-    private let to: Place
-    private let since: Date
+    private var place: Place
+    private var speed = Place(top: 0, sun: 0)
+    private var last: Date?
 
-    /// Without a start it is there already.
-    public init(from: Place? = nil, to: Place, since: Date = .distantPast) {
-        self.from = from ?? to
-        self.to = to
-        self.since = since
+    public init(at place: Place) { self.place = place }
+
+    /// Where they are when the next picture is drawn. One that takes long holds them up, so nothing is skipped.
+    public func picture(at now: Date, to goal: Place) -> Place {
+        var left = last.map { min(DawnClock.step, max(0, now.timeIntervalSince($0))) } ?? 0
+        last = max(last ?? now, now)
+        // Small steps, so that it moves the same however often it is drawn.
+        while left > 0 {
+            let part = min(left, 1.0 / 240)
+            left -= part
+            func pull(_ here: inout Double, _ speed: inout Double, _ goal: Double) {
+                speed += (34 * (goal - here) - 11.2 * speed) * part
+                here += speed * part
+            }
+            pull(&place.top, &speed.top, goal.top)
+            pull(&place.sun, &speed.sun, goal.sun)
+        }
+        return place
     }
 
-    /// When it has come to rest.
-    public var endsAt: Date { since + Self.length }
+    /// Close enough that nobody would see the rest of the way.
+    public func hasArrived(at goal: Place) -> Bool { abs(place.top - goal.top) < 0.4 && abs(speed.top) < 2 && abs(place.sun - goal.sun) < 0.002 }
 
-    public func place(at now: Date) -> Place {
-        let part = DawnMotion.settle(now.timeIntervalSince(since), over: 1.05)
-        return Place(top: mix(from.top, to.top, part), sun: mix(from.sun, to.sun, part))
+    public func rest(at goal: Place) {
+        place = goal
+        speed = Place(top: 0, sun: 0)
+        last = nil
     }
 }
 

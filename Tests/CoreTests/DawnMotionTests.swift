@@ -225,23 +225,38 @@ private func tasks(_ minutes: [Int]) -> [RoutineTask] { minutes.enumerated().map
         for step in 1...60 { for _ in 0..<2 { #expect(quick.picture(at: start + Double(step) / 60) == start + Double(step) / 60) } }
     }
 
-    /// In the introduction the line goes from page to page. Sent on before it is there, it goes on from where it is.
-    @Test func theLineGlidesFromPageToPage() {
-        let low = DawnGlide.Place(top: 700, sun: 0.1), high = DawnGlide.Place(top: 300, sun: 0.9), top = DawnGlide.Place(top: -160, sun: 0.9)
-        #expect(DawnGlide(to: low).place(at: start) == low)
-        var glide = DawnGlide(from: low, to: high, since: start), last = glide.place(at: start), largest = 0.0
-        #expect(last == low)
-        for step in 1...240 {
-            let now = start + Double(step) / 60
-            if step == 40 { glide = DawnGlide(from: glide.place(at: now), to: top, since: now) }
-            let place = glide.place(at: now)
-            #expect(place.top <= last.top + 0.5)
-            largest = max(largest, last.top - place.top)
-            last = place
+    /// In the introduction the line goes from page to page. While a page slides in, its place changes with every picture.
+    @Test func theLineFollowsAPageThatMoves() {
+        func plays(_ rate: Double, _ goal: (Double) -> DawnFollower.Place) -> [DawnFollower.Place] {
+            let follower = DawnFollower(at: DawnFollower.Place(top: 700, sun: 0.1))
+            return (0...Int(2.2 * rate)).map { follower.picture(at: start + Double($0) / rate, to: goal(Double($0) / rate)) }
         }
-        #expect(largest < 40, "\(largest)")
-        #expect(abs(last.top - top.top) < 0.5 && abs(last.sun - top.sun) < 0.001)
-        #expect(abs(glide.place(at: start + 40 / 60 + DawnGlide.length).top - top.top) < 1, "it has come to rest by then")
+        let high = DawnFollower.Place(top: 300, sun: 0.9)
+        // Sent there at once, or led there step by step.
+        for led in [false, true] {
+            let all = plays(60) { time in led ? DawnFollower.Place(top: 700 - 400 * min(1, time / 0.6), sun: 0.9) : high }
+            #expect(all[0].top == 700)
+            #expect(abs(all.last!.top - 300) < 0.4 && abs(all.last!.sun - 0.9) < 0.002)
+            let steps = zip(all, all.dropFirst()).map { $0.top - $1.top }
+            #expect(steps.allSatisfy { $0 > -0.3 && $0 < 24 }, "it only climbs, and never jumps")
+            #expect(zip(steps, steps.dropFirst()).allSatisfy { abs($0 - $1) < 4 }, "and it never stops on the way")
+            #expect(all[45].top < 420, "it is not far behind: \(all[45].top)")
+        }
+        // The same at 120 pictures a second as at 30.
+        let slow = plays(30) { _ in high }, quick = plays(120) { _ in high }
+        for step in 0..<slow.count { #expect(abs(slow[step].top - quick[step * 4].top) < 1.5) }
+    }
+
+    /// A picture that takes a second holds it up, and it is still seen going all the way.
+    @Test func theLineWaitsForASlowPicture() {
+        let goal = DawnFollower.Place(top: 300, sun: 0.5), follower = DawnFollower(at: DawnFollower.Place(top: 700, sun: 0.5))
+        _ = follower.picture(at: start, to: goal)
+        #expect(follower.picture(at: start + 1, to: goal).top > 680)
+        #expect(!follower.hasArrived(at: goal))
+        for step in 1...150 { _ = follower.picture(at: start + 1 + Double(step) / 60, to: goal) }
+        #expect(follower.hasArrived(at: goal))
+        follower.rest(at: goal)
+        #expect(follower.picture(at: start + 60, to: goal) == goal)
     }
 
     /// Most of the time nothing happens for minutes. Then the page has to be drawn again only now and then, or it would eat the battery.

@@ -56,7 +56,7 @@ struct IntroView: View {
             .scrollIndicators(.hidden)
             .opacity(isLeaving ? 0 : 1)
             .allowsHitTesting(!isLeaving)
-            .background { GlidingDawn(place: DawnGlide.Place(top: line, sun: [0.14, 0.5, 0.86][page]), isSoft: scheme == .dark, isCalm: isCalm).ignoresSafeArea() }
+            .background { GlidingDawn(place: DawnFollower.Place(top: line, sun: [0.14, 0.5, 0.86][page]), isSoft: scheme == .dark, isCalm: isCalm).ignoresSafeArea() }
         }
     }
 
