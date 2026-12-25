@@ -1127,6 +1127,9 @@ final class DawnlineUITests: XCTestCase {
         later.tap()
         Thread.sleep(forTimeInterval: 1)
         shot("F1 large text upcoming")
+        let long = app.staticTexts["Renew the passport"].firstMatch, short = app.staticTexts["Pay rent"].firstMatch
+        XCTAssertTrue(long.exists && short.exists)
+        XCTAssertGreaterThan(long.frame.height, short.frame.height * 1.5, "a long title takes a second line and is never cut off")
     }
 
     // MARK: Icons and presets
