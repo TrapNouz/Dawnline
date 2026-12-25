@@ -318,7 +318,6 @@ final class DawnlineUITests: XCTestCase {
     func testTasksAsCards() {
         launch()
         shows("5 tasks, 38 min with cooldowns")
-        XCTAssertFalse(app.buttons["Edit"].exists, "a tap on the task is the one way to change it")
         openCard("Drink water")
         XCTAssertEqual(app.staticTexts["cardPlace"].firstMatch.label, "1 of 5")
         XCTAssertTrue(cooldown("1 min").isSelected)
@@ -414,7 +413,12 @@ final class DawnlineUITests: XCTestCase {
     func testSlidingTasksIntoOrder() {
         launch()
         app.swipeUp()
+        XCTAssertTrue(task("Breakfast").waitForExistence(timeout: 5))
+        XCTAssertFalse(grip("Breakfast").exists, "nothing can be moved before Edit")
+        shot("I0 tasks")
+        app.buttons["editTasks"].tap()
         XCTAssertTrue(grip("Breakfast").waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["editTasks"].label, "Done")
         XCTAssertEqual(order(), ["Drink water", "Stretch", "Shower", "Get dressed", "Breakfast"])
         grip("Breakfast").press(forDuration: 0.2, thenDragTo: grip("Drink water"))
         XCTAssertTrue(waits(for: grip("Breakfast"), toSay: "1 of 5"), "the last one is first now")
@@ -423,6 +427,11 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(waits(for: grip("Drink water"), toSay: "4 of 5"))
         XCTAssertEqual(order(), ["Breakfast", "Stretch", "Shower", "Drink water", "Get dressed"])
         shot("I1 another order")
+        // A tap still opens the task.
+        openCard("Shower")
+        closeCards()
+        app.buttons["editTasks"].tap()
+        XCTAssertTrue(grip("Breakfast").waitForNonExistence(timeout: 5))
         app.swipeDown()
         app.buttons["start"].tap()
         shows("Breakfast")
@@ -467,6 +476,9 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(tasks.waitForExistence(timeout: 5))
         reach(tasks)
         tasks.tap()
+        XCTAssertTrue(app.buttons["editRoutine"].waitForExistence(timeout: 5))
+        XCTAssertFalse(grip("Wash face").exists)
+        app.buttons["editRoutine"].tap()
         XCTAssertTrue(grip("Wash face").waitForExistence(timeout: 5))
         shot("I6 routine of a profile")
         // The page behind stays there for the test, with a "Drink water" of its own. These two are only in this routine.
@@ -569,10 +581,14 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
         app.swipeUp()
         Thread.sleep(forTimeInterval: 1)
+        app.buttons["editTasks"].tap()
+        Thread.sleep(forTimeInterval: 1)
         for (name, place) in [("Breakfast", "Drink water"), ("Stretch", "Get dressed")] {
             grip(name).press(forDuration: 0.5, thenDragTo: grip(place), withVelocity: 160, thenHoldForDuration: 0.5)
             Thread.sleep(forTimeInterval: 1.4)
         }
+        app.buttons["editTasks"].tap()
+        Thread.sleep(forTimeInterval: 1.2)
         launch("-motion")
         openSettings("Editing tasks")
         Thread.sleep(forTimeInterval: 2.5)

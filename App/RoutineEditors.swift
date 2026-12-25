@@ -200,13 +200,16 @@ struct RoutineEditor: View {
     @State private var open: OpenTask?
     @State private var editing: RoutineTask?
     @State private var adding = false
+    /// The order of the tasks is being changed.
+    @State private var isMoving = false
 
     var body: some View {
         let tasks = model.data.tasks(in: profile)
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
-                    RoutineFlow(tasks: tasks, profile: profile, fill: Palette.tile, showsDays: true) { task, y in
+                    TasksTitle(isMoving: $isMoving, canMove: tasks.count > 1, id: "editRoutine").padding(.horizontal, 16)
+                    RoutineFlow(tasks: tasks, profile: profile, isMoving: isMoving, fill: Palette.tile, showsDays: true) { task, y in
                         if model.data.editStyle == .page { editing = task } else {
                             withAnimation(TaskDeckLayer.opening) { open = OpenTask(id: task.id, ids: tasks.map(\.id), y: y) }
                         }
@@ -228,7 +231,7 @@ struct RoutineEditor: View {
                             .padding(.trailing, 8)
                             .frame(minHeight: 56)
                             .tile()
-                            Text("Slide a task by its grip to change the order. Changes count from the next start.")
+                            Text("Tap Edit to change the order. Changes count from the next start.")
                                 .font(.footnote).foregroundStyle(Palette.soft).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18)
                         }
                         .padding(.top, 10)

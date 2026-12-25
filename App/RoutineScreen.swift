@@ -532,6 +532,9 @@ private struct StartBottom: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
 
+    /// The order of the tasks is being changed.
+    @State private var isMoving = false
+
     private var isDone: Bool { model.routineResult != nil }
     private var asksForTime: Bool { !model.data.morning.reminds || model.openPage == "startTime" }
     private func water(in tasks: [RoutineTask]) -> (bottleML: Int, goal: Int)? {
@@ -566,12 +569,13 @@ private struct StartBottom: View {
                 }
                 .transition(.settle(reduceMotion))
             }
-            if !tasks.isEmpty { list(of: tasks).transition(.settle(reduceMotion)) }
-            if !others.isEmpty { OtherDays(tasks: others).transition(.settle(reduceMotion)) }
+            if !tasks.isEmpty { list(of: tasks, canMove: tasks.count > 1 || others.count > 1).transition(.settle(reduceMotion)) }
+            if !others.isEmpty { OtherDays(tasks: others, isMoving: isMoving).transition(.settle(reduceMotion)) }
             if !model.events.isEmpty { EventList().transition(.settle(reduceMotion)) }
             if model.data.suggestsPresets { PresetSuggestions().transition(.settle(reduceMotion)) }
         }
         .padding(.bottom, 8)
+        .onChange(of: model.isRunning) { isMoving = false }
     }
 
     private func card(_ title: String, _ text: String, action: @escaping () -> Void) -> some View {
@@ -592,10 +596,10 @@ private struct StartBottom: View {
         .buttonStyle(.press)
     }
 
-    private func list(of tasks: [RoutineTask]) -> some View {
+    private func list(of tasks: [RoutineTask], canMove: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Tasks").sectionTitle()
-            RoutineFlow(tasks: tasks, profile: model.todaysProfile.id) { model.open($0, among: tasks, from: $1) }
+            TasksTitle(isMoving: $isMoving, canMove: canMove)
+            RoutineFlow(tasks: tasks, profile: model.todaysProfile.id, isMoving: isMoving) { model.open($0, among: tasks, from: $1) }
         }
     }
 }
@@ -606,12 +610,13 @@ private struct OtherDays: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isOpen = false
     let tasks: [RoutineTask]
+    let isMoving: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             FoldingTitle(title: "Other days", count: tasks.count, isOpen: isOpen, inset: 0) { isOpen.toggle() }.zIndex(1)
             if isOpen {
-                RoutineFlow(tasks: tasks, profile: model.todaysProfile.id, showsDays: true) { model.open($0, among: tasks, from: $1) }
+                RoutineFlow(tasks: tasks, profile: model.todaysProfile.id, isMoving: isMoving, showsDays: true) { model.open($0, among: tasks, from: $1) }
                     .transition(.unfold(0, reduceMotion: reduceMotion))
             }
         }
