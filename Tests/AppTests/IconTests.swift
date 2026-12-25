@@ -29,6 +29,7 @@ import DawnlineCore
         #expect(WakeWay.possible.first == .steps, "iOS 27 lets an action wait for steps")
         #expect(WakeWay.allCases.allSatisfy { $0.guide.count == 4 })
         #expect(DawnlineShortcuts.appShortcuts.count == 2)
+        #expect(FirstSteps.usualHours == 3 && FirstSteps.hours == 1...8, "the action has these numbers written out")
     }
 
     @Test func popularIconsAreInTheLibrary() {

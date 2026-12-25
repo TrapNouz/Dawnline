@@ -37,7 +37,8 @@ struct FirstStepsIntent: LongRunningIntent {
     static let description = IntentDescription("Sends you a notification that your routine is ready as soon as you walk with your iPhone. For an automation that runs a little before you get up.")
     static let supportedModes: IntentModes = .background
 
-    @Parameter(title: "Hours", default: FirstSteps.usualHours, inclusiveRange: (FirstSteps.hours.lowerBound, FirstSteps.hours.upperBound))
+    /// Shortcuts reads these numbers without running the app, so they have to be written out. They are the ones in `FirstSteps`.
+    @Parameter(title: "Hours", default: 3, inclusiveRange: (1, 8))
     var hours: Int
 
     static var parameterSummary: some ParameterSummary { Summary("Wait for my first steps, for up to \(\.$hours) hours") }
