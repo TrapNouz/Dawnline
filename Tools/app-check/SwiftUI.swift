@@ -35,7 +35,7 @@ public struct Animation: Sendable {
 }
 public struct Transaction { public var animation: Animation? }
 @discardableResult public func withAnimation<R>(_ a: Animation? = nil, _ body: () throws -> R) rethrows -> R { try body() }
-public struct SensoryFeedback { public static let success = Self(), selection = Self() }
+public struct SensoryFeedback { public static let success = Self(), selection = Self(), warning = Self() }
 public struct AnyTransition {
     public static let opacity = Self(), identity = Self(); public static func scale(scale: CGFloat, anchor: UnitPoint = .center) -> Self { Self() }; public static func offset(x: CGFloat = 0, y: CGFloat = 0) -> Self { Self() }
     public static func asymmetric(insertion: Self, removal: Self) -> Self { Self() }; public func combined(with: Self) -> Self { self }
@@ -75,7 +75,7 @@ extension Shape { public var body: AnyV { AnyV() }
 public struct Capsule: Sendable { public init() {} }
 extension Capsule: Shape { nonisolated public func path(in rect: CGRect) -> Path { Path() } }
 public struct Circle: Sendable { public init() {} }
-extension Circle: Shape { nonisolated public func path(in rect: CGRect) -> Path { Path() } }
+extension Circle: InsettableShape { nonisolated public func path(in rect: CGRect) -> Path { Path() }; nonisolated public func inset(by amount: CGFloat) -> Circle { self } }
 public struct RoundedRectangle: Sendable { public init(cornerRadius: CGFloat, style: RoundedCornerStyle = .continuous) {} }
 extension RoundedRectangle: Shape { nonisolated public func path(in rect: CGRect) -> Path { Path() } }
 extension Shape where Self == Capsule { public static var capsule: Capsule { Capsule() } }
@@ -292,7 +292,7 @@ extension Font { public static let title = Self(), title2 = Self(), callout = Se
 extension Font.Weight { public static let light = Font.Weight.regular, heavy = Font.Weight.bold }
 extension SensoryFeedback { public enum Weight { case light, medium, heavy }; public static func impact(weight: Weight = .medium, intensity: Double = 1) -> Self { Self() }; public static let increase = Self(), decrease = Self() }
 extension AccessibilityTraits { public static let updatesFrequently = Self(rawValue: 128), isImage = Self(rawValue: 256) }
-extension TimelineSchedule where Self == AnimationTimelineSchedule { public static func periodic(from: Date, by: Double) -> AnimationTimelineSchedule { .init() } }
+extension TimelineSchedule where Self == AnimationTimelineSchedule { public static var everyMinute: AnimationTimelineSchedule { .init() }; public static func periodic(from: Date, by: Double) -> AnimationTimelineSchedule { .init() } }
 extension ContentTransition { public struct SymbolEffect { public static let replace = Self() }; public static func symbolEffect(_ e: SymbolEffect) -> Self { Self() }; public static let identity = Self(), interpolate = Self() }
 extension Text { public init(_ d: Date, format: Date.FormatStyle) {}; public func fontWeight(_ w: Font.Weight?) -> Text { self }; public func foregroundStyle<S: ShapeStyle>(_ s: S) -> Text { self }; public func kerning(_ k: CGFloat) -> Text { self }; public func tracking(_ k: CGFloat) -> Text { self }; public static func + (a: Text, b: Text) -> Text { a } }
 public struct NavigationTransitionStyle { public static func zoom<ID: Hashable>(sourceID: ID, in n: Namespace.ID) -> Self { Self() } }

@@ -63,6 +63,13 @@ extension TestSupport {
             data.todos.append(TodoItem(title: "Water the plants", symbol: "leaf.fill", tint: .green, due: today))
             data.todos.append(TodoItem(title: "Book the train", symbol: "tram.fill", tint: .violet, due: calendar.date(byAdding: .day, value: 1, to: today)))
         }
+        // Three quick tasks on their way, or one that is just about to end.
+        if arguments.contains("-timers") {
+            data.quick = [QuickTask(name: "Turn the pizza", symbol: "fork.knife", end: now.addingTimeInterval(48), now: now.addingTimeInterval(-312)),
+                          QuickTask(name: "Call Mia back", end: now.addingTimeInterval(380), now: now.addingTimeInterval(-220)),
+                          QuickTask(name: "Take out the laundry", end: now.addingTimeInterval(1661), reminders: [10, 20], now: now.addingTimeInterval(-139))]
+        }
+        if arguments.contains("-ending") { data.quick = [QuickTask(name: "Turn the pizza", symbol: "fork.knife", end: now.addingTimeInterval(12), now: now.addingTimeInterval(-288))] }
         // Someone who plans a lot: ten folders, sixty to-dos for later.
         if arguments.contains("-busy") {
             let symbols = ["person.fill", "briefcase.fill", "suitcase.fill", "house.fill", "heart.fill", "book.fill", "car.fill", "gift.fill", "leaf.fill", "music.note"]

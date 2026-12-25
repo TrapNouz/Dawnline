@@ -248,7 +248,6 @@ extension View {
 
 /// The cooldown after a task. The usual lengths are one tap away, the others are behind the last button.
 struct CooldownChips: View {
-    @Environment(\.corners) private var corners
     @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var seconds: Int
     var note: LocalizedStringKey?
@@ -303,7 +302,16 @@ struct CooldownChips: View {
             .accessibilityIdentifier("cooldown more")
     }
 
-    private func face(_ text: String, on: Bool) -> some View {
+    private func face(_ text: String, on: Bool) -> some View { LengthFace(text: text, on: on) }
+}
+
+/// One of the lengths someone can choose from.
+struct LengthFace: View {
+    @Environment(\.corners) private var corners
+    let text: String
+    let on: Bool
+
+    var body: some View {
         Text(text)
             .font(.subheadline.weight(.semibold))
             .lineLimit(1)

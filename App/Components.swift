@@ -168,6 +168,63 @@ struct CardHeader<Detail: View, Options: View>: View {
     }
 }
 
+/// A small button on a card.
+struct CardChip: View {
+    @Environment(\.corners) private var corners
+    @Environment(\.cardGround) private var ground
+    let title: LocalizedStringKey
+    var symbol: String?
+    /// As wide as there is room, where several of them share a row.
+    var fills = false
+    /// For the last of a row, which opens the rest.
+    var isQuiet = false
+    /// The page that grows out of it.
+    var page: String?
+
+    var body: some View {
+        let shape = corners.button(height: 38)
+        HStack(spacing: 6) {
+            if let symbol { Image(systemName: symbol).font(.footnote.weight(.bold)) }
+            Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .foregroundStyle(isQuiet ? Palette.soft : Palette.tick)
+        .padding(.leading, fills ? 4 : 13)
+        .padding(.trailing, fills ? 4 : 16)
+        .frame(maxWidth: fills ? .infinity : nil, minHeight: 38)
+        .background(Palette.card(Palette.quiet, on: ground), in: CornerShape(shape))
+        .background { if let page { Color.clear.opensPage(page, radius: CGFloat(shape.radiusBehind), fill: Palette.quiet) } }
+        // As high as a finger needs.
+        .padding(.vertical, 3)
+        .contentShape(.rect)
+    }
+}
+
+/// Something to set up, with the page or the settings for it behind it.
+struct HintCard: View {
+    let title: String
+    let text: String
+    var fill = Palette.card
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Badge(symbol: "bell.fill", fill: Tint.orange.fill, ink: Tint.orange.ink)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.body.weight(.medium)).foregroundStyle(Palette.ink)
+                    Text(text).font(.subheadline).foregroundStyle(Palette.soft)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.quietInk).accessibilityHidden(true)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(14)
+            .onCard(fill)
+        }
+        .buttonStyle(.press)
+    }
+}
+
 /// Opens the options of a folder or a list.
 struct OptionsDots: View {
     var body: some View {
