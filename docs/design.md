@@ -146,6 +146,11 @@ The look that is Dawnline's own: what lies ahead is night, what is done is dayli
 - On a dark iPhone the day is softer, and once everything is done the sky is deep blue at the top, on both pages, so that the clock can be read on it. On the to-do page it becomes warm lamplight from five in the evening, so that nothing glares in a dark room.
 - Settings can switch to the classic look.
 
+## Glass
+- The app's own bars and buttons use `.onGlass(in:)`, never `.glassEffect` directly. `Core/GlassTone.swift` turns the place of the slider (-1 clear, 0 as on the iPhone, 1 dark) into the kind of glass and how much colour lies in it.
+- From a certain point on the glass is dark, and what lies on it has the colours of a dark iPhone. The greys in between are skipped, because nothing can be read well on them. A test checks the contrast for every place of the slider on every kind of ground.
+- Menus and sheets belong to iOS and follow the iPhone.
+
 ## Look
 
 - From Apple: open space, light numerals, soft sky, glass navigation, system font and SF Symbols.

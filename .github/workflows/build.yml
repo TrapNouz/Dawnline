@@ -4,7 +4,7 @@ on:
     inputs:
       version:
         description: Version (MAJOR.MINOR.PATCH)
-        default: 2.0.0
+        default: 2.1.0
         type: string
       icons_only:
         description: Only draw the app icons, to look at them

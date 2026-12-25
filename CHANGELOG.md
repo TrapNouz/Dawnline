@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.0
+
+- Glass, under Settings > Light and glass: a slider from clear to dark for the tab bar and the round buttons. The middle follows the setting of your iPhone. A small picture shows the difference while you slide.
+
 ## 2.0.0
 
 - Night turns into day, a look of Dawnline's own. What lies ahead is night, what is done is daylight, and a glowing line lies between them.
