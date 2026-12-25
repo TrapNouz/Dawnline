@@ -2330,6 +2330,17 @@ final class DawnlineUITests: XCTestCase {
         XCUIDevice.shared.press(.home)
         try await Task.sleep(for: .seconds(4))
         var lines: [String] = []
+        // iOS takes minutes to notice the actions of a new app.
+        for turn in 0..<30 {
+            do {
+                _ = try await IntentDefinitions(bundleIdentifier: "app.dawnline.ios").intents["ProbePlain"].makeIntent().run()
+                break
+            } catch {
+                guard "\(error)".contains("not present") else { break }
+                if turn == 29 { lines.append("never present") }
+                try await Task.sleep(for: .seconds(10))
+            }
+        }
         for name in ["ProbePlain", "ProbeMain", "GotUpIntent", "ProbeLong", "ProbeSlow", "FirstStepsIntent"] {
             let start = Date.now
             let run = Task { () -> String in
@@ -2355,10 +2366,17 @@ final class DawnlineUITests: XCTestCase {
         readyToBeTold()
         let other = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
         var lines: [String] = []
-        for (round, action) in ["I'm up", "Probe long", "Wait for my first steps"].enumerated() {
-            guard makeShortcut(other, action) else { lines.append("\(action): not added"); look(other, "S\(round)0 not added"); continue }
+        for (round, action) in ["Probe plain", "I'm up", "Start routine"].enumerated() {
+            var isThere = false
+            for _ in 0..<4 where !isThere { isThere = makeShortcut(other, action) }
+            guard isThere else { lines.append("\(action): not added"); look(other, "S\(round)0 not added"); continue }
             look(other, "S\(round)1 added")
-            lines.append(run(other, action, "S\(round)", outside: round > 0))
+            lines.append(run(other, action, "S\(round)", outside: false))
+            if round == 1 {
+                app.activate()
+                Thread.sleep(forTimeInterval: 3)
+                lines.append(lastHeard("S\(round)7 the page"))
+            }
         }
         words("T shortcuts", lines.joined(separator: "\n"))
         seeNotifications("S9 notifications")
@@ -2385,8 +2403,20 @@ final class DawnlineUITests: XCTestCase {
         let other = XCUIApplication(bundleIdentifier: "com.apple.shortcuts")
         var lines: [String] = []
         if makeShortcut(other, "I'm up") { lines.append(run(other, "I'm up", "W1", outside: false)) } else { look(other, "W0 not added") }
-        words("T without the app", lines.joined(separator: "\n"))
         seeNotifications("W9 notifications")
+        app.launch()
+        openSettings("Start time")
+        app.buttons["When you get up"].tap()
+        lines.append(lastHeard("W7 the page"))
+        words("T without the app", lines.joined(separator: "\n"))
+    }
+
+    /// The page says when the last signal came, so the action really ran in the app.
+    private func lastHeard(_ name: String) -> String {
+        let text = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Dawnline last heard that you were up'")).firstMatch
+        for _ in 0..<4 where !text.exists { app.swipeUp() }
+        look(app, name)
+        return text.exists ? "the app says: \(text.label)" : "the app never heard of it"
     }
 
     private func readyToBeTold() {

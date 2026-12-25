@@ -141,6 +141,7 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :NSCalendarsFullAccessUsageDescription' "$APP/Info.plist"
           run_tests() {
             xcrun simctl bootstatus "$SIMULATOR" -b
+            nohup xcrun simctl spawn "$SIMULATOR" log stream --level info --style compact --predicate '(process == "Dawnline" OR process == "Shortcuts" OR process == "linkd" OR process == "BackgroundShortcutRunner" OR eventMessage CONTAINS "app.dawnline.ios" OR eventMessage CONTAINS "GotUpIntent" OR eventMessage CONTAINS "ProbePlain" OR eventMessage CONTAINS "WAKE ") AND NOT subsystem CONTAINS "xctest" AND NOT subsystem CONTAINS[c] "accessibility"' > "$RUNNER_TEMP/phone-$1.log" 2>&1 &
             xcrun simctl status_bar "$SIMULATOR" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
             # Some tests use Apple's Reminders and Calendar for real, so the app is allowed in beforehand.
             xcrun simctl install "$SIMULATOR" "$APP"
@@ -163,12 +164,11 @@ jobs:
         run: python3 Tools/test_results.py save Screenshots TestResults.xcresult SecondTry.xcresult
       - name: What the phone wrote down
         if: always()
-        timeout-minutes: 8
+        timeout-minutes: 3
         run: |
           mkdir -p Screenshots
-          xcrun simctl spawn "$SIMULATOR" log show --last 45m --style compact --info --predicate 'process == "Dawnline" OR process == "linkd" OR process == "BackgroundShortcutRunner" OR process == "siriactionsd" OR (process == "runningboardd" AND eventMessage CONTAINS "app.dawnline.ios") OR subsystem CONTAINS "appintents" OR (process == "dasd" AND eventMessage CONTAINS[c] "dawnline") OR eventMessage CONTAINS "ContinuedProcessing" OR eventMessage CONTAINS "WAKE "' > phone.log 2>&1 || true
-          wc phone.log
-          gzip -c phone.log > Screenshots/phone.log.gz
+          wc "$RUNNER_TEMP"/phone-*.log
+          cat "$RUNNER_TEMP"/phone-*.log | gzip -c > Screenshots/phone.log.gz
       - uses: actions/upload-artifact@v4
         if: always()
         with:
