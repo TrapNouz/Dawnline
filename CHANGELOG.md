@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.0
+
+- Dynamic Island and Lock Screen: leave the app in the middle of your routine, and the task with its time stays at the top of the screen. Hold it, or look at your Lock Screen, for the whole card with Done and Pause. They work without opening Dawnline.
+- It goes on by itself. Every task has a ring that fills when it is its turn, even if you don't touch your iPhone for the whole routine.
+- Quick tasks and the time you track show there too, with their own buttons.
+- Tasks left today, if you like: how many of today's tasks are still open, whenever nothing runs. Switch it on under Settings > Dynamic Island.
+
 ## 2.6.0
 
 - Track my time: find out how long a task really takes. Tap Track time beside Edit, slide to a task and start. Do it, tap Done, and Dawnline asks if your routine should use exactly that time.
