@@ -6,6 +6,7 @@ extension SoundSign {
     var promise: LocalizedStringKey {
         switch self {
         case .water: "Done by itself when the water stops"
+        case .teeth: "Done by itself when you stop brushing"
         case .vacuum: "Done by itself when the vacuum stops"
         }
     }
@@ -16,6 +17,9 @@ extension SoundSign {
         case (.water, .listening): "Listening for water"
         case (.water, .hearing): "Water is running"
         case (.water, _): "Water is off"
+        case (.teeth, .listening): "Listening for brushing"
+        case (.teeth, .hearing): "You're brushing"
+        case (.teeth, _): "You stopped brushing"
         case (.vacuum, .listening): "Listening for the vacuum"
         case (.vacuum, .hearing): "Vacuum is running"
         case (.vacuum, _): "Vacuum is off"

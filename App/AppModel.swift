@@ -945,7 +945,7 @@ final class AppModel {
         if run?.toHear != nil, Microphone.isUnasked, UIApplication.shared.applicationState == .active { Task { await askForMicrophone() } }
         let wanted = TestSupport.isOn || Microphone.isAllowed ? run?.toHear : nil, before = handsFree, wasOpen = ear != nil
         if wanted?.task.id != handsFree?.task || wanted?.task.soundSign != handsFree?.sign {
-            handsFree = wanted.flatMap { HandsFree($0.task, isNow: $0.isNow, pace: TestSupport.isOn ? SampleEar.pace : .usual) }
+            handsFree = wanted.flatMap { HandsFree($0.task, isNow: $0.isNow, pace: TestSupport.isOn ? SampleEar.pace : nil) }
         } else if wanted?.isNow == true {
             handsFree?.begin()
         }
@@ -954,7 +954,7 @@ final class AppModel {
         guard handsFree != before || listens != wasOpen else { return }
         if listens, !wasOpen {
             handsFree?.goOn()
-            let report: @MainActor @Sendable ([String: Double]) -> Void = { [weak self] in self?.hear($0) }
+            let report: @MainActor @Sendable (Sounds) -> Void = { [weak self] in self?.hear($0) }
             ear = TestSupport.isOn ? SampleEar(after: wanted?.isNow == false ? run?.remaining(at: .now) ?? 0 : 0, report: report) : Microphone(report: report)
             ear?.start()
         } else if !listens {
@@ -972,12 +972,12 @@ final class AppModel {
         return if ear != nil, let handsFree { .ready(handsFree.task) } else { .asleep }
     }
 
-    private func hear(_ sounds: [String: Double]) {
+    private func hear(_ sounds: Sounds) {
         // With the screen off, nobody else moves the routine on.
         tick()
         // A last report can still be on its way when nobody listens any more.
         guard ear != nil, var sound = handsFree else { return }
-        let isDone = sound.hear(sound.sign.isHeard(in: sounds), at: .now)
+        let isDone = sound.hear(sounds, at: .now)
         handsFree = sound
         let new = Heard(sign: sound.sign, stage: sound.stage)
         if new != heard { withAnimation(.smooth(duration: 0.4)) { heard = new } }
@@ -993,7 +993,7 @@ final class AppModel {
         }
     }
 
-    /// Someone is not done yet, although it is quiet.
+    /// Someone is not done yet, although nothing is heard.
     func notYet() {
         handsFree?.notYet()
         if let handsFree { heard = Heard(sign: handsFree.sign, stage: handsFree.stage) }

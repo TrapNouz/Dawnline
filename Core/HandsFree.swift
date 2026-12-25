@@ -1,14 +1,26 @@
 import Foundation
 
+/// What the microphone heard in the last second or two.
+public struct Sounds: Equatable, Sendable {
+    /// How sure iOS is of each name it knows, from 0 to 1.
+    public var names: [String: Double]
+    /// In decibels. 0 is the loudest there is.
+    public var loudness: Double
+
+    public init(names: [String: Double], loudness: Double) { (self.names, self.loudness) = (names, loudness) }
+    var hasMusic: Bool { names["music", default: 0] >= 0.5 }
+}
+
 /// What gives away that someone is doing a task: the sound it makes.
-/// Only sounds that iOS really knows. Tried with public recordings, it hears water and a vacuum cleaner well, but takes brushing teeth for a saw or a dog.
+/// Only sounds that iOS really knows. The levels come from 2000 public recordings of everyday sounds, see `docs/design.md`.
 public enum SoundSign: String, CaseIterable, Sendable {
-    case water, vacuum
+    case water, teeth, vacuum
 
     /// By the icon of the task, so that it works in every language. Nil for one that can't be heard.
     public static func of(_ symbol: String) -> SoundSign? {
         switch symbol {
         case "shower.fill", "shower.handheld.fill", "shower.sidejet.fill", "bathtub.fill", "sink.fill", "dishwasher.fill": .water
+        case "mouth.fill": .teeth
         case "robotic.vacuum.fill": .vacuum
         default: nil
         }
@@ -18,6 +30,7 @@ public enum SoundSign: String, CaseIterable, Sendable {
     var name: String {
         switch self {
         case .water: "the water"
+        case .teeth: "your toothbrush"
         case .vacuum: "the vacuum"
         }
     }
@@ -27,15 +40,34 @@ public enum SoundSign: String, CaseIterable, Sendable {
         switch self {
         case .water: ["water", "water_tap_faucet", "bathtub_filling_washing", "sink_filling_washing", "rain", "raindrop", "waterfall", "stream_burbling",
                       "liquid_spraying", "liquid_splashing", "liquid_pouring", "liquid_dripping", "liquid_filling_container", "liquid_trickle_dribble"]
+        case .teeth: ["toothbrush"]
         case .vacuum: ["vacuum_cleaner"]
         }
     }
 
-    /// How sure iOS has to be, from 0 to 1. Its guesses for noise and silence stay below 0.2.
-    static let least = 0.3
+    /// How sure iOS has to be. It hardly ever takes anything else in a home for a toothbrush or a vacuum cleaner, so a small guess is enough.
+    /// Its guesses about water in a quiet room stay below 0.3.
+    fileprivate var least: Double {
+        switch self {
+        case .water: 0.3
+        case .teeth: 0.07
+        case .vacuum: 0.05
+        }
+    }
+    /// Music covers the water, but on its own it never sounds like it.
+    fileprivate var leastWithMusic: Double { self == .water ? 0.12 : least }
+    /// From here on it can't be a fan or the wind.
+    fileprivate var certain: Double { self == .water ? 0.5 : least }
 
-    /// `sounds` is how sure iOS is of each name it knows.
-    public func isHeard(in sounds: [String: Double]) -> Bool { names.contains { sounds[$0] ?? 0 >= Self.least } }
+    fileprivate func level(in sounds: Sounds) -> Double { names.lazy.map { sounds.names[$0] ?? 0 }.max() ?? 0 }
+
+    var pace: HandsFree.Pace {
+        switch self {
+        case .water, .vacuum: .init(least: 30, pause: 45, warning: 15)
+        // It only takes two minutes in all.
+        case .teeth: .init(least: 20, pause: 20, warning: 10)
+        }
+    }
 }
 
 /// Follows a task by its sound, and finds out when it is done. Plain values, so that a whole shower can be played in a test.
@@ -63,7 +95,6 @@ public struct HandsFree: Equatable, Sendable {
         public var warning: Double
 
         public init(least: Double, pause: Double, warning: Double) { (self.least, self.pause, self.warning) = (least, pause, warning) }
-        public static let usual = Pace(least: 30, pause: 45, warning: 15)
     }
 
     public let task: UUID
@@ -71,6 +102,10 @@ public struct HandsFree: Equatable, Sendable {
     public private(set) var stage: Stage
     /// How long it was heard in all.
     public private(set) var heard = 0.0
+    /// How loud it was while there was no doubt.
+    private var usual: Double?
+    /// A fan that runs on after the shower is at least this much softer.
+    private static let softer = 10.0
     /// Reports come about once a second. After more than this, in seconds, nobody was listening.
     private static let longestGap = 5.0
     private var pace: Pace
@@ -79,11 +114,15 @@ public struct HandsFree: Equatable, Sendable {
     private var last: Date?
 
     /// Nil when the task is not hands-free, or can't be heard.
-    public init?(_ task: RoutineTask, isNow: Bool = true, pace: Pace = .usual) {
+    public init?(_ task: RoutineTask, isNow: Bool = true, pace: Pace? = nil) {
         guard let sign = task.soundSign else { return nil }
-        self.task = task.id
+        self.init(sign: sign, for: task.id, isNow: isNow, pace: pace)
+    }
+
+    init(sign: SoundSign, for task: UUID = UUID(), isNow: Bool = true, pace: Pace? = nil) {
+        self.task = task
         self.sign = sign
-        self.pace = pace
+        self.pace = pace ?? sign.pace
         stage = isNow ? .listening : .waiting
     }
 
@@ -92,15 +131,25 @@ public struct HandsFree: Equatable, Sendable {
         if stage == .waiting { stage = .listening }
     }
 
+    private mutating func isThere(in sounds: Sounds) -> Bool {
+        let level = sign.level(in: sounds)
+        if sounds.hasMusic { return level >= sign.leastWithMusic }
+        if level >= sign.certain {
+            usual = usual.map { $0 + (sounds.loudness - $0) * 0.1 } ?? sounds.loudness
+            return true
+        }
+        return level >= sign.least && usual.map { sounds.loudness > $0 - Self.softer } ?? true
+    }
+
     /// Takes in what was heard a moment ago, about once a second. Returns true when the task is done.
-    public mutating func hear(_ isThere: Bool, at now: Date) -> Bool {
+    public mutating func hear(_ sounds: Sounds, at now: Date) -> Bool {
         // During a phone call nothing is heard. That is no sound and no silence.
         let gap = last.map { max(0, now.timeIntervalSince($0)) } ?? 0, passed = min(2, gap)
         if gap > Self.longestGap { goOn() }
         last = now
         guard stage != .waiting else { return false }
         // A single slip of the ear changes nothing.
-        recent = (recent + [isThere]).suffix(4)
+        recent = (recent + [isThere(in: sounds)]).suffix(4)
         if recent.filter({ $0 }).count >= 2 {
             heard += passed
             silence = 0

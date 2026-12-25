@@ -130,19 +130,11 @@ jobs:
       - name: Compile the app and its tests
         run: |
           # Optimised like the app people get, so the films show how smooth it really is. The simulator starts up in the background meanwhile.
+          # Signed by the Mac itself: without that, the Shortcuts app of the simulator does not know the app's actions.
           xcrun simctl boot "$SIMULATOR"
           xcodebuild build-for-testing -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
-            -derivedDataPath TestBuild CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O
-      - name: Fetch the sounds
-        run: |
-          mkdir -p "$RUNNER_TEMP/sounds" && cd "$RUNNER_TEMP/sounds"
-          curl -sL --retry 3 https://github.com/karolpiczak/ESC-50/archive/refs/heads/master.zip -o all.zip
-          unzip -q -j all.zip '*/audio/*.wav' '*/meta/esc50.csv' && rm all.zip
-          for n in $(seq 1 16); do curl -s --retry 3 "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-$n.mp3" -o "song$n.mp3" & done; wait
-          ls | wc -l; du -sh .
+            -derivedDataPath TestBuild CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- SWIFT_OPTIMIZATION_LEVEL=-O
       - name: Run the app tests
-        env:
-          TEST_RUNNER_SOUNDS: ${{ runner.temp }}/sounds
         run: |
           APP=TestBuild/Build/Products/Debug-iphonesimulator/Dawnline.app
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons' "$APP/Info.plist"
@@ -156,7 +148,7 @@ jobs:
             xcrun simctl privacy "$SIMULATOR" grant reminders app.dawnline.ios
             xcrun simctl privacy "$SIMULATOR" grant calendar app.dawnline.ios
             xcodebuild test-without-building -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
-              -derivedDataPath TestBuild -parallel-testing-enabled NO -resultBundlePath "$1" CODE_SIGNING_ALLOWED=NO $(cat "$2")
+              -derivedDataPath TestBuild -parallel-testing-enabled NO -resultBundlePath "$1" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- $(cat "$2")
           }
           run_tests TestResults.xcresult "$RUNNER_TEMP/chosen.txt" && exit 0
           # A Mac that is short of memory can trip a test. Up to three failed ones get a second try, with the simulator started anew and the app as new.
@@ -170,9 +162,6 @@ jobs:
       - name: Export the screenshots
         if: always()
         run: python3 Tools/test_results.py save Screenshots TestResults.xcresult SecondTry.xcresult
-      - name: Keep the numbers
-        if: always()
-        run: mkdir -p Screenshots && gzip -c "$RUNNER_TEMP/sounds/table.txt" > Screenshots/table.txt.gz
       - uses: actions/upload-artifact@v4
         if: always()
         with:
