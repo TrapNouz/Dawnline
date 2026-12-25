@@ -1104,20 +1104,25 @@ final class DawnlineUITests: XCTestCase {
     func testNotYetKeepsTheTaskGoing() {
         launch("-handsFree")
         app.buttons["start"].tap()
-        let notYet = app.buttons["notYet"]
+        let notYet = app.buttons["notYet"], pause = app.buttons["Pause"]
+        XCTAssertTrue(notYet.waitForExistence(timeout: 40))
+        // Paused in the last seconds. While it is paused, nobody listens.
+        pause.tap()
+        XCTAssertTrue(app.buttons["resume"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["ear"].firstMatch.exists)
+        Thread.sleep(forTimeInterval: 8)
+        app.buttons["resume"].tap()
+        XCTAssertTrue(ear("Water is off").waitForExistence(timeout: 5), "whoever comes back is not done yet")
+        XCTAssertFalse(notYet.exists)
+        // The water comes back, and goes off again.
+        XCTAssertTrue(ear("Water is running").waitForExistence(timeout: 10))
         XCTAssertTrue(notYet.waitForExistence(timeout: 40))
         shot("W4 it is quiet by day")
         notYet.tap()
         XCTAssertTrue(ear("Water is off").waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 5)
         XCTAssertTrue(app.buttons["done"].exists, "it goes on")
-        // While it is paused, nobody listens.
-        app.buttons["Pause"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["ear"].firstMatch.waitForNonExistence(timeout: 5))
-        app.buttons["resume"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["ear"].firstMatch.waitForExistence(timeout: 5))
-        // The water from before the pause still counts, so it ends without any more of it. In the tests more comes, and then the quiet.
-        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 45))
+        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 45), "and still ends by itself")
     }
 
     /// Only a task that can be heard has the switch, and it is off at first.

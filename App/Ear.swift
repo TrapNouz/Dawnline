@@ -118,7 +118,7 @@ nonisolated final class Microphone: NSObject, Ear, SNResultsObserving, @unchecke
 /// For the screen tests: three seconds of nothing, nine seconds of water, and then quiet.
 @MainActor
 final class SampleEar: Ear {
-    static let pace = HandsFree.Pace(least: 4, pause: 4, warning: 6)
+    static let pace = HandsFree.Pace(least: 4, pause: 4, warning: 8)
     private let report: @MainActor @Sendable (Bool) -> Void
     private var shower: Task<Void, Never>?
 

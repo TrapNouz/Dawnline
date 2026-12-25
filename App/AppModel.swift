@@ -946,7 +946,7 @@ final class AppModel {
         guard isNew || listens != (ear != nil) else { return }
         ear?.stop()
         ear = nil
-        if isNew { handsFree = wanted }
+        if isNew { handsFree = wanted } else if listens { handsFree?.goOn() }
         withAnimation(.smooth(duration: 0.4)) { heard = listens ? handsFree.map { Heard(sign: $0.sign, stage: $0.stage) } : nil }
         guard listens, let handsFree else { return }
         let report: @MainActor @Sendable (Bool) -> Void = { [weak self] in self?.hear($0) }

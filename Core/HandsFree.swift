@@ -61,6 +61,8 @@ public struct HandsFree: Equatable, Sendable {
     public private(set) var stage = Stage.listening
     /// How long it was heard in all.
     public private(set) var heard = 0.0
+    /// Reports come about once a second. After more than this, in seconds, nobody was listening.
+    private static let longestGap = 5.0
     private var pace: Pace
     private var silence = 0.0
     private var recent: [Bool] = []
@@ -76,8 +78,9 @@ public struct HandsFree: Equatable, Sendable {
 
     /// Takes in what was heard a moment ago, about once a second. Returns true when the task is done.
     public mutating func hear(_ isThere: Bool, at now: Date) -> Bool {
-        // After a phone call the time in between does not count, neither as sound nor as silence.
-        let passed = last.map { min(2, max(0, now.timeIntervalSince($0))) } ?? 0
+        // During a phone call nothing is heard. That is no sound and no silence.
+        let gap = last.map { max(0, now.timeIntervalSince($0)) } ?? 0, passed = min(2, gap)
+        if gap > Self.longestGap { goOn() }
         last = now
         // A single slip of the ear changes nothing.
         recent = (recent + [isThere]).suffix(4)
@@ -97,6 +100,12 @@ public struct HandsFree: Equatable, Sendable {
         // The time to say no is named once, and then stays as it is.
         if left > pace.warning { stage = .off } else if case .ending = stage {} else { stage = .ending(at: now.addingTimeInterval(left)) }
         return false
+    }
+
+    /// After a pause of the routine, or a phone call. Whoever comes back is not done yet, however quiet it was before.
+    public mutating func goOn() {
+        silence = 0
+        if case .ending = stage { stage = .off }
     }
 
     /// Someone says that they are not done. It waits twice as long from now on.

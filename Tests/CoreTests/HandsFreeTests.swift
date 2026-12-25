@@ -25,6 +25,12 @@ import Testing
         return (nil, stages)
     }
 
+    /// Nothing but quiet from a time on. Returns after how many seconds the task was done.
+    private func quiet(from time: Double, in ear: inout HandsFree) -> Double? {
+        for step in 0..<600 where ear.hear(false, at: start.addingTimeInterval(time + Double(step) * 0.75)) { return Double(step) * 0.75 }
+        return nil
+    }
+
     private func name(_ stage: HandsFree.Stage) -> String {
         switch stage {
         case .listening: "listening"
@@ -75,13 +81,28 @@ import Testing
         #expect(before.done == nil && name(ear.stage) == "ending")
         ear.notYet()
         #expect(ear.stage == .off)
-        var time = 200.0, done: Double?
-        while done == nil, time < 600 {
-            if ear.hear(false, at: start.addingTimeInterval(time)) { done = time }
-            time += 0.75
-        }
-        let end = try #require(done)
-        #expect(abs(end - 200 - 105) < 4, "twice the quiet, and the warning again: \(end - 200)")
+        let done = try #require(quiet(from: 171, in: &ear))
+        #expect(abs(done - 105) < 4, "twice the quiet, and the warning again: \(done)")
+    }
+
+    /// Someone pauses the routine while it says that the task is done in a moment, and comes back later. They want to go on, so nothing ends right away.
+    @Test func aPauseStartsTheQuietAnew() throws {
+        var ear = try #require(HandsFree(task()))
+        #expect(play([(true, 120), (false, 50)], in: &ear).done == nil && name(ear.stage) == "ending")
+        ear.goOn()
+        #expect(ear.stage == .off, "the time it named is over by now")
+        let done = try #require(quiet(from: 900, in: &ear))
+        #expect(abs(done - 60) < 4, "the quiet and the warning, both from the start: \(done)")
+    }
+
+    /// The water that ran before still counts after it, and it is not said to be off while it runs.
+    @Test func aPauseForgetsNothingElse() throws {
+        var ear = try #require(HandsFree(task()))
+        #expect(play([(true, 120)], in: &ear).done == nil)
+        ear.goOn()
+        #expect(ear.stage == .hearing)
+        #expect(ear.hear(true, at: start.addingTimeInterval(900)) == false && ear.stage == .hearing)
+        #expect(quiet(from: 901, in: &ear) != nil)
     }
 
     /// While the phone rings, iOS takes the microphone away. That is no silence.
@@ -92,6 +113,11 @@ import Testing
         let isDone = ear.hear(false, at: start.addingTimeInterval(900))
         #expect(!isDone, "a call of twelve minutes")
         #expect(ear.stage == .off)
+        // It came in the middle of the warning.
+        var other = try #require(HandsFree(task()))
+        #expect(play([(true, 120), (false, 50)], in: &other).done == nil && name(other.stage) == "ending")
+        let done = try #require(quiet(from: 900, in: &other))
+        #expect(abs(done - 60) < 4, "after the call the quiet starts anew: \(done)")
     }
 
     @Test func onlyWhatCanBeHeard() {
