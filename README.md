@@ -21,6 +21,7 @@ An iPhone app that walks you through your morning one task at a time, with a to-
 - **Start time:** a notification when your routine starts, repeated every 2 minutes until you open the app if you want that. The routine begins when you open it.
 - **Hands-free:** a shower ends by itself when the water stops, brushing your teeth when you put the toothbrush away. Dawnline hears it, on your iPhone only. Off until you switch it on for a task.
 - **You're up:** a notification as soon as you are out of bed, from your first steps, your alarm, waking up or your charger. Off until you set it up.
+- **Themes:** Original, Horizon with a sun that crosses the sky, and Ink, only in black and white, in which the time of a task fills the screen.
 - **App icons:** the sun behind a line of frosted glass, and nineteen others to choose from.
 - **Corners:** six styles for every card, row and button, from smooth like the iPhone to cut.
 

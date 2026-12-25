@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.0.0
+
+- Themes: choose the look of the whole app under Settings > Theme. Three small phones show how each one moves, and a drop spreads over your screen when you pick one.
+- Ink, a new theme in black and white. No cards and no colours, only thin lines, a lot of room and one large number. While a task runs, white rises from the bottom like ink, and every word turns over right where the edge crosses it. Done fills the screen in one go, and the cooldown drains it again.
+- In Ink the line under a quick task is its timer, a pen crosses out what is done, and a dot hops from tab to tab. The Dynamic Island is black and white too.
+- The look you know is called Original now, and "Classic" is called Horizon.
+
 ## 2.7.0
 
 - Dynamic Island and Lock Screen: leave the app in the middle of your routine, and the task with its time stays at the top of the screen. Hold it, or look at your Lock Screen, for the whole card with Done and Pause. They work without opening Dawnline, and while your iPhone is locked as soon as Face ID has recognized you.

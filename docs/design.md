@@ -27,6 +27,16 @@ Get moving in the morning without having to decide what comes next.
 **Water** is a kind of routine task: bottle size, daily goal, and a drop to tap for each bottle.
 Bottles can also be added outside the routine, from the start screen.
 
+**Themes**
+
+- A theme changes the whole app: its colours, how things are drawn, and how they move. `Look` is saved with the data ("dawn", "classic", "ink"), and `Appearance` knows which one is on. All colours come from `Palette`, which asks there, so a page never asks for a theme only to get a colour.
+- Original: what lies ahead is night, what is done is day. Horizon: the sun crosses the sky. Ink: only black and white.
+- On the Theme page each one goes round by itself in a small picture (`ThemeRound`). It shows a running task, because that is where they differ most.
+- Ink has one idea: time is ink. A task fills the screen with its time, "Done" fills it in one go, the cooldown drains it (`InkMotion`, tested picture by picture: nothing ever jumps). Everything on the page is there twice, above the ink and in it, each cut off at the surface. Taps go to the one that can be seen.
+- The ink stops at a brim right below the clock of the iPhone, which stays readable.
+- No cards in Ink: a line between rows, a thin outline around what stands alone. Symbols are outlines (`InkSymbol`). What was a coloured badge is only the symbol.
+- With very large text the running page scrolls, as in the other themes, and with "Reduce Motion" only the time moves the ink.
+
 **Dynamic Island and Lock Screen**
 
 - One Live Activity, one thing at a time: the routine first, then a tracked time, then the quick task that ends first. The number of open tasks only when nothing runs, and only for those who switched it on.
@@ -212,9 +222,9 @@ The look that is Dawnline's own: what lies ahead is night, what is done is dayli
 - It begins at night with the line low. With every page the line climbs, and at the end the day takes the whole screen before the app is there.
 
 **Limits**
-- Very large text keeps the classic look, because those pages have to scroll. With Reduce Motion the line stands where it belongs and nothing flies.
+- Very large text looks like Horizon, because those pages have to scroll. With Reduce Motion the line stands where it belongs and nothing flies.
 - On a dark iPhone the day is softer, and once everything is done the sky is deep blue at the top, on both pages, so that the clock can be read on it. On the to-do page it becomes warm lamplight from five in the evening, so that nothing glares in a dark room.
-- Settings can switch to the classic look.
+- Settings > Theme switches to another look.
 
 ## Glass
 - The app's own bars and buttons use `.onGlass(in:)`, never `.glassEffect` directly. `Core/GlassTone.swift` turns the place of the slider (-1 clear, 0 as on the iPhone, 1 dark) into the kind of glass and how much colour lies in it.
