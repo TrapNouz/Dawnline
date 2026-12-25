@@ -8,7 +8,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PlainForm {
                 NotificationsOff()
                 Section {
                     row("Start time", "When you begin", "bell.fill", .orange, value: Text(model.data.morning.reminds ? model.timeText(startMinutes) : "Off")) { StartTimePage() }
@@ -113,7 +113,7 @@ struct StartTimePage: View {
     }
 
     var body: some View {
-        Form {
+        PlainForm {
             Section {
                 Toggle("Start time", isOn: reminds.animation(.smooth)).accessibilityIdentifier("startTime")
                 if model.data.morning.reminds {
@@ -152,7 +152,7 @@ private struct RoutineSettings: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Form {
+        PlainForm {
             Section {
                 CooldownPicker()
                 Toggle("Remind me when paused", isOn: model.setting(\.running.remindsWhenPaused)).accessibilityIdentifier("remindsWhenPaused")
@@ -185,7 +185,7 @@ private struct LivePage: View {
     @State private var isBlocked = false
 
     var body: some View {
-        Form {
+        PlainForm {
             if isBlocked {
                 Section {
                     Button("Turn on Live Activities") {
@@ -216,7 +216,7 @@ private struct ConnectionsPage: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Form {
+        PlainForm {
             Section {
                 NavigationLink { CalendarPage().closesSettings() } label: {
                     LabeledContent("Calendar", value: model.eventsBlocked ? "Needs attention" : model.data.events.isOn || model.data.events.addsTasks ? "On" : "Off")
@@ -236,7 +236,7 @@ private struct ConnectionsPage: View {
 private struct AboutPage: View {
 
     var body: some View {
-        Form {
+        PlainForm {
             Section {
                 LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
             } footer: {
@@ -257,7 +257,7 @@ struct ShortcutGuide: View {
     }
 
     var body: some View {
-        Form {
+        PlainForm {
             Section {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in GuideStep(number: index + 1, text: step) }
             } footer: {

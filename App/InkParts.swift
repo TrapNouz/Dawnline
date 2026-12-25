@@ -84,3 +84,25 @@ struct InkComet: View {
         context.stroke(Path(ellipseIn: CGRect(x: head.x - ring, y: head.y - ring, width: ring * 2, height: ring * 2)), with: .color(ink.opacity(0.4)), lineWidth: 0.8 * scale)
     }
 }
+
+/// The settings lists of iOS, in the theme that is on. In Ink their rows lie on the page itself, with nothing but lines between them.
+struct PlainForm<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View { Form { Group { content }.modifier(PlainRows()) }.modifier(PlainPage()) }
+}
+
+/// The same for a list whose rows can be moved or swiped away.
+struct PlainList<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View { List { Group { content }.modifier(PlainRows()) }.modifier(PlainPage()) }
+}
+
+private struct PlainRows: ViewModifier {
+    func body(content: Content) -> some View { if Appearance.shared.isInk { content.listRowBackground(Palette.page).listRowSeparatorTint(Palette.hairline) } else { content } }
+}
+
+private struct PlainPage: ViewModifier {
+    func body(content: Content) -> some View { if Appearance.shared.isInk { content.scrollContentBackground(.hidden).background(Palette.page.ignoresSafeArea()) } else { content } }
+}

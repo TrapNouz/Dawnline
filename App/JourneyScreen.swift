@@ -332,7 +332,7 @@ struct XPPage: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PlainForm {
                 Section {
                     row(.tasks, "Routine tasks", "2 XP a minute, 10 at most", "sunrise.fill", .orange)
                     row(.routine, "Whole routine", "3 or more tasks, all done", "checkmark", .green)

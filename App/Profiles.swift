@@ -41,7 +41,7 @@ struct ProfileList: View {
 
     var body: some View {
         let planned = model.data.plannedDays(calendar: model.calendar)
-        List {
+        PlainList {
             Section {
                 ForEach(model.data.allProfiles) { profile in
                     Button { editing = profile } label: { row(profile) }
@@ -256,7 +256,7 @@ struct DayPlanner: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PlainForm {
                 Section {
                     DatePicker("Date", selection: $day, in: model.calendar.startOfDay(for: .now)..., displayedComponents: .date).datePickerStyle(.graphical)
                 }

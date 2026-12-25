@@ -254,7 +254,7 @@ struct CalendarPage: View {
     @State private var calendars: [CalendarInfo] = []
 
     var body: some View {
-        Form {
+        PlainForm {
             Section {
                 WaitingToggle("Show today's events", isOn: model.data.events.isOn) { await model.setEvents(on: $0) }
                     .accessibilityIdentifier("showEvents")

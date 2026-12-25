@@ -239,7 +239,7 @@ struct BinPage: View {
     }
 
     var body: some View {
-        List {
+        PlainList {
             Section {
                 if model.data.bin.isEmpty {
                     ContentUnavailableView {
