@@ -132,7 +132,7 @@ jobs:
           # Optimised like the app people get, so the films show how smooth it really is. The simulator starts up in the background meanwhile.
           xcrun simctl boot "$SIMULATOR"
           xcodebuild build-for-testing -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
-            -derivedDataPath TestBuild CODE_SIGNING_ALLOWED=NO SWIFT_OPTIMIZATION_LEVEL=-O
+            -derivedDataPath TestBuild CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- SWIFT_OPTIMIZATION_LEVEL=-O
       - name: Run the app tests
         run: |
           APP=TestBuild/Build/Products/Debug-iphonesimulator/Dawnline.app
@@ -147,7 +147,7 @@ jobs:
             xcrun simctl privacy "$SIMULATOR" grant reminders app.dawnline.ios
             xcrun simctl privacy "$SIMULATOR" grant calendar app.dawnline.ios
             xcodebuild test-without-building -project Dawnline.xcodeproj -scheme Dawnline -destination "platform=iOS Simulator,id=$SIMULATOR" \
-              -derivedDataPath TestBuild -parallel-testing-enabled NO -resultBundlePath "$1" CODE_SIGNING_ALLOWED=NO $(cat "$2")
+              -derivedDataPath TestBuild -parallel-testing-enabled NO -resultBundlePath "$1" CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- $(cat "$2")
           }
           run_tests TestResults.xcresult "$RUNNER_TEMP/chosen.txt" && exit 0
           # A Mac that is short of memory can trip a test. Up to three failed ones get a second try, with the simulator started anew and the app as new.
