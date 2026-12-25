@@ -208,6 +208,19 @@ import Testing
         #expect(data.heardNotice(for: last, at: start.addingTimeInterval(400))?.body == "That was the last task.")
     }
 
+    /// The switch is part of someone's own routine. Someone else's pack never opens the microphone.
+    @Test func copiesKeepItAndPacksDoNot() throws {
+        var data = AppData(tasks: [task()])
+        let holiday = RoutineProfile(name: "Holiday", symbol: "sun.max.fill")
+        data.save(holiday)
+        data.copyTasks(from: RoutineProfile.mainID, to: holiday.id)
+        #expect(data.tasks(in: holiday.id).map(\.isHandsFree) == [true])
+        let pack = try #require(data.pack(OwnPack(name: "Mine", profiles: [RoutineProfile.mainID])))
+        #expect(pack.routines.flatMap(\.tasks).allSatisfy { !$0.isHandsFree })
+        data.add(pack, routines: [0], to: .newProfiles(withTimes: false))
+        #expect(data.tasks.map(\.isHandsFree) == [true, true, false])
+    }
+
     @Test func itIsKeptAndOldFilesStillOpen() throws {
         let saved = try JSONEncoder().encode(task()), plain = try JSONEncoder().encode(task(isHandsFree: false))
         #expect(try JSONDecoder().decode(RoutineTask.self, from: saved).isHandsFree)

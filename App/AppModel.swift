@@ -928,15 +928,21 @@ final class AppModel {
     @ObservationIgnored private var handsFree: HandsFree?
     @ObservationIgnored private var ear: (any Ear)?
 
+    @ObservationIgnored private var asksForMicrophone = false
+
     func askForMicrophone() async {
-        guard !TestSupport.isOn else { return }
+        guard !TestSupport.isOn, !asksForMicrophone else { return }
+        asksForMicrophone = true
         let isAllowed = await Microphone.ask()
+        asksForMicrophone = false
         withAnimation(.smooth) { isDeaf = !isAllowed }
         followSound()
     }
 
     /// Listens while a task runs that someone made hands-free, and in the cooldown right before it. Not a moment longer.
     private func followSound() {
+        // The switch can come along to a new iPhone from a backup. What was allowed on the old one does not.
+        if run?.toHear != nil, Microphone.isUnasked, UIApplication.shared.applicationState == .active { Task { await askForMicrophone() } }
         let wanted = TestSupport.isOn || Microphone.isAllowed ? run?.toHear : nil, before = handsFree, wasOpen = ear != nil
         if wanted?.task.id != handsFree?.task || wanted?.task.soundSign != handsFree?.sign {
             handsFree = wanted.flatMap { HandsFree($0.task, isNow: $0.isNow, pace: TestSupport.isOn ? SampleEar.pace : .usual) }

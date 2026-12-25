@@ -336,7 +336,7 @@ public enum AccessibilityAdjustmentDirection { case increment, decrement }
 public enum VerticalEdge { case top, bottom }; public enum SafeAreaKind { case all, keyboard, container }; public struct RepeatBehavior { public static let enabled = Self() }; public enum SubmitLabel { case done, next, search }
 extension Text { public enum Case { case uppercase, lowercase } }
 extension EdgeInsets { public init(top: CGFloat, leading: CGFloat, bottom: CGFloat, trailing: CGFloat) { self.init(top: top, bottom: bottom) } }
-@MainActor public class UIApplication { public static let shared = UIApplication(); public var alternateIconName: String? { nil }; public func setAlternateIconName(_ s: String?) async throws {}; public static let openNotificationSettingsURLString = ""; public static let openSettingsURLString = ""; public var isProtectedDataAvailable: Bool { true }
+@MainActor public class UIApplication { public enum State { case active, inactive, background }; public var applicationState: State { .active }; public static let shared = UIApplication(); public var alternateIconName: String? { nil }; public func setAlternateIconName(_ s: String?) async throws {}; public static let openNotificationSettingsURLString = ""; public static let openSettingsURLString = ""; public var isProtectedDataAvailable: Bool { true }
     public func beginBackgroundTask(expirationHandler: (() -> Void)? = nil) -> UIBackgroundTaskIdentifier { .invalid }; public func endBackgroundTask(_ i: UIBackgroundTaskIdentifier) {} }
 public struct UIBackgroundTaskIdentifier: Equatable, Sendable { public static let invalid = Self() }
 public class UITraitCollection { public enum S { case dark, light }; public var userInterfaceStyle: S { .light } }

@@ -22,6 +22,8 @@ nonisolated final class Microphone: NSObject, Ear, SNResultsObserving, @unchecke
 
     static var isAllowed: Bool { AVAudioApplication.shared.recordPermission == .granted }
     static var isBlocked: Bool { AVAudioApplication.shared.recordPermission == .denied }
+    /// Nobody was asked yet.
+    static var isUnasked: Bool { AVAudioApplication.shared.recordPermission == .undetermined }
     /// Asks once; later calls return the earlier answer without showing anything.
     static func ask() async -> Bool { await AVAudioApplication.requestRecordPermission() }
 
