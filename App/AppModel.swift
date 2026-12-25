@@ -520,6 +520,9 @@ final class AppModel {
         }
     }
 
+    /// Puts a to-do or a list into a folder, or takes it out of all of them.
+    func move(_ id: UUID, to folder: UUID?) { withAnimation(.smooth(duration: 0.45)) { change { $0.move(id, to: folder) } } }
+
     /// Puts a to-do or a list in the bin, where it can be brought back.
     func throwAway(_ id: UUID) {
         let start = trash.rows[id]

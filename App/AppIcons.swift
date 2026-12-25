@@ -1,27 +1,39 @@
 import SwiftUI
 import DawnlineCore
 
-/// The icons drawn by Tools/make_icons.py. The first one is the app's own.
+/// The icons drawn by Tools/make_glass_icons.py and Tools/make_icons.py. The first one is the app's own.
 enum AppIcon: String, CaseIterable, Identifiable {
+    case dawn, white, steps
     case dark, light, automatic, glass
     case sunTimer, dSwitch, dawnLines, newPage, halfSun, letterD, oneLine, firstLight, done, comet, reflection, sunrise, dawnCrystal
 
-    /// The looks of the app's own icon, and the ones behind "Show more icons".
-    static let main: [AppIcon] = [.dark, .light, .automatic, .glass]
+    /// The icons of liquid glass, and the ones behind "Show more icons".
+    static let main: [AppIcon] = [.dawn, .white, .steps]
     static let more = allCases.filter { !main.contains($0) }
 
     var id: Self { self }
     private var name: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
     /// The name iOS knows it by. Nil is the app's own icon.
-    var alternateName: String? { self == .dark ? nil : "AppIcon" + name }
+    var alternateName: String? {
+        switch self {
+        case .dawn: nil
+        // It was the app's own icon up to 2.0, and keeps its name.
+        case .dark: "AppIcon"
+        default: "AppIcon" + name
+        }
+    }
     var preview: String { "Icon" + name }
 
     var title: LocalizedStringKey {
         switch self {
-        case .dark: "Dark"
-        case .light: "Light"
-        case .automatic: "Automatic"
-        case .glass: "Glass"
+        case .dawn: "Dawn"
+        case .white: "White"
+        case .steps: "Steps"
+        // The four looks of the Rising switch.
+        case .dark: "Switch dark"
+        case .light: "Switch light"
+        case .automatic: "Switch auto"
+        case .glass: "Switch glass"
         case .sunTimer: "Sun timer"
         case .dSwitch: "D switch"
         case .dawnLines: "Dawn lines"
@@ -61,7 +73,8 @@ struct AppIconPage: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                rows(AppIcon.main, of: 2) { choice($0) }
+                choice(.dawn)
+                rows(Array(AppIcon.main.dropFirst()), of: 2) { choice($0) }
                 VStack(spacing: 0) {
                     moreButton
                     if showsMore {
@@ -74,7 +87,7 @@ struct AppIconPage: View {
                 .frame(maxWidth: .infinity)
                 .onCard(Palette.tile)
                 .clipShape(CornerShape(corners.card()))
-                Text("Automatic is light or dark, like your Home Screen. iOS shows a short message when the icon changes.")
+                Text(showsMore ? "Switch auto is light or dark, like your Home Screen. iOS shows a short message when the icon changes." : "iOS shows a short message when the icon changes.")
                     .font(.subheadline)
                     .foregroundStyle(Palette.soft)
                     .multilineTextAlignment(.center)

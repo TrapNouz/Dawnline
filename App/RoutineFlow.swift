@@ -1,7 +1,39 @@
 import SwiftUI
 import DawnlineCore
 
-/// A routine in the order it runs. A tap on a task opens it, and the grip beside it slides it to another place.
+/// The title over a list of tasks. Edit brings out the grips that slide them to another place.
+struct TasksTitle: View {
+    @Binding var isMoving: Bool
+    /// One task alone has nowhere to go.
+    let canMove: Bool
+    var id = "editTasks"
+
+    var body: some View {
+        HStack {
+            Text("Tasks").sectionTitle()
+            Spacer(minLength: 8)
+            if canMove {
+                Button { withAnimation(.smooth(duration: 0.3)) { isMoving.toggle() } } label: {
+                    Text(isMoving ? "Done" : "Edit")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Palette.tick)
+                        .contentTransition(.opacity)
+                        .frame(minWidth: 60, minHeight: 44, alignment: .trailing)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.press(0.94))
+                // Easy to hit, without pushing the list down.
+                .padding(.vertical, -10)
+                .accessibilityHint(isMoving ? "Hides the grips" : "Shows grips that move the tasks")
+                .accessibilityIdentifier(id)
+            }
+        }
+        .sensoryFeedback(.selection, trigger: isMoving)
+        .onChange(of: canMove) { if !canMove { isMoving = false } }
+    }
+}
+
+/// A routine in the order it runs. A tap on a task opens it. While its order is being changed, the grip beside it slides it to another place.
 struct RoutineFlow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.corners) private var corners
@@ -9,6 +41,8 @@ struct RoutineFlow: View {
     @Environment(\.pageScroller) private var scroller
     let tasks: [RoutineTask]
     let profile: UUID
+    /// Only then are the grips there, so that nothing moves by accident.
+    let isMoving: Bool
     var fill = Palette.card
     var showsDays = false
     /// Gets the task and how far down the screen it is.
@@ -55,7 +89,10 @@ struct RoutineFlow: View {
         // iOS can take the finger away without saying that the gesture ended.
         .onChange(of: isTouched) { if !isTouched { drop() } }
         .onChange(of: tasks.map(\.id)) { if held != nil { (held, shown) = (nil, nil) } }
+        .onChange(of: isMoving) { if !isMoving { drop() } }
     }
+
+    private var hasGrips: Bool { isMoving && tasks.count > 1 }
 
     private func row(_ task: RoutineTask, at index: Int, isHeld: Bool) -> some View {
         HStack(spacing: 0) {
@@ -71,14 +108,14 @@ struct RoutineFlow: View {
                     Text("\(task.minutes) min").foregroundStyle(Palette.soft).monospacedDigit()
                 }
                 .padding(.leading, 14)
-                .padding(.trailing, tasks.count > 1 ? 4 : 18)
+                .padding(.trailing, hasGrips ? 4 : 18)
                 .padding(.vertical, 9)
                 .contentShape(.rect)
             }
             .buttonStyle(.press(0.98))
             .accessibilityHint("Opens it to make changes")
             .accessibilityIdentifier("task \(task.name)")
-            if tasks.count > 1 { grip(task, at: index) }
+            if hasGrips { grip(task, at: index).transition(.pop(reduceMotion)) }
         }
         .tile(isHeld ? 0 : shown?.place(of: index) ?? index, of: isHeld ? 1 : tasks.count, fill: fill, line: 72)
         .opensPage(task.id.uuidString, fill: fill)
@@ -90,7 +127,7 @@ struct RoutineFlow: View {
     private func grip(_ task: RoutineTask, at index: Int) -> some View {
         Image(systemName: "line.3.horizontal")
             .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(Palette.quietInk.opacity(held?.id == task.id ? 1 : 0.6))
+            .foregroundStyle(Palette.quietInk.opacity(held?.id == task.id ? 1 : 0.8))
             .frame(width: 48)
             .frame(minHeight: 52, maxHeight: .infinity)
             .contentShape(.rect)

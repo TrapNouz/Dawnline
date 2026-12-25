@@ -24,7 +24,7 @@ struct ProfileMenu: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .onGlass(in: .capsule)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityLabel("Profile")
         .accessibilityValue(current.name)

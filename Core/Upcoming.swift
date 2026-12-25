@@ -12,6 +12,8 @@ public struct TodoView: Codable, Equatable, Sendable {
     public var opensUpcoming = false
     /// All later to-dos in one place on the page, instead of each in its folder.
     public var gathersUpcoming = false
+    /// A small tag on everything says which folder it is in, or that it is in none.
+    public var showsTags = true
 
     public init() {}
 
@@ -29,6 +31,7 @@ public struct TodoView: Codable, Equatable, Sendable {
         hidden = Set((try values.decodeIfPresent([String].self, forKey: .hidden) ?? []).compactMap(TodoPart.init))
         opensUpcoming = try values.decodeIfPresent(Bool.self, forKey: .opensUpcoming) ?? false
         gathersUpcoming = try values.decodeIfPresent(Bool.self, forKey: .gathersUpcoming) ?? false
+        showsTags = try values.decodeIfPresent(Bool.self, forKey: .showsTags) ?? true
     }
 }
 

@@ -92,7 +92,7 @@ struct BottomBar: View {
             .background { if !isCalm { TabHighlight(jump: jump) } }
             .padding(4)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tabsWidth = $0 }
-            .glassEffect(.regular.interactive(), in: .capsule)
+            .onGlass(in: .capsule)
             .offset(y: jump.barLift)
             // Three tabs, the bin and the plus have to fit on the smallest iPhone.
             .layoutPriority(1)
@@ -312,7 +312,7 @@ private struct DawnWave: View {
 }
 
 /// A comet with three streaks behind it. Apple has no symbol for one.
-private struct CometGlyph: Shape {
+struct CometGlyph: Shape {
     func path(in rect: CGRect) -> Path {
         func point(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: rect.minX + rect.width * x / 24, y: rect.minY + rect.height * y / 21) }
         return Path { path in

@@ -88,7 +88,7 @@ extension Shape where Self == RoundedRectangle { public static func rect(cornerR
 @propertyWrapper public struct State<V> { public init(wrappedValue: V) {}; public init(initialValue: V) {}; public var wrappedValue: V { get { fatalError() } nonmutating set {} }; public var projectedValue: Binding<V> { fatalError() } }
 extension State where V: ExpressibleByNilLiteral { public init() {} }
 @propertyWrapper @dynamicMemberLookup public struct Binding<Value> { public init(projectedValue: Binding<Value>) { self = projectedValue }; public subscript<T>(dynamicMember k: WritableKeyPath<Value, T>) -> Binding<T> { fatalError() }; public func animation(_ a: Animation? = nil) -> Binding<Value> { self };  public init(@_inheritActorContext get: @escaping @isolated(any) @Sendable () -> Value, @_inheritActorContext set: @escaping @isolated(any) @Sendable (Value) -> Void) {}; public var wrappedValue: Value { get { fatalError() } nonmutating set {} }; public var projectedValue: Self { self } }
-public struct EnvironmentValues { public var accessibilityReduceMotion: Bool { false }; public var colorScheme: ColorScheme { get { .light } set {} }; public var dynamicTypeSize: DynamicTypeSize { .large } }
+public struct EnvironmentValues { public var accessibilityReduceMotion: Bool { false }; public var accessibilityReduceTransparency: Bool { false }; public var colorScheme: ColorScheme { get { .light } set {} }; public var dynamicTypeSize: DynamicTypeSize { .large } }
 @propertyWrapper public struct Environment<V> { public init(_ k: KeyPath<EnvironmentValues, V>) {}; public init(_ t: V.Type) where V: AnyObject & Observable {}; public var wrappedValue: V { fatalError() } }
 
 // MARK: Views
@@ -136,7 +136,8 @@ public struct GraphicsContext {
 }
 public enum Visibility { case hidden, visible }
 public struct BounceBehavior { public static let basedOnSize = Self() }
-public struct Glass { public static let regular = Self(); public func interactive() -> Self { self } }
+public struct Glass { public static let regular = Self(), clear = Self(); public func interactive(_ on: Bool = true) -> Self { self }; public func tint(_ c: Color?) -> Self { self } }
+public struct Slider: View { public init<L: View>(value: Binding<Double>, in: ClosedRange<Double>, neutralValue: Double?, @ViewBuilder label: () -> L, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {}; public var body: Never { fatalError() } }
 @MainActor @preconcurrency public protocol ButtonStyle { associatedtype Body: View; @ViewBuilder @MainActor @preconcurrency func makeBody(configuration: Configuration) -> Body; typealias Configuration = ButtonStyleConfiguration }
 public struct PlainStyle: ButtonStyle { nonisolated public init() {}; public func makeBody(configuration: Configuration) -> some View { EmptyView() } }
 extension ButtonStyle where Self == PlainStyle { public static var plain: PlainStyle { PlainStyle() } }
@@ -159,7 +160,7 @@ extension View {
     public func dynamicTypeSize<R: RangeExpression>(_ r: R) -> some View where R.Bound == DynamicTypeSize { AnyV() }; public func environment<V>(_ k: WritableKeyPath<EnvironmentValues, V>, _ v: V) -> some View { AnyV() }
     public func accessibilityHidden(_ b: Bool) -> some View { AnyV() }; public func accessibilityIdentifier(_ s: String) -> some View { AnyV() }; public func accessibilityAddTraits(_ t: AccessibilityTraits) -> some View { AnyV() }
     public func accessibilityLabel(_ k: LocalizedStringKey) -> some View { AnyV() }; @_disfavoredOverload public func accessibilityLabel<S: StringProtocol>(_ s: S) -> some View { AnyV() }
-    public func accessibilityValue(_ k: LocalizedStringKey) -> some View { AnyV() }; @_disfavoredOverload public func accessibilityValue<S: StringProtocol>(_ s: S) -> some View { AnyV() }
+    public func accessibilityValue(_ k: LocalizedStringKey) -> some View { AnyV() }; public func accessibilityValue(_ t: Text) -> some View { AnyV() }; @_disfavoredOverload public func accessibilityValue<S: StringProtocol>(_ s: S) -> some View { AnyV() }
     public func accessibilityElement(children: AccessibilityChildBehavior) -> some View { AnyV() }
     public func onChange<V: Equatable>(of v: V, initial: Bool = false, _ a: @escaping (V, V) -> Void) -> some View { AnyV() }; public func onChange<V: Equatable>(of v: V, initial: Bool = false, _ a: @escaping () -> Void) -> some View { AnyV() }
     public func task(@_inheritActorContext _ a: @escaping @Sendable () async -> Void) -> some View { AnyV() }; public func task<T: Equatable>(id: T, @_inheritActorContext _ a: @escaping @Sendable () async -> Void) -> some View { AnyV() }
@@ -439,6 +440,7 @@ extension Gesture {
 public protocol VisualEffect: Sendable {}
 public struct EmptyVisualEffect: VisualEffect {}
 extension VisualEffect {
+    public func brightness(_ amount: Double) -> some VisualEffect { EmptyVisualEffect() }
     public func scaleEffect(_ s: CGFloat, anchor: UnitPoint = .center) -> some VisualEffect { EmptyVisualEffect() }; public func opacity(_ o: Double) -> some VisualEffect { EmptyVisualEffect() }; public func offset(x: CGFloat = 0, y: CGFloat = 0) -> some VisualEffect { EmptyVisualEffect() }
     public func rotation3DEffect(_ a: Angle, axis: (x: CGFloat, y: CGFloat, z: CGFloat), anchor: UnitPoint = .center, anchorZ: CGFloat = 0, perspective: CGFloat = 1) -> some VisualEffect { EmptyVisualEffect() }
 }
