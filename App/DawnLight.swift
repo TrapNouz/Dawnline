@@ -231,6 +231,8 @@ private struct EdgePicture: View {
 /// The first time a new kind of shape is drawn, iOS has to get ready for it, and everything that moves stops for that long.
 /// So each kind is drawn once behind the first page, right after the app opened and while nothing moves. The first sun then does not stop in the air.
 struct DrawingWarmUp: View {
+    /// Seconds until nothing moves any more.
+    let wait: Double
     @State private var isOn = false
 
     var body: some View {
@@ -246,7 +248,7 @@ struct DrawingWarmUp: View {
             }
         }
         .task {
-            try? await Task.sleep(for: .seconds(0.7))
+            try? await Task.sleep(for: .seconds(wait))
             isOn = true
             try? await Task.sleep(for: .seconds(1))
             isOn = false
