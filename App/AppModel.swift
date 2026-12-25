@@ -129,7 +129,11 @@ final class AppModel {
     @ObservationIgnored private var skyMinute = 0
     private(set) var dayPart = DayPart(at: TestSupport.skyTime(.current) ?? .now, calendar: .current)
 
+    /// iOS hears nothing of what goes on here: no notifications, and no question whether it may send them.
+    @ObservationIgnored private let isSilent: Bool
+
     private init() {
+        isSilent = TestSupport.isSilent
         if TestSupport.isOn {
             file = nil
             reminders = SampleReminders()
@@ -167,8 +171,9 @@ final class AppModel {
         isLocked = false
     }
 
-    /// For the app tests: nothing is saved.
+    /// For the app tests: nothing is saved, and nothing of it reaches the person or the next test.
     init(data: AppData, reminders: any ReminderSource, events: any EventSource = AppleCalendar()) {
+        isSilent = true
         self.data = data
         self.reminders = reminders
         eventSource = events
@@ -1104,7 +1109,7 @@ final class AppModel {
         if new != heard { withAnimation(.smooth(duration: 0.4)) { heard = new } }
         guard isDone else { return }
         withAnimation(.smooth(duration: 0.5)) { finish(sound.task) }
-        guard let notice = data.heardNotice(for: sound.task, at: .now), !TestSupport.isSilent else { return }
+        guard let notice = data.heardNotice(for: sound.task, at: .now), !isSilent else { return }
         // While the page is on the screen it only makes its sound.
         Task { try? await Notifications.send(notice) }
         // Without the microphone iOS puts the app back to sleep. What comes next has to be planned before that.
@@ -1148,21 +1153,21 @@ final class AppModel {
 
     func sendUpSample() async {
         await askForNotifications()
-        guard !notificationsBlocked, !TestSupport.isSilent else { return }
+        guard !notificationsBlocked, !isSilent else { return }
         do { try await Notifications.send(upSample) } catch { problem = "The notification could not be sent: \(error.localizedDescription)" }
     }
 
     // MARK: Notifications
 
     func askForNotifications() async {
-        guard !TestSupport.isSilent else { return }
+        guard !isSilent else { return }
         setBlocked(!(await Notifications.ask()))
         updateNotifications(force: true)
     }
 
     /// Called when the app comes to the front: the permission may have changed in Settings.
     func refreshNotifications() async {
-        guard !TestSupport.isSilent else { return }
+        guard !isSilent else { return }
         // Something is waiting to be sent, but on a new iPhone nobody may have been asked yet.
         let isNeeded = data.hasSeenIntro && !NotificationPlan.make(for: data, now: .now, calendar: calendar).isEmpty
         setBlocked(isNeeded ? !(await Notifications.ask()) : await Notifications.isBlocked())
@@ -1176,7 +1181,7 @@ final class AppModel {
 
     /// Plans in the background, one at a time. `force` hands everything to iOS again, not only what is different.
     private func updateNotifications(force: Bool = false) {
-        guard !TestSupport.isSilent else { return }
+        guard !isSilent else { return }
         needsPlan = true
         if force { plansAll = true }
         guard syncTask == nil else { return }

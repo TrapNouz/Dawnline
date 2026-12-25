@@ -32,7 +32,7 @@ struct TrackCard: View {
                 Badge(symbol: step == .done ? "checkmark" : task.symbol, size: 96, scalloped: true, fill: task.tint.fill, ink: task.tint.ink).padding(.top, -16)
                 title(step == .done ? "\(task.name) took" : task.name).padding(.top, 12)
                 // On a small iPhone, everything still fits without scrolling.
-                time.frame(maxWidth: .infinity, minHeight: room < 580 ? 132 : 178)
+                time.padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: room < 580 ? 132 : 178)
                 buttons(step)
             }
             .padding(16)
@@ -98,13 +98,20 @@ struct TrackCard: View {
         if seconds == task.length {
             caption("Exactly as in your routine")
         } else {
-            HStack(spacing: 8) {
-                Text(task.lengthText).strikethrough().foregroundStyle(Palette.soft)
-                Image(systemName: "arrow.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.quietInk)
-                Text(RunSettings.text(seconds)).fontWeight(.semibold).foregroundStyle(Tint.orange.ink)
+            let old = Text(task.lengthText).strikethrough().foregroundStyle(Palette.soft), new = Text(RunSettings.text(seconds)).fontWeight(.semibold).foregroundStyle(Tint.orange.ink)
+            // Below each other with very large text.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    old
+                    Image(systemName: "arrow.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.quietInk)
+                    new
+                }
+                VStack(spacing: 2) {
+                    old
+                    new
+                }
             }
             .lineLimit(1)
-            .minimumScaleFactor(0.6)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(task.lengthText) in your routine now")
         }
@@ -153,6 +160,7 @@ struct TrackCard: View {
             Button("Keep \(task.lengthText)") { model.answerTrack(uses: false) }
                 .buttonStyle(MorphButtonStyle(kind: .tonal, height: 54))
                 .accessibilityIdentifier("keepTrack")
+            note("You can still change it on its card.").padding(.top, 6)
         }
     }
 
