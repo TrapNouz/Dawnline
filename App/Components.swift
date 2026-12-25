@@ -28,6 +28,21 @@ struct Badge: View {
     var ink: Color = Palette.quietInk
 
     var body: some View {
+        if Appearance.shared.isInk { plain } else { coloured }
+    }
+
+    /// Ink has no colours and no badges, only the symbol.
+    private var plain: some View {
+        Image(systemName: InkSymbol.outline(symbol))
+            .font(.system(size: size * (size > 60 ? 0.6 : 0.5), weight: size > 60 ? .thin : .light))
+            .foregroundStyle(Palette.ink)
+            .contentTransition(.symbolEffect(.replace))
+            .frame(width: size, height: size)
+            .animation(.smooth(duration: 0.3), value: symbol)
+            .accessibilityHidden(true)
+    }
+
+    private var coloured: some View {
         Image(systemName: symbol)
             .font(.system(size: size * 0.42, weight: .medium))
             .foregroundStyle(ink)
@@ -89,9 +104,9 @@ struct TickMark: View {
     let on: Bool
     var body: some View {
         ZStack {
-            Circle().strokeBorder(on ? Palette.tick : Palette.quietInk.opacity(0.6), lineWidth: 2)
+            Circle().strokeBorder(on ? Palette.tick : Palette.quietInk.opacity(Appearance.shared.isInk ? 1 : 0.6), lineWidth: Appearance.shared.isInk ? 1.5 : 2)
             Circle().fill(Palette.tick).scaleEffect(on ? 1 : 0.2).opacity(on ? 1 : 0)
-            Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(.white).opacity(on ? 1 : 0)
+            Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.onTick).opacity(on ? 1 : 0)
         }
         .frame(width: 28, height: 28)
         .animation(.spring(duration: 0.35, bounce: 0.4), value: on)
@@ -108,9 +123,9 @@ struct BoxTick: View {
     var body: some View {
         let box = CornerShape(corners.box(24))
         ZStack {
-            box.strokeBorder(on ? tint.ink : Palette.quietInk.opacity(0.6), lineWidth: 2)
+            box.strokeBorder(on ? tint.ink : Palette.quietInk.opacity(Appearance.shared.isInk ? 1 : 0.6), lineWidth: Appearance.shared.isInk ? 1.5 : 2)
             box.fill(tint.ink).scaleEffect(on ? 1 : 0.2).opacity(on ? 1 : 0)
-            Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(tint.fill).opacity(on ? 1 : 0)
+            Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Appearance.shared.isInk ? Palette.onInk : tint.fill).opacity(on ? 1 : 0)
         }
         .frame(width: 24, height: 24)
         .animation(.spring(duration: 0.35, bounce: 0.4), value: on)

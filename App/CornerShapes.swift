@@ -65,9 +65,10 @@ struct Rows<Content: View>: View {
     @State private var isThere = false
 
     var body: some View {
-        VStack(spacing: corners.gap) { content }
+        let isInk = Appearance.shared.isInk
+        VStack(spacing: isInk ? 0 : corners.gap) { content }
             // One card behind them, so that no hole opens up while a row comes or goes.
-            .background { if corners.joinsRows { CornerShape(corners.card()).fill(Palette.card(fill, on: ground)).opacity(isThere || !awaitsFirst ? 1 : 0) } }
+            .background { if corners.joinsRows, !isInk { CornerShape(corners.card()).fill(Palette.card(fill, on: ground)).opacity(isThere || !awaitsFirst ? 1 : 0) } }
             .onAppear { if awaitsFirst { withAnimation(.smooth(duration: 0.2).delay(0.4)) { isThere = true } } else { isThere = true } }
     }
 }
@@ -81,6 +82,9 @@ extension View {
 
     /// One card for all that belongs together, whatever the chosen corners do with single rows.
     func onOneCard() -> some View { modifier(OneCard()) }
+
+    /// A card in Ink has the colour of the page, so a thin line shows where it ends.
+    func inkOutline() -> some View { modifier(InkOutline()) }
 
     /// Puts it on a card of its own, as wide as it is.
     func onCard(_ fill: Color = Palette.card) -> some View { modifier(OnCard(fill: fill)) }
@@ -98,16 +102,19 @@ private struct Tile: ViewModifier {
     let line: CGFloat
 
     func body(content: Content) -> some View {
+        let isInk = Appearance.shared.isInk
         // Between tight corners, a ticked row stands out by rounding off on its own.
         let isAlone = isDone && corners == .stacked
         content
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.card(isInside && isLifted ? Palette.quiet : fill, on: ground), in: CornerShape(isInside || isAlone ? corners.card(isInside: isInside) : corners.card(index, of: count)))
             .overlay(alignment: .bottom) {
-                if corners.joinsRows || isInside, index < count - 1 {
-                    Palette.hairline.frame(height: 1).padding(.leading, line).padding(.trailing, isInside ? 12 : 0).accessibilityHidden(true)
+                if corners.joinsRows || isInside || isInk, index < count - 1 {
+                    Palette.hairline.frame(height: 1).padding(.leading, isInk ? 14 : line).padding(.trailing, isInk ? 14 : isInside ? 12 : 0).accessibilityHidden(true)
                 }
             }
+            // In Ink a line above the first one takes the place of the card.
+            .overlay(alignment: .top) { if isInk, index == 0, !isInside { Palette.hairline.frame(height: 1).padding(.horizontal, 14).accessibilityHidden(true) } }
     }
 }
 
@@ -120,6 +127,7 @@ private struct OneCard: ViewModifier {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.card(Palette.tile, on: ground))
             .clipShape(CornerShape(corners.card()))
+            .inkOutline()
     }
 }
 
@@ -128,5 +136,13 @@ private struct OnCard: ViewModifier {
     @Environment(\.cardGround) private var ground
     let fill: Color
 
-    func body(content: Content) -> some View { content.background(Palette.card(fill, on: ground), in: CornerShape(corners.card())) }
+    func body(content: Content) -> some View { content.background(Palette.card(fill, on: ground), in: CornerShape(corners.card())).inkOutline() }
+}
+
+private struct InkOutline: ViewModifier {
+    @Environment(\.corners) private var corners
+
+    func body(content: Content) -> some View {
+        content.overlay { if Appearance.shared.isInk { CornerShape(corners.card()).strokeBorder(Palette.hairline, lineWidth: 1).allowsHitTesting(false).accessibilityHidden(true) } }
+    }
 }

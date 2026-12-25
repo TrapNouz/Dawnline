@@ -4,8 +4,10 @@ import Foundation
 public enum Look: String, Codable, CaseIterable, Sendable {
     /// What lies ahead is night, what is done is day.
     case dawn
-    /// One look for all of it.
+    /// The sun crosses the sky, and the page below it stays the same.
     case classic
+    /// Only black and white. The time of a task fills the screen.
+    case ink
 }
 
 /// How high the light has climbed in a routine: 0 before its first task, 1 after its last one.

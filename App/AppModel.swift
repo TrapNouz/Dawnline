@@ -142,6 +142,7 @@ final class AppModel {
             data = TestSupport.data()
             page = TestSupport.page
             quick = data.quickTasks(at: .now)
+            Appearance.shared.show(data.look)
             return
         }
         let store = DataFile(url: URL.applicationSupportDirectory.appending(path: "Dawnline/data.json"))
@@ -159,6 +160,7 @@ final class AppModel {
         }
         // There from the first moment, not only once the clock runs.
         quick = data.quickTasks(at: .now)
+        Appearance.shared.show(data.look)
     }
 
     private static let startedFresh = "Your saved tasks could not be read, so Dawnline started fresh. The old file was kept."
@@ -173,6 +175,7 @@ final class AppModel {
             problem = Self.startedFresh
         }
         isLocked = false
+        Appearance.shared.show(data.look)
     }
 
     /// For the app tests: nothing is saved, and nothing of it reaches the person or the next test.
@@ -198,6 +201,7 @@ final class AppModel {
         copy.earn(since: data, clock: .now, calendar: calendar)
         let news = fromReminders ? [] : copy.reminderChanges(since: data)
         data = copy
+        Appearance.shared.show(copy.look)
         followSound()
         followIsland()
         save()
