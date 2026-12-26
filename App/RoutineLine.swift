@@ -16,7 +16,7 @@ struct RoutineLine: View {
     /// Counts the stops that it passes under a finger.
     @State private var passed = 0
 
-    static let height: CGFloat = 124, middle: CGFloat = 43, add: CGFloat = 52
+    nonisolated static let height: CGFloat = 124, middle: CGFloat = 43, add: CGFloat = 52
     private static let space = "routineLine"
 
     private var isCalm: Bool { reduceMotion || TestSupport.isCalm }
@@ -203,7 +203,7 @@ struct RoutineLine: View {
     }
 }
 
-/// The line and the places of the stops on it.
+/// The line and the places of the stops on it. Made of shapes, so that it always moves together with the light: a canvas is painted on its own, and can come late.
 private struct Drawing: View {
     let pose: LightGlide.Pose
     let slot: CGFloat
@@ -211,63 +211,74 @@ private struct Drawing: View {
     let isInk: Bool
 
     var body: some View {
-        Canvas { context, size in
-            let light = Double(slot) * (pose.place + 0.5), middle = Double(RoutineLine.middle), end = Double(size.width - RoutineLine.add)
-            if isInk { lines(context, light: light, middle: middle, end: end) } else { path(context, light: light, middle: middle, end: end) }
-            // The stops stand on their own ground, whatever colour the card has.
-            var holes = context
-            holes.blendMode = .clear
-            for index in 0..<count { holes.fill(circle(index, middle, isInk ? 24 : 20), with: .color(.black)) }
-            for index in 0..<count { context.fill(circle(index, middle, 20), with: .color(isInk ? Palette.quiet : Palette.ink.opacity(0.08))) }
+        GeometryReader { geo in
+            let width = Double(geo.size.width), light = Double(slot) * (pose.place + 0.5), end = width - Double(RoutineLine.add)
+            ZStack(alignment: .topLeading) {
+                if isInk { lines(end: end, width: width) } else { path(light: light, end: end, width: width) }
+                ForEach(0..<count, id: \.self) { index in
+                    Circle().fill(isInk ? Palette.quiet : Palette.ink.opacity(0.08)).frame(width: 40, height: 40)
+                        .position(x: slot * (CGFloat(index) + 0.5), y: RoutineLine.middle)
+                }
+            }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    private func circle(_ index: Int, _ middle: Double, _ radius: Double) -> Path {
-        Path(ellipseIn: CGRect(x: Double(slot) * (Double(index) + 0.5) - radius, y: middle - radius, width: 2 * radius, height: 2 * radius))
-    }
-
-    /// From one place to another, with the wave of the light on it.
-    private func stretch(from start: Double, to end: Double, light: Double, at height: Double) -> Path {
-        var path = Path()
-        for (index, x) in stride(from: start, through: max(start, end), by: 2).enumerated() {
-            let point = CGPoint(x: x, y: height + 5 * pose.ripple(behind: (light - x) * pose.side))
-            if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
-        }
-        return path
+    private func wave(_ from: Double, _ to: Double, off: Double = 0, hole: Double = 22) -> Wave {
+        Wave(pose: pose, slot: Double(slot), count: count, from: from, to: to, off: off, hole: hole)
     }
 
     /// The day so far in the colour of the sun, the rest is still quiet.
-    private func path(_ context: GraphicsContext, light: Double, middle: Double, end: Double) {
-        let style = StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)
-        var rest = Path()
-        rest.move(to: CGPoint(x: light, y: middle))
-        rest.addLine(to: CGPoint(x: end, y: middle))
-        context.stroke(rest, with: .color(Palette.ink.opacity(0.1)), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+    @ViewBuilder private func path(light: Double, end: Double, width: Double) -> some View {
+        let style = StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round), place = UnitPoint(x: light / max(1, width), y: 0)
+        let still = Wave(pose: .resting(at: pose.place), slot: Double(slot), count: count, from: light, to: end, off: 0, hole: 22)
+        still.stroke(Palette.ink.opacity(0.1), style: StrokeStyle(lineWidth: 3, lineCap: .round))
         // On the way back the light takes its colour along, and what it leaves behind fades.
         if pose.side < 0, pose.wave > 0 {
-            let far = min(end, light + 170), colours = Gradient(colors: [Palette.line.opacity(pose.wave), Palette.line.opacity(0)])
-            context.stroke(stretch(from: light, to: far, light: light, at: middle), with: .linearGradient(colours, startPoint: CGPoint(x: light, y: 0), endPoint: CGPoint(x: far, y: 0)), style: style)
+            let far = min(end, light + 170)
+            wave(light, far).stroke(LinearGradient(colors: [Palette.line.opacity(pose.wave), Palette.line.opacity(0)], startPoint: place, endPoint: UnitPoint(x: far / max(1, width), y: 0)), style: style)
         }
-        let colours = Gradient(colors: [Palette.line.opacity(0.2), Palette.line])
-        context.stroke(stretch(from: 0, to: light, light: light, at: middle), with: .linearGradient(colours, startPoint: .zero, endPoint: CGPoint(x: max(1, light), y: 0)), style: style)
+        wave(0, light).stroke(LinearGradient(colors: [Palette.line.opacity(0.2), Palette.line], startPoint: .leading, endPoint: place), style: style)
     }
 
-    private func lines(_ context: GraphicsContext, light: Double, middle: Double, end: Double) {
-        let colours = Gradient(stops: [.init(color: Palette.tick, location: 0), .init(color: Palette.tick, location: 0.82), .init(color: Palette.tick.opacity(0), location: 1)])
-        for number in 0..<8 {
-            let off = (Double(number) - 3.5) * 5.2, side = off < 0 ? -1.0 : 1.0
-            var path = Path()
-            for x in stride(from: -2, through: end + 2, by: 2) {
-                let near = (x - light) / 33, room = max(0, 30 - abs(off) * 0.55) * exp(-near * near)
-                let point = CGPoint(x: x, y: middle + off + side * room + 5 * pose.ripple(behind: (light - x) * pose.side))
-                if x < 0 { path.move(to: point) } else { path.addLine(to: point) }
-            }
-            var faint = context
-            faint.opacity = 0.62 - 0.09 * abs(Double(number) - 3.5)
-            faint.stroke(path, with: .linearGradient(colours, startPoint: .zero, endPoint: CGPoint(x: end, y: 0)), lineWidth: 1.1)
+    private func lines(end: Double, width: Double) -> some View {
+        let last = end / max(1, width)
+        let colours = LinearGradient(stops: [.init(color: Palette.tick, location: 0), .init(color: Palette.tick, location: last * 0.82), .init(color: Palette.tick.opacity(0), location: last)], startPoint: .leading, endPoint: .trailing)
+        return ForEach(0..<8, id: \.self) { number in
+            let off = (Double(number) - 3.5) * 5.2
+            wave(-2, end + 2, off: off, hole: 24).stroke(colours, lineWidth: 1.1).opacity(0.62 - 0.09 * abs(Double(number) - 3.5))
         }
+    }
+}
+
+/// One line from a place to another, with the wave of the light on it. It leaves out the stops.
+private struct Wave: Shape {
+    let pose: LightGlide.Pose
+    let slot: Double
+    let count: Int
+    let from: Double
+    let to: Double
+    /// How far it lies above or below the middle. A line that does makes room for the light.
+    let off: Double
+    let hole: Double
+
+    func path(in rect: CGRect) -> Path {
+        let light = slot * (pose.place + 0.5), middle = Double(RoutineLine.middle), side = off < 0 ? -1.0 : 1.0
+        var path = Path(), isDrawing = false
+        for x in stride(from: from, through: max(from, to), by: 2) {
+            let near = (x - light) / 33, room = off == 0 ? 0 : max(0, 30 - abs(off) * 0.55) * exp(-near * near)
+            let y = off + side * room + 5 * pose.ripple(behind: (light - x) * pose.side)
+            let stop = min(Double(count - 1), max(0, (x / slot).rounded(.down))), away = x - slot * (stop + 0.5)
+            guard away * away + y * y > hole * hole else {
+                isDrawing = false
+                continue
+            }
+            let point = CGPoint(x: x, y: middle + y)
+            if isDrawing { path.addLine(to: point) } else { path.move(to: point) }
+            isDrawing = true
+        }
+        return path
     }
 }
 

@@ -577,7 +577,7 @@ private struct StartBottom: View {
                         // On its way out of the screen it fades, or it would be a dark smear behind the clock.
                         .visualEffect { content, place in
                             let top = Double(place.frame(in: .global).minY)
-                            return content.opacity(min(1, max(0, (top - 4) / 52)))
+                            return content.opacity(min(1, max(0, (top - 24) / 38)))
                         }
                         .transition(.swap(reduceMotion))
                 }
