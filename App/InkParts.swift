@@ -87,6 +87,33 @@ struct InkComet: View {
     }
 }
 
+extension View {
+    /// Switches in here look like those of the theme that is on.
+    @ViewBuilder func linesSwitches() -> some View { if Appearance.shared.isInk { toggleStyle(LinesSwitch()) } else { self } }
+}
+
+/// A switch for Lines. The one of iOS has a white knob, which could not be seen on white.
+struct LinesSwitch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let on = configuration.isOn
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 12) {
+                configuration.label.frame(maxWidth: .infinity, alignment: .leading)
+                Capsule().fill(on ? Palette.tick : Palette.quiet)
+                    .overlay { Capsule().strokeBorder(Palette.ink.opacity(on ? 0 : 0.28), lineWidth: 1) }
+                    .overlay(alignment: on ? .trailing : .leading) { Circle().fill(on ? Palette.onTick : Palette.soft).padding(4) }
+                    .frame(width: 52, height: 30)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .animation(.spring(duration: 0.3, bounce: 0.25), value: on)
+        .sensoryFeedback(.selection, trigger: on)
+        // For VoiceOver it stays the switch that everybody knows.
+        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
+    }
+}
+
 /// A stage of the comet as a small sign: a dot whose tail gets longer and wider, and a crystal at the end.
 struct InkStage: View {
     let stage: Stage
@@ -150,5 +177,5 @@ private struct PlainRows: ViewModifier {
 }
 
 private struct PlainPage: ViewModifier {
-    func body(content: Content) -> some View { if Appearance.shared.isInk { content.scrollContentBackground(.hidden).background(Palette.page.ignoresSafeArea()) } else { content } }
+    func body(content: Content) -> some View { if Appearance.shared.isInk { content.scrollContentBackground(.hidden).background(Palette.page.ignoresSafeArea()).toggleStyle(LinesSwitch()) } else { content } }
 }

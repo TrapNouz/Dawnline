@@ -182,6 +182,7 @@ private struct EditorPage: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .linesSwitches()
             .scrollDismissesKeyboard(.interactively)
             .background {
                 Palette.page
