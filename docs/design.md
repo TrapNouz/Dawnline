@@ -177,7 +177,8 @@ Bottles can also be added outside the routine, from the start screen.
 **App icon**
 - Dawn is the app's own: black, with the sun behind a line of frosted glass. White is the same without colour, and Steps are three steps up to the sun. All three are pictures.
 - The Rising switch was the app's own up to 2.0: steps from night to morning, with the last one switched on. It has four looks: dark, light, auto (follows the Home Screen) and glass. They are Icon Composer files, so iOS adds the glass, the clear and the tinted look itself. Each takes about 5 MB, so all the others are flat pictures.
-- Everything but the first three waits behind "Show more icons", which is open when one of them is in use.
+- White lines and Gold lines belong to the theme Lines: a sun that sinks into six lines, in one solid colour.
+- Everything but the first five waits behind "Show more icons", which is open when one of them is in use.
 
 **Mornings**
 - Off until switched on, in the introduction or in Settings. The introduction shows once and can be skipped.

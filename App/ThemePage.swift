@@ -61,7 +61,7 @@ struct ThemePage: View {
         Toggle(isOn: Binding(get: { model.data.linesAtNight }, set: { new in turn(new) })) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Lines at night").font(.body.weight(.medium)).foregroundStyle(Palette.ink)
-                Text("Original by day, Lines once the sun has set").font(.subheadline).foregroundStyle(Palette.soft)
+                Text("Original by day, Lines after sunset").font(.subheadline).foregroundStyle(Palette.soft)
             }
         }
         .padding(.horizontal, 18)

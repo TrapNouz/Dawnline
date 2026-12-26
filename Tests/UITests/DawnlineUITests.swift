@@ -836,6 +836,8 @@ final class DawnlineUITests: XCTestCase {
         openSettings("Theme")
         let slider = app.sliders["glass"].firstMatch
         XCTAssertTrue(slider.waitForExistence(timeout: 5))
+        // It lies below the themes, and at the edge of the screen a pull would leave the app.
+        app.swipeUp()
         XCTAssertTrue(app.buttons["glass 0.0"].isSelected, "at first it follows the iPhone")
         shot("N0 glass neutral")
         slider.adjust(toNormalizedSliderPosition: 0.97)
