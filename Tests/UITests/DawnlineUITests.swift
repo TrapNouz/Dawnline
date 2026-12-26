@@ -1548,9 +1548,10 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["Icon: clothes"].tap()
         app.descendants(matching: .any)["nameField"].firstMatch.typeText(" and walk the dog")
         XCTAssertTrue(app.buttons["Icon: clothes"].isSelected, "a chosen icon must stay")
-        // Only as far as needed: a swipe can also go past it.
+        // It has to be in sight above the keyboard, so there is nothing to scroll.
         let all = app.buttons["allIcons"].firstMatch
-        reach(all)
+        XCTAssertTrue(all.isHittable)
+        XCTAssertLessThan(all.frame.midY, app.keyboards.firstMatch.frame.minY)
         all.tap()
         XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 5))
         shot("26 icon library")
