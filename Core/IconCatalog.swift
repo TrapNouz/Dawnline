@@ -826,9 +826,9 @@ private let iconLibrary: [(name: String, lines: String)] = [
     ("Weather and time", """
     sun.max.fill | sun, sunscreen, sunny, sunbathe, tan, morning, sunlight, day, summer, suncream, sun cream, put on sunscreen, uv index, sun protection, heat wave
     sun.horizon.fill | wake up, sunrise, dawn, wake, get up, early start, good morning, morning routine, morning pages, morning walk, slow morning, morning light
-    sunset.fill | sunset, evening, dusk, golden hour, evening routine
+    sunset.fill | sunset, dusk, golden hour
     moon.fill | moon, night, night routine, dark, ramadan, fast until, sleep schedule, sleep early, eight hours, lights out
-    moon.stars.fill | stars, stargaze, good night, wind down, late night, night sky, meteor shower, milky way, eclipse, aurora, northern lights
+    moon.stars.fill | evening, evening routine, stars, stargaze, good night, wind down, late night, night sky, meteor shower, milky way, eclipse, aurora, northern lights
     sparkle | north star, wish, twinkle
     cloud.fill | cloud, weather, cloudy, check weather, daydream, cloud storage, icloud, dropbox, google drive
     cloud.rain.fill | rain, rainy, rainy day

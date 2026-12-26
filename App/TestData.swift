@@ -102,6 +102,20 @@ extension TestSupport {
             data.save(work)
             data.add(RoutinePreset.all[0], replacing: false, to: work.id)
         }
+        // A gym in the afternoon and an evening besides the morning. "-morningDone" has the first one done.
+        if arguments.contains("-routines") {
+            data.morning = MorningSettings(minutes: 7 * 60, reminds: true)
+            let evening = DayRoutine(name: "Evening", symbol: "moon.stars.fill", minutes: 21 * 60 + 30), gym = DayRoutine(name: "Gym", symbol: "dumbbell.fill", minutes: 17 * 60 + 30)
+            data.save(evening)
+            data.save(gym)
+            data.add(RoutinePreset.all.first { $0.id == "evening" } ?? RoutinePreset.all[0], replacing: false, to: evening.id)
+            data.add(RoutinePreset.all.first { $0.id == "gym" } ?? RoutinePreset.all[0], replacing: false, to: gym.id)
+            if arguments.contains("-untimed") {
+                data.morning.reminds = false
+                for index in data.moreRoutines.indices { data.moreRoutines[index].minutes = nil }
+            }
+            if arguments.contains("-morningDone") { data.routineResults = [data.finishedForToday(RoutineProfile.mainID, at: now, calendar: calendar)] }
+        }
         // Opened a moment after the start time.
         if arguments.contains("-morning") {
             let parts = calendar.dateComponents([.hour, .minute], from: now)

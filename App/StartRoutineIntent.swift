@@ -3,12 +3,12 @@ import AppIntents
 /// Lets a Shortcuts automation open Dawnline and start the routine at a set time.
 struct StartRoutineIntent: AppIntent {
     static let title: LocalizedStringResource = "Start routine"
-    static let description = IntentDescription("Opens Dawnline and starts today's routine.")
+    static let description = IntentDescription("Opens Dawnline and starts the routine that fits the time.")
     static let openAppWhenRun = true
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        AppModel.shared.startRoutine()
+        AppModel.shared.startRoutineForNow()
         return .result()
     }
 }

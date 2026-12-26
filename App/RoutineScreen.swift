@@ -516,7 +516,10 @@ private struct StartTop: View {
     }
 
     private var title: LocalizedStringKey {
-        if let result { return result.isComplete ? "Routine complete" : "Done for today" }
+        if let result {
+            if model.hasSeveralRoutines, result.isComplete { return "\(model.todaysRoutine.name) complete" }
+            return result.isComplete ? "Routine complete" : "Done for today"
+        }
         switch model.dayPart {
         case .morning: return "Good morning"
         case .afternoon: return "Good afternoon"
@@ -526,13 +529,13 @@ private struct StartTop: View {
 
     private var summary: String {
         if let result {
-            guard result.isComplete else { return "\(result.finished) of \(result.total) \(result.total == 1 ? "task" : "tasks") finished" }
+            guard result.isComplete else { return ["\(result.finished) of \(result.total) \(result.total == 1 ? "task" : "tasks") finished", model.nextRoutine].compactMap(\.self).joined(separator: ". ") }
             let rest = switch model.dayPart {
             case .morning: "Enjoy your morning."
             case .afternoon: "Enjoy your afternoon."
             case .evening: "Enjoy your evening."
             }
-            return (result.total == 1 ? "Your task is done. " : "All \(result.total) tasks are done. ") + rest
+            return (result.total == 1 ? "Your task is done. " : "All \(result.total) tasks are done. ") + (model.nextRoutine ?? rest)
         }
         let tasks = model.todaysTasks
         guard !tasks.isEmpty else { return "Nothing planned for today" }
@@ -550,14 +553,15 @@ private struct StartBottom: View {
     @State private var isMoving = false
 
     private var isDone: Bool { model.routineResult != nil }
-    private var asksForTime: Bool { !model.data.morning.reminds || model.openPage == "startTime" }
+    /// A further routine has its start time on its own page.
+    private var asksForTime: Bool { !model.hasSeveralRoutines && !model.data.morning.reminds || model.openPage == "startTime" }
     private func water(in tasks: [RoutineTask]) -> (bottleML: Int, goal: Int)? {
         for task in tasks { if case .water(let bottleML, let goal) = task.kind { return (bottleML, goal) } }
         return nil
     }
 
     var body: some View {
-        let tasks = model.todaysTasks, today = Set(tasks.map(\.id)), others = model.data.tasks(in: model.todaysProfile.id).filter { !today.contains($0.id) }
+        let routine = model.todaysRoutine, tasks = model.todaysTasks, today = Set(tasks.map(\.id)), others = model.data.tasks(in: routine.id).filter { !today.contains($0.id) }
         VStack(alignment: .leading, spacing: 28) {
             ZStack {
                 if tasks.isEmpty {
@@ -570,9 +574,15 @@ private struct StartBottom: View {
                         // In Ink this button becomes the line that falls down.
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.startFrame = $0 }
                         .accessibilityIdentifier("start")
+                        // On its way out of the screen it fades, or it would be a dark smear behind the clock.
+                        .visualEffect { content, place in
+                            let top = Double(place.frame(in: .global).minY)
+                            return content.opacity(min(1, max(0, (top - 4) / 52)))
+                        }
                         .transition(.swap(reduceMotion))
                 }
             }
+            if model.hasSeveralRoutines { RoutineLine().transition(.settle(reduceMotion)) }
             if asksForTime || model.notificationsBlocked || water(in: tasks) != nil || model.data.trackedTask != nil {
                 VStack(spacing: 12) {
                     if let track = model.data.track, let task = model.data.trackedTask {
@@ -590,19 +600,28 @@ private struct StartBottom: View {
                 }
                 .transition(.settle(reduceMotion))
             }
-            if !tasks.isEmpty { list(of: tasks, canMove: tasks.count > 1 || others.count > 1).transition(.settle(reduceMotion)) }
-            if !others.isEmpty { OtherDays(tasks: others, isMoving: isMoving).transition(.settle(reduceMotion)) }
+            // Each routine has its own list. One takes the place of the other.
+            ZStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 28) {
+                    if !tasks.isEmpty { list(of: tasks, canMove: tasks.count > 1 || others.count > 1).transition(.settle(reduceMotion)) }
+                    if !others.isEmpty { OtherDays(tasks: others, isMoving: isMoving).transition(.settle(reduceMotion)) }
+                }
+                .id(routine.id)
+                .transition(.swap(reduceMotion))
+            }
+            if !model.hasSeveralRoutines, !tasks.isEmpty || !others.isEmpty { AddRoutineRow().transition(.settle(reduceMotion)) }
             if !model.events.isEmpty { EventList().transition(.settle(reduceMotion)) }
             if model.data.suggestsPresets { PresetSuggestions().transition(.settle(reduceMotion)) }
         }
         .padding(.bottom, 8)
         .onChange(of: model.isRunning) { isMoving = false }
+        .onChange(of: routine.id) { isMoving = false }
     }
 
     private func list(of tasks: [RoutineTask], canMove: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             TasksTitle(isMoving: $isMoving, canMove: canMove, track: { model.openTracking(among: tasks, from: $0) })
-            RoutineFlow(tasks: tasks, profile: model.todaysProfile.id, isMoving: isMoving) { model.open($0, among: tasks, from: $1) }
+            RoutineFlow(tasks: tasks, routine: model.todaysRoutine.id, isMoving: isMoving) { model.open($0, among: tasks, from: $1) }
         }
     }
 }
@@ -619,7 +638,7 @@ private struct OtherDays: View {
         VStack(alignment: .leading, spacing: 10) {
             FoldingTitle(title: "Other days", count: tasks.count, isOpen: isOpen, inset: 0) { isOpen.toggle() }.zIndex(1)
             if isOpen {
-                RoutineFlow(tasks: tasks, profile: model.todaysProfile.id, isMoving: isMoving, showsDays: true) { model.open($0, among: tasks, from: $1) }
+                RoutineFlow(tasks: tasks, routine: model.todaysRoutine.id, isMoving: isMoving, showsDays: true) { model.open($0, among: tasks, from: $1) }
                     .transition(.unfold(0, reduceMotion: reduceMotion))
             }
         }
