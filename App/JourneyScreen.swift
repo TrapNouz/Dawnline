@@ -168,8 +168,7 @@ struct JourneyScreen: View {
                 ForEach(Stage.allCases, id: \.self) { stage in
                     let isReached = stage <= journey.stage
                     Button { look(at: stage) } label: {
-                        StagePicture(stage: stage)
-                            .grayscale(Appearance.shared.isInk ? 1 : 0)
+                        Group { if Appearance.shared.isInk { InkStage(stage: stage) } else { StagePicture(stage: stage) } }
                             .opacity(isReached ? 1 : 0.45)
                             .padding(4)
                             .overlay { Circle().strokeBorder(Palette.line, lineWidth: 2.6).opacity(stage == shown ? 1 : 0) }

@@ -963,9 +963,8 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["start"].tap()
         Thread.sleep(forTimeInterval: 7)
         app.buttons["done"].tap()
-        Thread.sleep(forTimeInterval: 4)
-        app.buttons["startNext"].tap()
-        Thread.sleep(forTimeInterval: 3)
+        // The cooldown has only four seconds, and the next task starts by itself.
+        Thread.sleep(forTimeInterval: 9)
         for tab in ["To-do", "Quick", "Journey", "Routine"] {
             app.buttons[tab].tap()
             Thread.sleep(forTimeInterval: 1.5)

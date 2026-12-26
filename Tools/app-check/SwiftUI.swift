@@ -509,3 +509,4 @@ public class CATransaction { public class func begin() {}; public class func com
 public class CGPath {}
 public class CGMutablePath: CGPath { public override init() {}; public func addLines(between: [CGPoint]) {}; public func closeSubpath() {}; public func addRect(_ r: CGRect) {}; public func addPath(_ p: CGPath) {} }
 public struct SymbolRenderingMode { public static let palette = Self(), monochrome = Self(), hierarchical = Self() }
+public struct EllipticalGradient: ShapeStyle, View { public init(stops: [Gradient.Stop], center: UnitPoint = .center, startRadiusFraction: CGFloat = 0, endRadiusFraction: CGFloat = 0.5) {}; public var body: some View { AnyV() } }

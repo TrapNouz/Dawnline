@@ -87,6 +87,50 @@ struct InkComet: View {
     }
 }
 
+/// A stage of the comet as a small sign: a dot whose tail gets longer and wider, and a crystal at the end.
+struct InkStage: View {
+    let stage: Stage
+
+    var body: some View {
+        let place = Double(Stage.allCases.firstIndex(of: stage) ?? 0)
+        Canvas { context, size in
+            let colour = GraphicsContext.Shading.color(Palette.tick), line = StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round)
+            if place >= 5 {
+                // Cut like a gem, and the last one shines.
+                let box = CGRect(x: size.width * 0.33, y: size.height * 0.24, width: size.width * 0.34, height: size.height * 0.52), high = box.minY + box.height * 0.32
+                context.stroke(Path { path in
+                    path.addLines([CGPoint(x: box.midX, y: box.minY), CGPoint(x: box.maxX, y: high), CGPoint(x: box.midX, y: box.maxY), CGPoint(x: box.minX, y: high)])
+                    path.closeSubpath()
+                    path.addLines([CGPoint(x: box.minX, y: high), CGPoint(x: box.maxX, y: high)])
+                }, with: colour, style: line)
+                if place > 5 {
+                    for step in 0..<8 where step % 4 != 2 {
+                        let angle = Double(step) / 8 * 2 * .pi, middle = CGPoint(x: size.width / 2, y: size.height / 2), from = size.width * 0.35, to = size.width * 0.43
+                        context.stroke(Path { path in
+                            path.move(to: CGPoint(x: middle.x + cos(angle) * from, y: middle.y + sin(angle) * from))
+                            path.addLine(to: CGPoint(x: middle.x + cos(angle) * to, y: middle.y + sin(angle) * to))
+                        }, with: colour, style: line)
+                    }
+                }
+            } else {
+                let bold = size.width * (0.075 + 0.014 * place), head = CGPoint(x: size.width * (0.5 + 0.035 * place), y: size.height * (0.5 - 0.035 * place)), count = Int(place)
+                context.fill(Path(ellipseIn: CGRect(x: head.x - bold, y: head.y - bold, width: bold * 2, height: bold * 2)), with: colour)
+                for number in 0..<count {
+                    // Side by side, down to the left. The middle one is the longest.
+                    let side = (Double(number) - Double(count - 1) / 2) * size.width * 0.075, long = size.width * (0.2 + 0.045 * place) - abs(side) * 0.8, start = bold + 2.5
+                    context.stroke(Path { path in
+                        path.move(to: CGPoint(x: head.x - 0.707 * (start + side), y: head.y + 0.707 * (start - side)))
+                        path.addLine(to: CGPoint(x: head.x - 0.707 * (start + long + side), y: head.y + 0.707 * (start + long - side)))
+                    }, with: colour, style: line)
+                }
+            }
+        }
+        .frame(width: 38, height: 38)
+        .background(Palette.quiet, in: .circle)
+        .accessibilityHidden(true)
+    }
+}
+
 /// The settings lists of iOS, in the theme that is on. In Ink they have its page and its cards.
 struct PlainForm<Content: View>: View {
     @ViewBuilder let content: Content
