@@ -2,9 +2,8 @@
 
 ## 2.7.1
 
-- Fixed: Quick was night all day. It goes with the sun now, like the rest: bright by day, a starry sky once it is dark.
-- Fixed: the evening began at five by the clock, although in winter the sun is gone long before that. Now it begins half an hour before sunset.
-- Fixed: a routine that you started by day stayed bright when it got dark outside, and so did one before sunrise. On a dark iPhone it lies in soft lamplight then.
+- Every tab goes with the real sun now, and all of them show the same sky at the same time: bright by day, the colours of the sunset when it sets, and night after that. Before, To-do and Quick were night all day.
+- Fixed: a routine that you started by day stayed bright when it got dark outside. It lies in soft lamplight then, and so does one before sunrise.
 
 ## 2.7.0
 

@@ -213,7 +213,7 @@ The look that is Dawnline's own: what lies ahead is night, what is done is dayli
 
 **Limits**
 - Very large text keeps the classic look, because those pages have to scroll. With Reduce Motion the line stands where it belongs and nothing flies.
-- On a dark iPhone the day is softer, and once everything is done the sky is deep blue at the top, on both pages, so that the clock can be read on it. From half an hour before the sun sets (or from five, if that is earlier) until it rises, it is warm lamplight on both pages, so that nothing glares in a dark room. Quick has nothing ahead and nothing done, so the whole page goes with the sun: day while the sun is up, a starry night from then on.
+- On a dark iPhone the day is softer, and once everything is done the sky is deep blue at the top, on both pages, so that the clock can be read on it. All four tabs show the sky of the hour (`HourSky`), by the real sun and not by the setting of the iPhone: light while it is up, dark once it has set, exactly at sunset. What is done lies in the light by day and in warm lamplight at night. On a dark iPhone the day is a little softer.
 - Settings can switch to the classic look.
 
 ## Glass

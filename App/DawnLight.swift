@@ -54,6 +54,16 @@ struct DawnCut: View {
     /// The sky of such a page: deep at the top, so that the clock can be read on it, and clear under the veil.
     static let deepSky: [Gradient.Stop] = [(0x1C5CB9, 0.7, 0), (0x1C5CB9, 0.6, 0.08), (0x1F6ED8, 0.32, 0.21), (0x2F7AE0, 0.14, 0.37), (0x2F7AE0, 0, 0.62)]
         .map { .init(color: Color(RGB($0.0)).opacity($0.1), location: $0.2) }
+    /// The sky behind the comet by day. Its light adds to what is there, so this one is deeper than the sky of the other tabs.
+    static func cometDay(_ phase: Sky.Phase) -> [Color] {
+        let colours: (UInt32, UInt32) = switch phase {
+        case .dawn: (0x5B6FB0, 0xE0A98F)
+        case .dusk: (0x5A5FA8, 0xE09A7C)
+        case .morning: (0x3B76BE, 0xA9C6E4)
+        case .day, .night: (0x2F6FBE, 0x8FBBE8)
+        }
+        return [Color(RGB(colours.0)), Color(RGB(colours.1))]
+    }
     /// Behind the clock once such a page has been scrolled.
     static let deepBar = Color(RGB(0x4376BC))
     /// White under the veil.
@@ -65,7 +75,6 @@ struct DawnCut: View {
 
     // The to-do page is calmer, and its day is not quite white, so that cards can be seen on it.
     static let nightPage = Color(RGB(0x10163A)), dayPage = Color(RGB(0xF7F4F0)), softPage = Color(RGB(0xECE5DC)), lampPage = Color(RGB(0x231A1F))
-    static let quietNight = stops([(0x04060F, 0), (0x0A1029, 0.5), (0x10163A, 1)])
     static let land = stops([(0xFFD9AE, 0), (0xFFE9D0, 0.2), (0xFBF1E6, 0.5), (0xF7F4F0, 1)])
     static let softLand = stops([(0xF6CB9A, 0), (0xF1DABD, 0.2), (0xEFE3D3, 0.5), (0xECE5DC, 1)])
     static let lampLand = stops([(0xF0AE76, 0), (0xA5633F, 0.05), (0x5E3A2F, 0.17), (0x372629, 0.45), (0x231A1F, 1)])
@@ -163,15 +172,19 @@ enum NightStars {
 
 // MARK: The to-do page
 
-/// The sky over what is still to do. It stays where it is while the page scrolls.
-struct NightSky: View {
+/// The sky of the hour, the same on every tab. It stays where it is while the page scrolls, and goes over into the page below.
+struct HourSky: View {
+    @Environment(AppModel.self) private var model
+    /// Whether the iPhone itself is dark. The day is a little softer then.
+    let isSoft: Bool
+
     var body: some View {
-        Canvas { context, size in
-            let all = Path(CGRect(origin: .zero, size: size))
-            context.fill(all, with: .linearGradient(Gradient(stops: DawnColors.quietNight), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
-            context.paintStars(on: size, seconds: 0) { _, y in 1 - 0.75 * y / Double(size.height) }
-        }
-        .accessibilityHidden(true)
+        let page = model.skyPage(isSoft ? .dark : .light)
+        SkyView(phase: model.sky.phase)
+            .overlay { if isSoft, !model.isDark { LinearGradient(stops: DawnColors.deepSky, startPoint: .top, endPoint: .bottom).overlay(DawnColors.veil) } }
+            .overlay { LinearGradient(stops: [.init(color: page.opacity(0), location: 0.3), .init(color: page, location: 0.74)], startPoint: .top, endPoint: .bottom) }
+            .environment(\.colorScheme, model.outside)
+            .accessibilityHidden(true)
     }
 }
 
@@ -311,7 +324,7 @@ extension AppModel {
     func usesDawn(_ typeSize: DynamicTypeSize) -> Bool { data.look == .dawn && !typeSize.isAccessibilitySize }
 
     /// `scheme` is that of the phone.
-    func land(_ scheme: ColorScheme) -> DawnGround { scheme == .light ? .day : isDark ? .lamp : .soft }
+    func land(_ scheme: ColorScheme) -> DawnGround { isDark ? .lamp : scheme == .dark ? .soft : .day }
 
     var isRunning: Bool {
         guard let run else { return false }
@@ -322,16 +335,15 @@ extension AppModel {
         guard let run, run.isOver else { return false }
         return run.finished.contains(run.current.id)
     }
-    /// It was started in the evening, so its light goes out.
     /// It began by day or early in the morning, and it is dark outside: what is done lies in lamplight then, not in daylight.
     func isLampRun(_ scheme: ColorScheme) -> Bool { !isEveningRun && land(scheme) == .lamp }
+    /// It was started after sunset, so its light goes out.
     var isEveningRun: Bool { data.isEveningRun(endedAt: run?.endedAt ?? TestSupport.skyTime(calendar) ?? .now, calendar: calendar) }
 
-    /// How the Routine page looks once a routine is done: day until it gets dark outside, or night after one in the evening. Nil follows the phone.
-    var routineScheme: ColorScheme? {
-        if let run, run.isOver { return isEveningRun ? .dark : isDark ? nil : .light }
-        guard let result = routineResult else { return nil }
-        if result.wasEvening == true { return .dark }
-        return isDark ? nil : .light
-    }
+    /// After sunset the clock of the iPhone and all that opens go dark with the tabs, on a light iPhone too.
+    var nightScheme: ColorScheme? { data.look == .dawn && isDark ? .dark : nil }
+    /// Every tab is as light as it is outside: day while the sun is up, night once it has set.
+    var outside: ColorScheme { isDark ? .dark : .light }
+    /// What all tabs end in below the sky.
+    func skyPage(_ scheme: ColorScheme) -> Color { isDark ? DawnColors.nightPage : scheme == .dark ? DawnColors.softPage : DawnColors.dayPage }
 }

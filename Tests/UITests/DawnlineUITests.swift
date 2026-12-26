@@ -790,12 +790,18 @@ final class DawnlineUITests: XCTestCase {
         shot("N6 over at night")
     }
 
-    /// Quick goes with the sun: day while it is up, night once it is gone.
-    func testQuickGoesWithTheSun() {
-        for (index, (hour, look)) in [("9", "-dark"), ("13", "-dark"), ("19", "-dark"), ("13", "-light"), ("19", "-light")].enumerated() {
-            launch("-quickPage", "-timers", "-hour", hour, look, "-corners", "round")
-            XCTAssertTrue(quick("Call Mia back").waitForExistence(timeout: 10))
-            shot("N\(index + 7) quick at \(hour) \(look)")
+    /// Every tab shows the same sky at the same hour: day while the sun is up, night once it has set. The iPhone itself can be light or dark.
+    func testEveryTabGoesWithTheSun() {
+        for (hour, look) in [("6", "-dark"), ("13", "-dark"), ("18", "-dark"), ("22", "-dark"), ("13", "-light"), ("22", "-light")] {
+            launch("-few", "-hour", hour, look, "-corners", "round")
+            XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+            shot("S\(hour) \(look) 1")
+            for (index, tab) in ["To-do", "Quick", "Journey"].enumerated() {
+                app.buttons[tab].tap()
+                XCTAssertTrue(app.buttons[["sectionMenu", "quickHistory", "xp"][index]].waitForExistence(timeout: 5) || tab == "Journey")
+                Thread.sleep(forTimeInterval: 1)
+                shot("S\(hour) \(look) \(index + 2)")
+            }
         }
     }
 
