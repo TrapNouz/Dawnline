@@ -54,13 +54,13 @@ struct DawnCut: View {
     /// The sky of such a page: deep at the top, so that the clock can be read on it, and clear under the veil.
     static let deepSky: [Gradient.Stop] = [(0x1C5CB9, 0.7, 0), (0x1C5CB9, 0.6, 0.08), (0x1F6ED8, 0.32, 0.21), (0x2F7AE0, 0.14, 0.37), (0x2F7AE0, 0, 0.62)]
         .map { .init(color: Color(RGB($0.0)).opacity($0.1), location: $0.2) }
-    /// The sky behind the comet by day. Its light adds to what is there, so this one is deeper than the sky of the other tabs.
-    static func cometDay(_ phase: Sky.Phase) -> [Color] {
+    /// The sky behind the comet by day, in the colours of the other tabs.
+    static func cometDay(_ phase: Sky.Phase, isSoft: Bool) -> [Color] {
         let colours: (UInt32, UInt32) = switch phase {
-        case .dawn: (0x5B6FB0, 0xE0A98F)
-        case .dusk: (0x5A5FA8, 0xE09A7C)
-        case .morning: (0x3B76BE, 0xA9C6E4)
-        case .day, .night: (0x2F6FBE, 0x8FBBE8)
+        case .dawn: isSoft ? (0x5479C2, 0xDCC8DA) : (0xA0B4E2, 0xDCCFE0)
+        case .dusk: isSoft ? (0x4E70C0, 0xE0BBD4) : (0x9CA0DA, 0xE3BBD0)
+        case .morning: isSoft ? (0x4079C8, 0xC3D4EC) : (0x98C2F4, 0xD3E2F6)
+        case .day, .night: isSoft ? (0x3F78CC, 0x9FC4EE) : (0x7FBBF8, 0xC4E0FF)
         }
         return [Color(RGB(colours.0)), Color(RGB(colours.1))]
     }
@@ -222,6 +222,9 @@ struct DawnEdge: View {
                         land.page.frame(height: 6000)
                     }
                     .offset(y: -EdgePicture.line - Self.foot - (isDay ? 150 : 0))
+                    // At night the lamp goes out once all is done, and the sky of the other tabs is back.
+                    .opacity(isDay && land == .lamp ? 0 : 1)
+                    .animation(.easeInOut(duration: 0.8).delay(isDay ? 0.5 : 0), value: isDay)
                 }
             }
             .allowsHitTesting(false)

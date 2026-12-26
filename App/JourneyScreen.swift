@@ -17,7 +17,7 @@ struct JourneyScreen: View {
 
     var body: some View {
         // Read out here: inside the reader alone, a change can be missed.
-        let journey = self.journey, hasSky = model.usesDawn(typeSize), isDay = hasSky && !model.isDark, isSoft = isDay && scheme == .dark
+        let journey = self.journey, hasSky = model.usesDawn(typeSize), isDay = hasSky && !model.isDark, isSoft = isDay && scheme == .dark, isNight = hasSky && model.isDark, ground = Palette.ground(on: isNight ? .night : .page)
         GeometryReader { geo in
             let scale = geo.size.width / CometScene.width, top = geo.safeAreaInsets.top
             ScrollView {
@@ -40,9 +40,9 @@ struct JourneyScreen: View {
                     .padding(.bottom, 24)
                     .frame(maxWidth: .infinity)
                     .background {
-                        Hill().fill(Palette.ground)
+                        Hill().fill(ground)
                             // The ground goes on below, so no sky shows under it.
-                            .overlay(alignment: .bottom) { Palette.ground.frame(height: 1000).offset(y: 999) }
+                            .overlay(alignment: .bottom) { ground.frame(height: 1000).offset(y: 999) }
                     }
                 }
                 .frame(minHeight: geo.size.height, alignment: .top)
@@ -53,19 +53,20 @@ struct JourneyScreen: View {
             .background(alignment: .top) {
                 ZStack(alignment: .top) {
                     // Starts anew for every stage, so each one comes flying in. The new sky lies under the old one, which fades away.
-                    CometSky(stage: shown, journey: journey, isCalm: reduceMotion || TestSupport.isCalm, day: isDay ? DawnColors.cometDay(model.sky.phase) : nil)
+                    CometSky(stage: shown, journey: journey, isCalm: reduceMotion || TestSupport.isCalm, day: isDay ? DawnColors.cometDay(model.sky.phase, isSoft: isSoft) : nil)
                         .frame(height: CometScene.height * scale)
                         .id(looks)
                         .zIndex(Double(-looks))
                         .transition(.asymmetric(insertion: .identity, removal: .opacity))
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
-                .background(Palette.ground)
+                .background(ground)
                 .ignoresSafeArea()
             }
         }
         // As light as the other tabs, by the sun.
         .environment(\.colorScheme, hasSky ? model.outside : scheme)
+        .environment(\.cardGround, isNight ? .night : .page)
         .overlay { if isSoft { DawnColors.veil.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) } }
     }
 
