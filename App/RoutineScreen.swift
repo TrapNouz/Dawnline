@@ -574,6 +574,11 @@ private struct StartBottom: View {
                         // In Ink this button becomes the line that falls down.
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.startFrame = $0 }
                         .accessibilityIdentifier("start")
+                        // On its way out of the screen it fades, or it would be a dark smear behind the clock.
+                        .visualEffect { content, place in
+                            let top = Double(place.frame(in: .global).minY)
+                            return content.opacity(min(1, max(0, (top - 4) / 52)))
+                        }
                         .transition(.swap(reduceMotion))
                 }
             }
