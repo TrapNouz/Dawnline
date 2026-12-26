@@ -12,7 +12,7 @@ struct SettingsView: View {
                 NotificationsOff()
                 Section {
                     row("Start time", "When you begin", "bell.fill", .orange, value: Text(model.data.morning.reminds ? model.timeText(startMinutes) : "Off")) { StartTimePage() }
-                    row("Routine", "Cooldown, profiles and packs", "sunrise.fill", .orange) { RoutineSettings() }
+                    row("Routine", "Routines, profiles and packs", "sunrise.fill", .orange) { RoutineSettings() }
                     row("Bin", "Deleted to-dos and lists", "trash.fill", .green, value: model.data.bin.isEmpty ? Text("Empty") : Text("\(model.data.bin.count)")) { BinPage().closesSettings() }
                 }
                 Section("Customize") {
@@ -146,6 +146,7 @@ struct StartTimePage: View {
         if morning.repeats { text += " It comes back every 2 minutes, for up to an hour, until you open Dawnline." }
         if morning.startsOnOpen { text += " Opening the app yourself starts it too, from an hour before until 4 hours after." }
         for profile in model.data.allProfiles { if let minutes = profile.minutes { text += " \(profile.name) has its own start time: \(model.timeText(minutes))." } }
+        for routine in model.data.moreRoutines { if let minutes = routine.minutes { text += " \(routine.name) starts at \(model.timeText(minutes))." } }
         return text
     }
 }
@@ -162,6 +163,9 @@ private struct RoutineSettings: View {
                 Text("A cooldown is the break between two tasks. To change a single one, tap its task on the Routine page. While your routine is paused, a notification comes every 5 minutes, for up to 2 hours, until you go on.")
             }
             Section {
+                NavigationLink { DayRoutineList().closesSettings() } label: {
+                    if model.hasSeveralRoutines { LabeledContent("Routines", value: "\(model.todaysRoutines.count)") } else { Text("Routines") }
+                }
                 NavigationLink { ProfileList().closesSettings() } label: {
                     // With an empty value VoiceOver would have no name for the row.
                     if model.data.usesProfiles { LabeledContent("Profiles", value: model.todaysProfile.name) } else { Text("Profiles") }

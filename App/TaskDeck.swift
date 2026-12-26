@@ -311,7 +311,7 @@ private struct TaskCard: View {
 
     private static func fallback(_ task: RoutineTask) -> String { if case .water = task.kind { "drop.fill" } else { "sun.max.fill" } }
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var profile: UUID { task.profileID ?? RoutineProfile.mainID }
+    private var routine: UUID { task.profileID ?? RoutineProfile.mainID }
 
     var body: some View {
         ScrollView {
@@ -420,16 +420,16 @@ private struct TaskCard: View {
                 Label("Timed task", systemImage: "timer").tag(false)
                 Label("Water", systemImage: "drop").tag(true)
             }
-            if model.data.usesProfiles {
-                Picker("Profile", systemImage: "person.crop.circle", selection: Binding(get: { profile }, set: { new in change { $0.profileID = new == RoutineProfile.mainID ? nil : new } })) {
-                    ForEach(model.data.allProfiles) { Text($0.name).tag($0.id) }
+            if model.data.allRoutines.count > 1 {
+                Picker("Routine", systemImage: "sun.horizon", selection: Binding(get: { routine }, set: { new in change { $0.profileID = new == RoutineProfile.mainID ? nil : new } })) {
+                    ForEach(model.data.allRoutines) { Text(model.data.fullName(of: $0)).tag($0.id) }
                 }
                 .pickerStyle(.menu)
             }
             if count > 1 {
                 Button("Use this cooldown for all", systemImage: "cup.and.saucer") {
                     let seconds = model.data.cooldown(after: task)
-                    model.change { $0.setCooldowns(seconds, in: profile) }
+                    model.change { $0.setCooldowns(seconds, in: routine) }
                 }
             }
             Button("Delete task", systemImage: "trash", role: .destructive) { confirmsDelete = true }

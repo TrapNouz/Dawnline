@@ -48,7 +48,7 @@ struct ProfileList: View {
                 }
                 Button("Add a profile", systemImage: "plus") { isAdding = true }.accessibilityIdentifier("addProfile")
             } footer: {
-                Text("For work, weekends, holidays or anything else. Each profile has its own tasks.")
+                Text("For work days, weekends, holidays or anything else. Each profile has its own routines.")
             }
             if model.data.usesProfiles {
                 Section {
@@ -99,7 +99,8 @@ struct ProfileList: View {
     }
 
     private func detail(_ profile: RoutineProfile) -> String {
-        var parts = [model.summary(of: profile.id)]
+        let routines = model.data.routines(in: profile.id)
+        var parts = [routines.count > 1 ? "\(routines.count) routines" : model.summary(of: profile.id)]
         if !profile.weekdays.isEmpty { parts.append(model.dayNames(profile.weekdays)) }
         return parts.joined(separator: ", ")
     }
@@ -140,7 +141,10 @@ struct ProfileEditor: View {
                 VStack(spacing: 18) {
                     EditorHeader(symbol: icon.symbol, tint: .orange, prompt: "Profile name", name: $name)
                     IconPicker(name: name, icon: $icon)
-                    if let original { taskRow(original.id) } else { startWith }
+                    if let original {
+                        // Several routines have their own pages, on the line of the day and in Settings.
+                        if !model.data.hasSeveralRoutines(in: original.id) { taskRow(original.id) }
+                    } else { startWith }
                     days
                     startTime
                     if let original, original.id != RoutineProfile.mainID { deleteButton(original) }
@@ -151,7 +155,7 @@ struct ProfileEditor: View {
         }
         .onChange(of: name) { icon.update(name: name, fallback: Self.fallback) }
         .onAppear { if original?.minutes == nil { minutes = model.data.morning.minutes } }
-        .sheet(isPresented: $showsTasks) { RoutineEditor(profile: original?.id ?? RoutineProfile.mainID) }
+        .sheet(isPresented: $showsTasks) { RoutineEditor(routine: original?.id ?? RoutineProfile.mainID) }
     }
 
     private func taskRow(_ id: UUID) -> some View {
@@ -236,11 +240,16 @@ struct ProfileEditor: View {
     }
 
     private func save() {
-        let profile = RoutineProfile(id: original?.id ?? UUID(), name: trimmed, symbol: icon.symbol, weekdays: weekdays, minutes: hasOwnTime ? minutes : nil)
+        // The name of its routine stays.
+        var profile = original.map { model.data.profile($0.id) } ?? RoutineProfile(name: trimmed)
+        (profile.name, profile.symbol, profile.weekdays, profile.minutes) = (trimmed, icon.symbol, weekdays, hasOwnTime ? minutes : nil)
         withAnimation(Motion.behindSheet) {
             model.change { data in
                 data.save(profile)
-                if let copied { data.copyTasks(from: copied, to: profile.id) }
+                if let copied {
+                    data.copyTasks(from: copied, to: profile.id)
+                    data.copyMoreRoutines(from: copied, to: profile.id)
+                }
             }
         }
         dismiss()

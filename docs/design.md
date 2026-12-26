@@ -127,13 +127,23 @@ Bottles can also be added outside the routine, from the start screen.
 **Packs** are routines in a small JSON file ending in `.dawnline`, sent with the share sheet and opened from any app.
 
 - A pack holds names, icons, times, weekdays and water goals. It never holds results, to-dos, settings or anything that runs.
-- Opening one only shows it. Routines become new profiles by default; one routine can also join or replace an existing one, with a question before replacing.
+- Opening one only shows it. Routines become routines of the day by default, or new profiles when one of them is for certain weekdays; one routine can also join or replace an existing one, with a question before replacing.
 - Weekdays and start times are sent only if the maker switches that on, and used only if the receiver does. They never take a weekday from another profile.
 - A file can come from anyone, so every value is limited and cleaned: at most 1 MB, 20 routines and 100 tasks each, known icons only, no hidden characters.
 - The first number in the file is its format. A file from a newer app says so instead of opening wrongly. Format 1 must keep opening forever.
 - A pack made here points at profiles, so sharing it again sends the tasks as they are then.
 
 **Presets** are never added or suggested unasked. The suggestion row is a setting, off by default.
+
+**Several routines a day** (nothing shows until a second one is made, except a row under the tasks that adds it)
+- They are the parts of a day. Profiles are kinds of days, and each has routines of its own.
+- The line of the day lies under Start: a stop for each, with its start time, or how long it takes without one. A tap on another stop shows it, a tap on the chosen one opens it. The plus at the end adds one.
+- The light (`LightGlide`): 0.62 seconds on its way, a little over its goal, and half a second in which its wave calms down. Only behind it does the line move. A finger can pull it along from the sun itself, so the page still scrolls everywhere else. In Lines there is no sun: eight lines part around the stop. With Reduce Motion it is just there.
+- Which one is shown: the latest that is due (from an hour before its start time) and not done; else the first one without a start time; else the last one that is done; else the next one. One that was picked by hand stays until the app was away for ten minutes.
+- After a routine the light is still on it, gets a tick, and goes on to the next one a moment later.
+- The first routine of a profile has the profile's ID, and its start time is the one from Settings. Deleting it moves the next one up. The last one can't be deleted.
+- XP stays capped per day, whatever the number of routines.
+- In Obsidian each further routine is a `##` heading: "Evening", or "Work: Evening" for one of another profile.
 
 **Profiles** (nothing shows until a second one is made)
 - Each is a routine of its own, for any purpose. The first one is called Personal and can be renamed.

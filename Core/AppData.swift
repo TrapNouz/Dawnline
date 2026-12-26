@@ -46,39 +46,9 @@ extension AppData {
     /// How long before and after the start time opening the app counts as the morning.
     static let early: TimeInterval = 3600, late: TimeInterval = 4 * 3600
 
-    /// When the routine should start on that day. Nil without a start time, or on a day without tasks.
+    /// When the first routine of that day should start. Nil without a start time, or on a day without tasks.
     public func morningStart(on day: Date, calendar: Calendar) -> Date? {
-        guard morning.reminds, !tasks(on: day, calendar: calendar).isEmpty else { return nil }
-        let minutes = profile(on: day, calendar: calendar).minutes ?? morning.minutes
-        return calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day)
-    }
-
-    /// Today's routine was started, or the app was opened after its notification. No more are needed today.
-    public func morningIsAnswered(at now: Date, calendar: Calendar) -> Bool {
-        [morning.lastStart, morning.lastAnswer].contains { $0.map { calendar.isDate($0, inSameDayAs: now) } ?? false }
-    }
-
-    /// The app is open at `now`. Returns true when that answered today's notification.
-    @discardableResult
-    public mutating func answerMorning(at now: Date, calendar: Calendar) -> Bool {
-        guard let start = morningStart(on: now, calendar: calendar), now >= start, !morningIsAnswered(at: now, calendar: calendar) else { return false }
-        morning.lastAnswer = now
-        return true
-    }
-
-    /// A start time that was just moved to later today counts today, even after an earlier one was answered.
-    public mutating func renewMorning(since old: AppData, at now: Date, calendar: Calendar) {
-        guard run?.isOver ?? true, let start = morningStart(on: now, calendar: calendar), start > now,
-              start != old.morningStart(on: now, calendar: calendar) else { return }
-        morning.lastStart = nil
-        morning.lastAnswer = nil
-    }
-
-    /// Opening the app now should start the routine: around its start time, once a day.
-    public func startsOnOpening(at now: Date, calendar: Calendar) -> Bool {
-        guard morning.startsOnOpen, run == nil, let start = morningStart(on: now, calendar: calendar) else { return false }
-        if let last = morning.lastStart, calendar.isDate(last, inSameDayAs: now) { return false }
-        return now >= start.addingTimeInterval(-Self.early) && now <= start.addingTimeInterval(Self.late)
+        start(of: routineForGettingUp(on: day, calendar: calendar), on: day, calendar: calendar)
     }
 }
 
@@ -113,7 +83,7 @@ public struct AppData: Codable, Equatable, Sendable {
     public var glass = 0.0
     /// How a routine task opens.
     public var editStyle = EditStyle.cards
-    /// Today's finished routines, one for each profile at most.
+    /// Today's finished routines, one result for each at most.
     public var routineResults: [RoutineResult] = []
     /// Packs made here, to share again.
     public var packs: [OwnPack] = []
@@ -122,6 +92,8 @@ public struct AppData: Codable, Equatable, Sendable {
     public var mainProfile = RoutineProfile(id: RoutineProfile.mainID, name: "Personal")
     /// Every profile but the main one.
     public var profiles: [RoutineProfile] = []
+    /// Every routine but the first one of each profile.
+    public var moreRoutines: [DayRoutine] = []
     /// The profile in use on days that nothing else decides. Nil is the main one.
     public var currentProfile: UUID?
     /// Profiles chosen for one date, by day ("2027-05-27").
@@ -171,6 +143,7 @@ public struct AppData: Codable, Equatable, Sendable {
         hasSeenIntro = try values.decodeIfPresent(Bool.self, forKey: .hasSeenIntro) ?? false
         mainProfile = try values.decodeIfPresent(RoutineProfile.self, forKey: .mainProfile) ?? mainProfile
         profiles = try values.decodeIfPresent([RoutineProfile].self, forKey: .profiles) ?? []
+        moreRoutines = try values.decodeIfPresent([DayRoutine].self, forKey: .moreRoutines) ?? []
         currentProfile = try values.decodeIfPresent(UUID.self, forKey: .currentProfile)
         profileDays = try values.decodeIfPresent([String: UUID].self, forKey: .profileDays) ?? [:]
         journey = try values.decodeIfPresent(Journey.self, forKey: .journey) ?? Journey()
@@ -187,9 +160,9 @@ public struct AppData: Codable, Equatable, Sendable {
         editStyle = try values.decodeIfPresent(String.self, forKey: .editStyle).flatMap(EditStyle.init) ?? .cards
     }
 
+    /// Everything in all routines of a day.
     public func tasks(on date: Date, calendar: Calendar) -> [RoutineTask] {
-        let weekday = calendar.component(.weekday, from: date)
-        return tasks(in: profile(on: date, calendar: calendar).id).filter { $0.weekdays.contains(weekday) }
+        routines(on: date, calendar: calendar).flatMap { tasks(in: $0.id, on: date, calendar: calendar) }
     }
 
     /// How long these take one after another, in seconds, with the cooldowns between them.
@@ -223,25 +196,25 @@ public struct AppData: Codable, Equatable, Sendable {
     }
 
     /// Every cooldown in one routine.
-    public mutating func setCooldowns(_ seconds: Int, in profile: UUID) {
-        for task in tasks(in: profile) { setCooldown(seconds, after: task.id) }
+    public mutating func setCooldowns(_ seconds: Int, in routine: UUID) {
+        for task in tasks(in: routine) { setCooldown(seconds, after: task.id) }
     }
 
     /// Nil when they differ. What the last task remembers does not count, because nothing comes after it.
-    public func commonCooldown(in profile: UUID) -> Int? {
-        let lengths = Set(tasks(in: profile).dropLast().map { cooldown(after: $0) })
+    public func commonCooldown(in routine: UUID) -> Int? {
+        let lengths = Set(tasks(in: routine).dropLast().map { cooldown(after: $0) })
         return lengths.count > 1 ? nil : lengths.first ?? running.cooldown
     }
 
     /// The same for all routines.
     public var commonCooldown: Int? {
-        let lengths = Set(allProfiles.flatMap { tasks(in: $0.id).dropLast().map { cooldown(after: $0) } })
+        let lengths = Set(allRoutines.flatMap { tasks(in: $0.id).dropLast().map { cooldown(after: $0) } })
         return lengths.count > 1 ? nil : lengths.first ?? running.cooldown
     }
 
     /// A new task goes along with the others in its routine. Nil is the usual one.
-    public func cooldownForNewTask(in profile: UUID) -> Int? {
-        let own = Set(tasks(in: profile).map(\.cooldown))
+    public func cooldownForNewTask(in routine: UUID) -> Int? {
+        let own = Set(tasks(in: routine).map(\.cooldown))
         return own.count == 1 ? own.first ?? nil : nil
     }
 
