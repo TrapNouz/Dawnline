@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.1.0
+
+- Several routines a day: one for the morning, one for the gym, one for the evening, or whatever your day needs. Each has its own tasks, icon and start time. Add another one below your tasks.
+- The line of your day: with two or more routines, a line with a stop for each lies under Start. A small sun rests on the one you see. Tap another one and it glides there, or pull it along with your finger. In Lines, the lines themselves part around the stop.
+- Dawnline shows the routine that fits the time by itself. When one is done it gets a tick, and the light goes on to the next.
+- Each routine has its own notification, its own entry in your calendar and its own heading in Obsidian. Profiles stay, and every profile can have its own routines.
+- Packs can become routines of your day.
+- Fixed: two tasks could swap places once in the Obsidian note after a heading was renamed there.
+
 ## 3.0.0
 
 - Themes: choose the look of the whole app under Settings > Theme. Three small phones show how each one moves, and a drop spreads over your screen when you pick one.

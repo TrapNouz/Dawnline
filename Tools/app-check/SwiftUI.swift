@@ -128,7 +128,7 @@ extension AnimationTimelineSchedule: TimelineSchedule {}
 extension TimelineSchedule where Self == AnimationTimelineSchedule { public static func animation(minimumInterval: Double? = nil, paused: Bool = false) -> AnimationTimelineSchedule { .init() } }
 public struct Canvas: View { public init(opaque: Bool = false, renderer: @escaping (inout GraphicsContext, CGSize) -> Void) {}; public var body: Never { fatalError() } }
 public struct GraphicsContext {
-    public struct BlendMode { public static var plusLighter: Self { Self() }; public static var normal: Self { Self() } }
+    public struct BlendMode { public static var plusLighter: Self { Self() }; public static var normal: Self { Self() }; public static var clear: Self { Self() } }
     public struct Shading { public static func color(_ c: Color) -> Self { Self() }; public static func linearGradient(_ g: Gradient, startPoint: CGPoint, endPoint: CGPoint) -> Self { Self() }; public static func radialGradient(_ g: Gradient, center: CGPoint, startRadius: CGFloat, endRadius: CGFloat) -> Self { Self() } }
     public struct Filter { public static func shadow(color: Color, radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> Self { Self() } }
     public mutating func addFilter(_ f: Filter) {}; public mutating func clip(to: Path) {}
@@ -170,7 +170,7 @@ extension View {
     public func task(@_inheritActorContext _ a: @escaping @Sendable () async -> Void) -> some View { AnyV() }; public func task<T: Equatable>(id: T, @_inheritActorContext _ a: @escaping @Sendable () async -> Void) -> some View { AnyV() }
     public func onGeometryChange<T: Equatable & Sendable>(for: T.Type, of: @escaping @Sendable (GeometryProxy) -> T, action: @escaping (T) -> Void) -> some View { AnyV() }
     public func sensoryFeedback<T: Equatable>(_ f: SensoryFeedback, trigger: T) -> some View { AnyV() }; public func sensoryFeedback<T: Equatable>(_ f: SensoryFeedback, trigger: T, condition: @escaping (T, T) -> Bool) -> some View { AnyV() }
-    public func ignoresSafeArea() -> some View { AnyV() }; public func scrollBounceBehavior(_ b: BounceBehavior) -> some View { AnyV() }; public func scrollIndicators(_ v: Visibility) -> some View { AnyV() }
+    public func ignoresSafeArea() -> some View { AnyV() }; public func scrollBounceBehavior(_ b: BounceBehavior) -> some View { AnyV() }; public func scrollBounceBehavior(_ b: BounceBehavior, axes: Axis.Set) -> some View { AnyV() }; public func scrollIndicators(_ v: Visibility) -> some View { AnyV() }
     public func glassEffect<S: Shape>(_ g: Glass, in: S) -> some View { AnyV() }; public func buttonStyle<S: ButtonStyle>(_ s: S) -> some View { AnyV() }
     public func navigationTitle(_ k: LocalizedStringKey) -> some View { AnyV() }; public func navigationBarTitleDisplayMode(_ m: TitleMode) -> some View { AnyV() }; public func toolbar<C: ToolbarContent>(@ToolbarContentBuilder content: () -> C) -> some View { AnyV() }
 }

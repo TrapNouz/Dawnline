@@ -71,7 +71,7 @@ struct RoutineFlow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.pageScroller) private var scroller
     let tasks: [RoutineTask]
-    let profile: UUID
+    let routine: UUID
     /// Only then are the grips there, so that nothing moves by accident.
     let isMoving: Bool
     var fill = Palette.card
@@ -177,7 +177,7 @@ struct RoutineFlow: View {
                 guard tasks.indices.contains(place) else { return }
                 var order = tasks.map(\.id)
                 order.swapAt(index, place)
-                withAnimation(Self.shift) { model.change { $0.setOrder(order, in: profile) } }
+                withAnimation(Self.shift) { model.change { $0.setOrder(order, in: routine) } }
             }
             .accessibilityIdentifier("grip \(task.name)")
     }
@@ -224,7 +224,7 @@ struct RoutineFlow: View {
         let now = Sliding(from: held.from, moved: held.moved, heights: held.heights, gap: corners.gap), order = now.order(of: tasks.map(\.id))
         // One animation for all of it: the rows that made room are already where they belong, and must not move again.
         withAnimation(Self.shift) {
-            if now.target != held.from, tasks.count == held.heights.count { model.change { $0.setOrder(order, in: profile) } }
+            if now.target != held.from, tasks.count == held.heights.count { model.change { $0.setOrder(order, in: routine) } }
             (self.held, shown) = (nil, nil)
         }
     }
@@ -368,10 +368,10 @@ struct LengthFace: View {
 struct CooldownPicker: View {
     @Environment(AppModel.self) private var model
     /// Nil is every routine.
-    var profile: UUID?
+    var routine: UUID?
     private static let mixed = -1
 
-    private var common: Int? { if let profile { model.data.commonCooldown(in: profile) } else { model.data.commonCooldown } }
+    private var common: Int? { if let routine { model.data.commonCooldown(in: routine) } else { model.data.commonCooldown } }
 
     var body: some View {
         let common = common
@@ -387,6 +387,6 @@ struct CooldownPicker: View {
 
     private func set(_ seconds: Int) {
         guard seconds != Self.mixed else { return }
-        withAnimation(.smooth) { model.change { data in if let profile { data.setCooldowns(seconds, in: profile) } else { data.setCooldown(seconds) } } }
+        withAnimation(.smooth) { model.change { data in if let routine { data.setCooldowns(seconds, in: routine) } else { data.setCooldown(seconds) } } }
     }
 }
