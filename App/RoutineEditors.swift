@@ -10,7 +10,8 @@ struct TaskEditor: View {
     private let original: RoutineTask?
     @State private var name: String
     @State private var icon: AutoIcon
-    @State private var minutes: Int
+    /// In seconds.
+    @State private var length: Int
     @State private var isWater: Bool
     @State private var bottleML = 500
     @State private var goal = 4
@@ -20,6 +21,10 @@ struct TaskEditor: View {
     @State private var cooldown: Int?
     @State private var profile: UUID
     @State private var confirmsDelete = false
+    /// Since when its time is being taken right here.
+    @State private var since: Date?
+    /// One time at a time, and none in the middle of a routine.
+    private var canTrack: Bool { since != nil || !model.isRunning && model.data.track == nil }
 
     /// `profile` is where a new task goes.
     init(task: RoutineTask?, profile: UUID = RoutineProfile.mainID) {
@@ -27,7 +32,7 @@ struct TaskEditor: View {
         _profile = State(initialValue: task.map { $0.profileID ?? RoutineProfile.mainID } ?? profile)
         _name = State(initialValue: task?.name ?? "")
         _icon = State(initialValue: AutoIcon(symbol: task?.symbol, name: task?.name ?? "", fallback: Self.fallback))
-        _minutes = State(initialValue: task?.minutes ?? 10)
+        _length = State(initialValue: task?.length ?? 600)
         _weekdays = State(initialValue: task?.weekdays ?? RoutineTask.everyDay)
         _isHandsFree = State(initialValue: task?.isHandsFree ?? false)
         if case .water(let ml, let count)? = task?.kind {
@@ -79,14 +84,16 @@ struct TaskEditor: View {
         .onChange(of: isWater) { _, water in
             if water {
                 if trimmed.isEmpty { name = "Drink water" }
-                if original == nil { minutes = 2 }
+                if original == nil { length = 120 }
             } else {
                 if trimmed == "Drink water" { name = "" }
-                if original == nil { minutes = 10 }
+                if original == nil { length = 600 }
             }
             followName()
         }
         .onChange(of: name) { followName() }
+        // A page pulled down by accident would take the running time with it.
+        .interactiveDismissDisabled(since != nil)
     }
 
     private func followName() { icon.update(name: name, fallback: isWater ? "drop.fill" : Self.fallback) }
@@ -98,7 +105,7 @@ struct TaskEditor: View {
                     StepRow(title: "Bottle size", value: "\(bottleML) ml", amount: $bottleML, range: 100...1500, step: 50).tile(0, of: 3).transition(.settle(reduceMotion))
                     StepRow(title: "Daily goal", value: goal == 1 ? "1 bottle" : "\(goal) bottles", amount: $goal, range: 1...12).tile(1, of: 3).transition(.settle(reduceMotion))
                 }
-                StepRow(title: "Time to finish", value: "\(minutes) min", amount: $minutes, range: 1...180).tile(isWater ? 2 : 0, of: isWater ? 3 : sign == nil ? 1 : 2)
+                LengthRow(length: $length, since: canTrack ? $since : nil).tile(isWater ? 2 : 0, of: isWater ? 3 : sign == nil ? 1 : 2)
                 if let sign { HandsFreeRow(sign: sign, isOn: $isHandsFree).tile(1, of: 2).transition(.settle(reduceMotion)) }
             }
             .animation(.smooth(duration: 0.35), value: sign)
@@ -144,14 +151,17 @@ struct TaskEditor: View {
     }
 
     private func save() {
-        var task = RoutineTask(id: original?.id ?? UUID(), name: trimmed, symbol: icon.symbol, minutes: minutes,
+        var task = RoutineTask(id: original?.id ?? UUID(), name: trimmed, symbol: icon.symbol, minutes: 1,
                                kind: isWater ? .water(bottleML: bottleML, goal: goal) : .timed, weekdays: weekdays)
+        task.length = length
         task.profileID = profile == RoutineProfile.mainID ? nil : profile
         // What someone chose in the list behind this page in the meantime counts as well.
         let known = original.flatMap { old in model.data.tasks.first { $0.id == old.id } }
         task.cooldown = cooldown ?? (known == nil ? model.data.cooldownForNewTask(in: profile) : known?.cooldown)
         task.isHandsFree = isHandsFree && sign != nil
         model.saveTask(task)
+        // It is still being done. The clock goes on in the routine, and asks there at the end.
+        if let since { model.startTrack(of: task.id, since: since) }
         dismiss()
     }
 }
@@ -218,7 +228,10 @@ struct RoutineEditor: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
-                    TasksTitle(isMoving: $isMoving, canMove: tasks.count > 1, id: "editRoutine").padding(.horizontal, 16)
+                    TasksTitle(isMoving: $isMoving, canMove: tasks.count > 1, id: "editRoutine", track: tasks.isEmpty || model.isRunning ? nil : { y in
+                        withAnimation(TaskDeckLayer.opening) { open = model.tracking(among: tasks, from: y) }
+                    })
+                    .padding(.horizontal, 16)
                     RoutineFlow(tasks: tasks, profile: profile, isMoving: isMoving, fill: Palette.tile, showsDays: true) { task, y in
                         if model.data.editStyle == .page { editing = task } else {
                             withAnimation(TaskDeckLayer.opening) { open = OpenTask(id: task.id, ids: tasks.map(\.id), y: y) }

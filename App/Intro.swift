@@ -140,8 +140,9 @@ struct IntroView: View {
         Rows(fill: Palette.card) {
             row(0, "sun.horizon.fill", .orange, "Routine", "Timed tasks, one after another")
             row(1, "checklist", .green, "To-do", "Tasks, lists and folders")
-            row(2, "drop.fill", .blue, "Water", "Count your bottles along the way")
-            row(3, "link", .violet, "Your other apps", "Calendar, Reminders, Obsidian")
+            row(2, "timer", .pink, "Quick", "Small tasks, gone when the time is up")
+            row(3, "drop.fill", .blue, "Water", "Count your bottles along the way")
+            row(4, "link", .violet, "Your other apps", "Calendar, Reminders, Obsidian")
         }
     }
 
@@ -156,7 +157,7 @@ struct IntroView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
-        .tile(index, of: 4, fill: Palette.card, line: 72)
+        .tile(index, of: 5, fill: Palette.card, line: 72)
         .accessibilityElement(children: .combine)
     }
 

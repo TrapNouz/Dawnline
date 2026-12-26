@@ -39,7 +39,7 @@ struct PresetPage: View {
                 .multilineTextAlignment(.center)
                 Rows {
                     ForEach(Array(preset.steps.enumerated()), id: \.offset) { index, step in
-                        TaskPreview(name: step.name, symbol: IconCatalog.match(step.name) ?? preset.symbol, minutes: step.minutes, isWater: step.isWater)
+                        TaskPreview(name: step.name, symbol: IconCatalog.match(step.name) ?? preset.symbol, length: step.minutes * 60, isWater: step.isWater)
                             .tile(index, of: preset.steps.count, line: 72)
                     }
                 }

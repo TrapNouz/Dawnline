@@ -34,7 +34,10 @@ extension AppData {
     }
 
     /// A routine that is started in the evening gets darker as it goes on, until it is time to sleep.
-    public func isEveningRun(endedAt end: Date, calendar: Calendar) -> Bool { DayPart(at: morning.lastStart ?? end, calendar: calendar) == .evening }
+    public func isEveningRun(endedAt end: Date, calendar: Calendar) -> Bool {
+        let start = morning.lastStart ?? end
+        return DayPart(at: start, calendar: calendar) != .morning && Sky.isDark(at: start, calendar: calendar)
+    }
 
     /// The result of doing all of today's tasks.
     public func finishedForToday(at now: Date, calendar: Calendar) -> RoutineResult {

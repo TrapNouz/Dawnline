@@ -191,7 +191,7 @@ public struct Journey: Codable, Equatable, Sendable {
     }
 
     /// 2 for every planned minute, 10 at most. In full once half of its time went by.
-    static func worth(_ task: RoutineTask) -> Int { min(10, 2 * task.minutes) }
+    static func worth(_ task: RoutineTask) -> Int { min(10, task.length / 30) }
 
     private mutating func payTasks(_ old: AppData, _ new: AppData, at now: Date) {
         guard let run = new.run else { return }

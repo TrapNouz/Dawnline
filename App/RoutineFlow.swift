@@ -1,17 +1,50 @@
 import SwiftUI
 import DawnlineCore
 
-/// The title over a list of tasks. Edit brings out the grips that slide them to another place.
+/// The title over a list of tasks. Edit brings out the grips that slide them to another place, and Track time opens the cards that take the time of one.
 struct TasksTitle: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var isMoving: Bool
     /// One task alone has nowhere to go.
     let canMove: Bool
     var id = "editTasks"
+    /// Gets how far down the screen the button is, for the cards to come from there. Nil without tasks.
+    var track: ((CGFloat) -> Void)?
+    @State private var y: CGFloat = 0
 
     var body: some View {
-        HStack {
+        // With very large text, the symbol of the stopwatch says enough.
+        ViewThatFits(in: .horizontal) {
+            row(hasWords: true)
+            row(hasWords: false)
+        }
+        .sensoryFeedback(.selection, trigger: isMoving)
+        .onChange(of: canMove) { if !canMove { isMoving = false } }
+    }
+
+    private func row(hasWords: Bool) -> some View {
+        HStack(spacing: 6) {
             Text("Tasks").sectionTitle()
             Spacer(minLength: 8)
+            if let track, !isMoving {
+                Button { track(y) } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "stopwatch")
+                        if hasWords { Text("Track time") }
+                    }
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Palette.tick)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.press(0.94))
+                .padding(.vertical, -10)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { y = $0 }
+                .accessibilityLabel("Track time")
+                .accessibilityHint("Takes the time while you do a task")
+                .accessibilityIdentifier("trackTime")
+                .transition(.pop(reduceMotion))
+            }
             if canMove {
                 Button { withAnimation(.smooth(duration: 0.3)) { isMoving.toggle() } } label: {
                     Text(isMoving ? "Done" : "Edit")
@@ -28,8 +61,6 @@ struct TasksTitle: View {
                 .accessibilityIdentifier(id)
             }
         }
-        .sensoryFeedback(.selection, trigger: isMoving)
-        .onChange(of: canMove) { if !canMove { isMoving = false } }
     }
 }
 
@@ -105,7 +136,7 @@ struct RoutineFlow: View {
                     }
                     .multilineTextAlignment(.leading)
                     Spacer(minLength: 8)
-                    Text("\(task.minutes) min").foregroundStyle(Palette.soft).monospacedDigit()
+                    LengthText(length: task.length)
                 }
                 .padding(.leading, 14)
                 .padding(.trailing, hasGrips ? 4 : 18)
@@ -248,10 +279,12 @@ extension View {
 
 /// The cooldown after a task. The usual lengths are one tap away, the others are behind the last button.
 struct CooldownChips: View {
-    @Environment(\.corners) private var corners
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var seconds: Int
     var note: LocalizedStringKey?
+    /// The wheels are open, for a time of one's own.
+    @State private var isExact = false
 
     private static let usual = [0, 10, 30, 60, 120, 300, 600]
     private var isUsual: Bool { Self.usual.contains(seconds) }
@@ -273,6 +306,7 @@ struct CooldownChips: View {
                     }
                 }
             }
+            if isExact { TimeWheels(length: Binding(get: { seconds }, set: { seconds = $0 }), longest: 3600).transition(.settle(reduceMotion)) }
             if let note { Text(note).font(.footnote).foregroundStyle(Palette.soft).padding(.horizontal, 4) }
         }
         .padding(14)
@@ -283,7 +317,7 @@ struct CooldownChips: View {
 
     private func chip(_ length: Int) -> some View {
         let on = length == seconds, text = length == 0 ? "Off" : RunSettings.text(length)
-        return Button { seconds = length } label: { face(text, on: on) }
+        return Button { (seconds, isExact) = (length, false) } label: { face(text, on: on) }
             .buttonStyle(.press(0.94))
             .accessibilityLabel(length == 0 ? "No cooldown" : "\(text) cooldown")
             .accessibilityAddTraits(on ? .isSelected : [])
@@ -292,6 +326,7 @@ struct CooldownChips: View {
 
     private var others: some View {
         Menu {
+            Button("Custom time", systemImage: "clock") { withAnimation(.smooth(duration: 0.35)) { isExact = true } }
             Picker("Cooldown after it", selection: $seconds) {
                 ForEach(RunSettings.choices(with: seconds).filter { !Self.usual.contains($0) }, id: \.self) { Text(RunSettings.text($0)).tag($0) }
             }
@@ -303,16 +338,29 @@ struct CooldownChips: View {
             .accessibilityIdentifier("cooldown more")
     }
 
-    private func face(_ text: String, on: Bool) -> some View {
-        Text(text)
-            .font(.subheadline.weight(.semibold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .foregroundStyle(on ? Palette.onInk : Palette.ink)
-            .padding(.horizontal, 6)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(on ? Palette.ink : Palette.quiet, in: CornerShape(corners.button(height: 44)))
-            .contentShape(.rect)
+    private func face(_ text: String, on: Bool) -> some View { LengthFace(text: text, on: on) }
+}
+
+/// One of the lengths someone can choose from.
+struct LengthFace: View {
+    @Environment(\.corners) private var corners
+    let text: String
+    let on: Bool
+    var symbol: String?
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
+            Text(text)
+        }
+        .font(.subheadline.weight(.semibold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .foregroundStyle(on ? Palette.onInk : Palette.ink)
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .background(on ? Palette.ink : Palette.quiet, in: CornerShape(corners.button(height: 44)))
+        .contentShape(.rect)
     }
 }
 

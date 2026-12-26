@@ -118,7 +118,7 @@ struct Bench {
     ])
     func readsRoutineTasks(text: String, minutes: Int, kind: TaskKind, days: Set<Int>) throws {
         let line = try #require(RoutineLine(text))
-        #expect(line.minutes == minutes)
+        #expect(line.length == minutes * 60)
         #expect(line.kind == kind)
         #expect(line.weekdays == days)
         #expect(line.head == text)

@@ -73,7 +73,7 @@ struct PackList: View {
     @State private var shown: UUID?
 
     var body: some View {
-        List {
+        PlainList {
             Section {
                 ForEach(model.data.packs) { own in
                     Button { shown = own.id } label: { row(own) }
@@ -395,7 +395,7 @@ struct PackRoutines: View {
 
     private func tasks(of routine: Pack.Routine, after offset: Int = 0) -> some View {
         ForEach(Array(routine.tasks.enumerated()), id: \.offset) { index, task in
-            TaskPreview(name: task.name, symbol: task.symbol, minutes: task.minutes, isWater: task.kind != .timed, detail: detail(task))
+            TaskPreview(name: task.name, symbol: task.symbol, length: task.length, isWater: task.kind != .timed, detail: detail(task))
                 .tile(index + offset, of: routine.tasks.count + offset, line: 72)
                 .transition(.unfold(index, reduceMotion: reduceMotion))
         }

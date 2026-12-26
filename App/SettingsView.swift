@@ -8,7 +8,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PlainForm {
                 NotificationsOff()
                 Section {
                     row("Start time", "When you begin", "bell.fill", .orange, value: Text(model.data.morning.reminds ? model.timeText(startMinutes) : "Off")) { StartTimePage() }
@@ -16,10 +16,11 @@ struct SettingsView: View {
                     row("Bin", "Deleted to-dos and lists", "trash.fill", .green, value: model.data.bin.isEmpty ? Text("Empty") : Text("\(model.data.bin.count)")) { BinPage().closesSettings() }
                 }
                 Section("Customize") {
-                    row("Light and glass", "The look of the app", "sun.horizon.fill", .violet, value: Text(model.data.look.title)) { LookPage().closesSettings() }
+                    row("Theme", "The look of the whole app", "circle.lefthalf.filled", .violet, value: Text(model.data.look.title)) { ThemePage().closesSettings() }
                     row("Corners", "Cards and buttons", "rectangle.grid.1x2.fill", .pink, value: Text(model.data.corners.title)) { CornerPage().closesSettings() }
                     row("Editing tasks", "Cards or one page", "rectangle.stack.fill", .orange, value: Text(model.data.editStyle.title)) { EditStylePage().closesSettings() }
                     row("App icon", "On your Home Screen", "app.fill", .blue, value: Text((AppIcon.current ?? .dawn).title)) { AppIconPage().closesSettings() }
+                    row("Dynamic Island", "And on the Lock Screen", "platter.filled.top.iphone", .green, value: Text(model.data.live.showsTimers || model.data.live.showsLeft ? "On" : "Off")) { LivePage() }
                 }
                 Section {
                     row("Connections", "Your other apps", "link", .violet, value: Text(connections)) { ConnectionsPage() }
@@ -112,7 +113,7 @@ struct StartTimePage: View {
     }
 
     var body: some View {
-        Form {
+        PlainForm {
             Section {
                 Toggle("Start time", isOn: reminds.animation(.smooth)).accessibilityIdentifier("startTime")
                 if model.data.morning.reminds {
@@ -151,7 +152,7 @@ private struct RoutineSettings: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Form {
+        PlainForm {
             Section {
                 CooldownPicker()
                 Toggle("Remind me when paused", isOn: model.setting(\.running.remindsWhenPaused)).accessibilityIdentifier("remindsWhenPaused")
@@ -176,11 +177,46 @@ private struct RoutineSettings: View {
     }
 }
 
+/// What may show while the app is closed.
+private struct LivePage: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var isBlocked = false
+
+    var body: some View {
+        PlainForm {
+            if isBlocked {
+                Section {
+                    Button("Turn on Live Activities") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }
+                } footer: {
+                    Text("They are off for Dawnline, so nothing can show in the Dynamic Island or on the Lock Screen.")
+                }
+            }
+            Section {
+                Toggle("Timers", isOn: model.setting(\.live.showsTimers)).accessibilityIdentifier("liveTimers")
+            } footer: {
+                Text("Your routine, a quick task or the time you track shows at the top of the screen when you leave the app, and on the Lock Screen. Hold it for its buttons. While your iPhone is locked, they work as soon as Face ID has recognized you.")
+            }
+            Section {
+                Toggle("Tasks left today", isOn: model.setting(\.live.showsLeft)).accessibilityIdentifier("liveLeft")
+            } footer: {
+                Text("How many of today's tasks are still open, while no timer runs.")
+            }
+        }
+        .animation(.smooth, value: isBlocked)
+        .task(id: scenePhase) { isBlocked = IslandKeeper.isBlocked }
+        .settingsPage("Dynamic Island")
+    }
+}
+
 private struct ConnectionsPage: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Form {
+        PlainForm {
             Section {
                 NavigationLink { CalendarPage().closesSettings() } label: {
                     LabeledContent("Calendar", value: model.eventsBlocked ? "Needs attention" : model.data.events.isOn || model.data.events.addsTasks ? "On" : "Off")
@@ -200,7 +236,7 @@ private struct ConnectionsPage: View {
 private struct AboutPage: View {
 
     var body: some View {
-        Form {
+        PlainForm {
             Section {
                 LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
             } footer: {
@@ -221,7 +257,7 @@ struct ShortcutGuide: View {
     }
 
     var body: some View {
-        Form {
+        PlainForm {
             Section {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in GuideStep(number: index + 1, text: step) }
             } footer: {

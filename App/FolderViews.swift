@@ -4,7 +4,6 @@ import DawnlineCore
 /// A folder as one card: its own row on top, and everything in it below, sorted under small titles.
 struct FolderGroup: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.corners) private var corners
     @Environment(\.cardGround) private var ground
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let section: FolderSection
@@ -102,21 +101,7 @@ struct FolderGroup: View {
     }
 
     private func add(_ title: LocalizedStringKey, label: String, page: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                Image(systemName: "plus").font(.footnote.weight(.bold))
-                Text(title).font(.subheadline.weight(.semibold))
-            }
-            .foregroundStyle(Palette.tick)
-            .padding(.leading, 13)
-            .padding(.trailing, 16)
-            .frame(minHeight: 38)
-            .background(Palette.card(Palette.quiet, on: ground), in: CornerShape(corners.button(height: 38)))
-            .opensPage(page, radius: CGFloat(corners.button(height: 38).radiusBehind), fill: Palette.quiet)
-            // As high as a finger needs.
-            .padding(.vertical, 3)
-            .contentShape(.rect)
-        }
+        Button(action: action) { CardChip(title: title, symbol: "plus", page: page) }
         .buttonStyle(.press(0.95))
         .accessibilityLabel(label)
     }

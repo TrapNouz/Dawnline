@@ -75,7 +75,7 @@ struct ListGroup: View {
 
     private func row(_ entry: ListEntry) -> some View {
         Button { withAnimation(.smooth(duration: 0.3)) { model.toggle(entry, in: list) } } label: {
-            line(BoxTick(on: entry.isDone, tint: list.tint), Text(entry.title).foregroundStyle(Palette.ink).opacity(entry.isDone ? 0.65 : 1))
+            line(BoxTick(on: entry.isDone, tint: list.tint), PennedName(name: entry.title, isDone: entry.isDone).opacity(entry.isDone && !Appearance.shared.isInk ? 0.65 : 1))
         }
         .buttonStyle(.press(0.98))
         .accessibilityAddTraits(entry.isDone ? .isSelected : [])

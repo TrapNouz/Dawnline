@@ -10,7 +10,9 @@ public struct RoutineTask: Identifiable, Codable, Hashable, Sendable {
     public var id: UUID
     public var name: String
     public var symbol: String
-    public var minutes: Int
+    /// Whole minutes. A time that was tracked has seconds on top of them, see `length`.
+    public var minutes: Int { didSet { moreSeconds = nil } }
+    private var moreSeconds: Int?
     public var kind: TaskKind
     /// Calendar weekdays, 1 (Sunday) to 7 (Saturday).
     public var weekdays: Set<Int>
@@ -38,7 +40,31 @@ public struct RoutineTask: Identifiable, Codable, Hashable, Sendable {
         self.weekdays = weekdays
     }
 
-    public var duration: TimeInterval { TimeInterval(max(1, minutes) * 60) }
+    public static let shortest = 5, longest = 180 * 60
+
+    /// How long it takes, in seconds.
+    public var length: Int {
+        get {
+            let all = minutes * 60 + (moreSeconds ?? 0)
+            return all > 0 ? all : 60
+        }
+        set {
+            let all = min(Self.longest, max(Self.shortest, newValue))
+            minutes = all / 60
+            moreSeconds = all % 60 == 0 ? nil : all % 60
+        }
+    }
+    public var duration: TimeInterval { TimeInterval(length) }
+    /// "10 min", or "7 min 32 sec" once it was tracked.
+    public var lengthText: String { RunSettings.text(length) }
+
+    /// A time of one's own, down to the second. What is too short or too long becomes the next one that is possible.
+    public static func length(minutes: Int, seconds: Int, upTo most: Int = longest) -> Int { min(most, max(shortest, minutes * 60 + seconds)) }
+
+    /// The next whole minute above or below a time, for plus and minus. A tracked time loses its seconds there.
+    public static func wholeMinute(from length: Int, up: Bool) -> Int {
+        min(longest, max(60, up ? (length / 60 + 1) * 60 : (length - 1) / 60 * 60))
+    }
 }
 
 /// How a routine goes from one task to the next.
@@ -174,12 +200,17 @@ public struct RoutineRun: Codable, Equatable, Sendable {
     }
 
     /// Marks a task done. What is left of its time is gone; the cooldown starts now. If its time just ran out, the cooldown goes on.
-    /// The id guards against a tap that lands just after the next task started.
+    /// The id guards against a tap that lands just after the next task started: it counts for the one it was meant for.
     public mutating func markDone(_ id: UUID, at now: Date) {
         catchUp(to: now)
         if timeUp == id {
             finished.insert(id)
             timeUp = nil
+            return
+        }
+        // A tap that comes late, such as on the Lock Screen: its time ran out, and the next one has started by now.
+        if ran[id] != nil, tasks.prefix(index).contains(where: { $0.id == id }) {
+            finished.insert(id)
             return
         }
         guard !isOver, !isPaused, !isResting, current.id == id else { return }

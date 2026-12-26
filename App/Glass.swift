@@ -17,7 +17,16 @@ private struct OnGlass<S: Shape>: ViewModifier {
     let shape: S
     let reacts: Bool
 
-    func body(content: Content) -> some View {
+    @ViewBuilder func body(content: Content) -> some View {
+        // Ink has no glass. A thin line around it is enough, and nothing of the page shows through.
+        if Appearance.shared.isInk {
+            content.background(Palette.page, in: shape).overlay { shape.stroke(Palette.ink.opacity(0.3), lineWidth: 1).allowsHitTesting(false) }
+        } else {
+            onGlass(content)
+        }
+    }
+
+    private func onGlass(_ content: Content) -> some View {
         content
             .glassEffect(glass, in: shape)
             // Dark glass has no bright rim of its own, and would melt into a dark page.
@@ -99,14 +108,15 @@ struct GlassChoice: View {
         .background { SkyView(phase: .morning) }
         .overlay {
             HStack(spacing: 14) {
-                HStack(spacing: 26) {
+                HStack(spacing: 21) {
                     Image(systemName: "sun.horizon.fill")
                     Image(systemName: "checklist")
+                    Image(systemName: QuickTask.symbol)
                     CometGlyph().stroke(style: StrokeStyle(lineWidth: 2.2, lineCap: .round)).frame(width: 24, height: 21)
                 }
                 .font(.system(size: 20, weight: .medium))
                 .foregroundStyle(Palette.ink)
-                .padding(.horizontal, 26)
+                .padding(.horizontal, 22)
                 .frame(height: 60)
                 .onGlass(in: .capsule, reacts: false)
                 Image(systemName: "gearshape.fill")

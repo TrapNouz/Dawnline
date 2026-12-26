@@ -1,5 +1,50 @@
 # Changelog
 
+## 3.0.0
+
+- Themes: choose the look of the whole app under Settings > Theme. Three small phones show how each one moves, and a drop spreads over your screen when you pick one.
+- Lines, a new theme that is always dark, in white or in gold. While a task runs, its time rises from the bottom as many fine lines that move like water. Done fills the screen with them, and the cooldown lets them sink again.
+- In Lines the bar under a quick task is its timer, a pen crosses out what is done, a dot hops from tab to tab, and a line runs over the screen when the page changes. The Dynamic Island has the same colour.
+- Lines at night, if you like: Original by day, and Lines once the sun has set. Switch it on under Settings > Theme.
+- Two new app icons, White lines and Gold lines.
+- Custom time: a routine task or a cooldown can have any length you like, down to the second, such as 5 minutes and 31 seconds.
+- Track it now: take the time of a new task right while you create it. Save it whenever you like, the clock goes on in your routine.
+- The look you know is called Original now, and "Classic" is called Horizon.
+
+## 2.7.1
+
+- Every tab goes with the real sun now, and all of them show the same sky at the same time: bright by day, the colours of the sunset when it sets, and night after that. Before, To-do and Quick were night all day.
+- Fixed: a routine that you started by day stayed bright when it got dark outside. It lies in soft lamplight then, and so does one before sunrise.
+
+## 2.7.0
+
+- Dynamic Island and Lock Screen: leave the app in the middle of your routine, and the task with its time stays at the top of the screen. Hold it, or look at your Lock Screen, for the whole card with Done and Pause. They work without opening Dawnline, and while your iPhone is locked as soon as Face ID has recognized you.
+- It goes on by itself. Every task has a ring that fills when it is its turn, even if you don't touch your iPhone for the whole routine.
+- Quick tasks and the time you track show there too, with their own buttons.
+- Tasks left today, if you like: how many of today's tasks are still open, whenever nothing runs. Switch it on under Settings > Dynamic Island.
+
+## 2.6.1
+
+- History in Quick: the round button at the top shows what you did, day by day, with a tick on what you finished and how long it took. One tap starts the same one again.
+- It is kept for 30 days, only on your iPhone. Swipe to delete one, or clear all of it.
+
+## 2.6.0
+
+- Track my time: find out how long a task really takes. Tap Track time beside Edit, slide to a task and start. Do it, tap Done, and Dawnline asks if your routine should use exactly that time.
+- You can lock your iPhone or use other apps in between. When you come back, the clock is there. If you forget it, a reminder asks if you are still at it.
+- A task can have seconds now, such as 7 min 32 sec. Plus and minus on its card go to whole minutes. Packs and your Obsidian notes know the seconds too.
+- Fixed: a quick task that was ticked stayed for a moment and even lost its tick before it went. Now it leaves right away.
+- Fixed: tapping a time twice in a hurry started two quick tasks.
+
+## 2.5.0
+
+- Quick, a new tab for things that only matter for a few minutes. Say what it is, or nothing at all, and tap 5, 10, 15 or 30 minutes. That starts it.
+- The ring of its tick runs out with the time. At the end you get a reminder, and the task is gone by itself.
+- As many as you need can run at once. A tap on one shows its buttons: one more minute, five more minutes, or Edit.
+- "More" sets any length or an end time, and as many reminders on the way as you like.
+- Hold its notification for "5 more minutes" or "Done", without opening the app.
+- While something runs, the tab shows how long the next one still has, whatever page you are on.
+
 ## 2.4.0
 
 - To-do, sorted: the page has four sections now, each with a title, an icon and a number: Tasks, Folders, Lists and Upcoming.

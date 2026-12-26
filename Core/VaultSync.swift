@@ -333,7 +333,8 @@ public enum VaultSync {
                 (task.vaultID.map { !onDisk.contains($0) && before[$0] == nil } ?? true) && task.name.oneLine == disk.name && task.profileID == disk.profile
             }
             if place == nil {
-                var new = RoutineTask(name: disk.name, symbol: IconCatalog.match(disk.name) ?? "sun.max.fill", minutes: disk.minutes)
+                var new = RoutineTask(name: disk.name, symbol: IconCatalog.match(disk.name) ?? "sun.max.fill", minutes: max(1, disk.length / 60))
+                new.length = disk.length
                 new.cooldown = data.cooldownForNewTask(in: disk.profile ?? RoutineProfile.mainID)
                 data.tasks.append(new)
             }
@@ -628,19 +629,19 @@ private struct ListFields: Equatable {
 
 private struct RoutineFields: Equatable {
     var name: String
-    var minutes: Int
+    var length: Int
     var kind: TaskKind
     var weekdays: Set<Int>
     /// Nil is the main one.
     var profile: UUID?
 
-    init(_ line: RoutineLine, profile: UUID?) { (name, minutes, kind, weekdays, self.profile) = (line.name, line.minutes, line.kind, line.weekdays, profile) }
-    init(_ task: RoutineTask) { (name, minutes, kind, weekdays, profile) = (task.name.oneLine, task.minutes, task.kind, task.weekdays, task.profileID) }
+    init(_ line: RoutineLine, profile: UUID?) { (name, length, kind, weekdays, self.profile) = (line.name, line.length, line.kind, line.weekdays, profile) }
+    init(_ task: RoutineTask) { (name, length, kind, weekdays, profile) = (task.name.oneLine, task.length, task.kind, task.weekdays, task.profileID) }
 
     func merged(base: RoutineFields, local: RoutineFields) -> RoutineFields {
         var result = self
         if base.name == name { result.name = local.name }
-        if base.minutes == minutes { result.minutes = local.minutes }
+        if base.length == length { result.length = local.length }
         if base.kind == kind { result.kind = local.kind }
         if base.weekdays == weekdays { result.weekdays = local.weekdays }
         if base.profile == profile { result.profile = local.profile }
@@ -649,10 +650,10 @@ private struct RoutineFields: Equatable {
 
     func apply(to task: inout RoutineTask, was local: RoutineFields) {
         if name != local.name { task.name = name }
-        (task.minutes, task.kind, task.weekdays, task.profileID) = (minutes, kind, weekdays, profile)
+        (task.length, task.kind, task.weekdays, task.profileID) = (length, kind, weekdays, profile)
     }
 
-    func write(to line: inout RoutineLine) { (line.name, line.minutes, line.kind, line.weekdays) = (name, minutes, kind, weekdays) }
+    func write(to line: inout RoutineLine) { (line.name, line.length, line.kind, line.weekdays) = (name, length, kind, weekdays) }
 }
 
 private extension String {

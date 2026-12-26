@@ -4,11 +4,12 @@ import DawnlineCore
 /// The icons drawn by Tools/make_glass_icons.py and Tools/make_icons.py. The first one is the app's own.
 enum AppIcon: String, CaseIterable, Identifiable {
     case dawn, white, steps
+    case whiteLines, goldLines
     case dark, light, automatic, glass
     case sunTimer, dSwitch, dawnLines, newPage, halfSun, letterD, oneLine, firstLight, done, comet, reflection, sunrise, dawnCrystal
 
     /// The icons of liquid glass, and the ones behind "Show more icons".
-    static let main: [AppIcon] = [.dawn, .white, .steps]
+    static let main: [AppIcon] = [.dawn, .white, .steps, .whiteLines, .goldLines]
     static let more = allCases.filter { !main.contains($0) }
 
     var id: Self { self }
@@ -29,6 +30,8 @@ enum AppIcon: String, CaseIterable, Identifiable {
         case .dawn: "Dawn"
         case .white: "White"
         case .steps: "Steps"
+        case .whiteLines: "White lines"
+        case .goldLines: "Gold lines"
         // The four looks of the Rising switch.
         case .dark: "Switch dark"
         case .light: "Switch light"

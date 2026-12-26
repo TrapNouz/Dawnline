@@ -7,6 +7,8 @@ struct OpenTask: Equatable {
     let ids: [UUID]
     /// How far down the screen its row is. The card comes from there.
     let y: CGFloat
+    /// To take the time of a task, instead of changing it.
+    var tracks = false
 }
 
 extension View {
@@ -86,6 +88,7 @@ private struct TaskDeck: View {
     /// Those it was opened with. A task that no longer belongs to today must not vanish while it is being changed.
     private let ids: [UUID]
     private let first: UUID
+    private let tracks: Bool
     /// The card in the middle. Nil until the cards are laid out: iOS doesn't scroll to one before that.
     @State private var scrolledTo: UUID?
     @State private var isTyping = false
@@ -95,9 +98,12 @@ private struct TaskDeck: View {
         self.close = close
         ids = start.ids
         first = start.id
+        tracks = start.tracks
     }
 
     private var current: UUID { scrolledTo ?? first }
+    /// While the time of a task is taken, there is only that one.
+    private var isAlone: Bool { tracks && model.data.track.map { ids.contains($0.task) } ?? false }
 
     var body: some View {
         let byID = Dictionary(model.data.tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -112,6 +118,7 @@ private struct TaskDeck: View {
             .frame(maxWidth: .infinity)
         }
         .animation(.smooth(duration: 0.25), value: isTyping)
+        .animation(.smooth(duration: 0.35), value: isAlone)
         .task { if scrolledTo == nil { scrolledTo = first } }
         .sensoryFeedback(.selection, trigger: current)
         .accessibilityAddTraits(.isModal)
@@ -136,7 +143,7 @@ private struct TaskDeck: View {
         .scrollPosition(id: $scrolledTo, anchor: .center)
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
-        .scrollDisabled(tasks.count < 2)
+        .scrollDisabled(tasks.count < 2 || isAlone)
     }
 
     /// Only the cards that can come into view are built.
@@ -144,10 +151,17 @@ private struct TaskDeck: View {
         ZStack {
             if isNear {
                 let isFront = task.id == current
-                TaskCard(task: task, place: index + 1, count: tasks.count, room: room, isTyping: $isTyping) { delete(task, among: tasks) }
-                    .allowsHitTesting(isFront)
+                Group {
+                    if tracks {
+                        TrackCard(task: task, place: index + 1, count: tasks.count, room: room)
+                    } else {
+                        TaskCard(task: task, place: index + 1, count: tasks.count, room: room, isTyping: $isTyping) { delete(task, among: tasks) }
+                    }
+                }
+                .allowsHitTesting(isFront)
+                .opacity(isAlone && !isFront ? 0 : 1)
                 // A tap on the edge of the next card brings it here, instead of changing something on it.
-                if !isFront { Color.clear.contentShape(.rect).onTapGesture { go(to: task.id) } }
+                if !isFront, !isAlone { Color.clear.contentShape(.rect).onTapGesture { go(to: task.id) } }
             } else {
                 Color.clear.frame(height: 300)
             }
@@ -158,7 +172,7 @@ private struct TaskDeck: View {
     /// Lies where the tab bar is: the tasks instead of the tabs, and the tick instead of the plus.
     private func bar(_ tasks: [RoutineTask]) -> some View {
         HStack(spacing: 12) {
-            if tasks.count > 1 {
+            if tasks.count > 1, !isAlone {
                 ScrollViewReader { scroller in
                     ViewThatFits(in: .horizontal) {
                         strip(tasks)
@@ -170,11 +184,14 @@ private struct TaskDeck: View {
                 }
                 .clipShape(.capsule)
                 .onGlass(in: .capsule, reacts: false)
+                .transition(.settle(reduceMotion))
             }
             Spacer(minLength: 0)
             Button(action: close) {
-                Image(systemName: "checkmark")
+                // A tick would look like the end of the task whose time is running. This only puts its card away.
+                Image(systemName: isAlone ? "chevron.down" : tracks ? "xmark" : "checkmark")
                     .font(.system(size: 22, weight: .semibold))
+                    .contentTransition(.symbolEffect(.replace))
                     .foregroundStyle(Palette.onInk)
                     .frame(width: 62, height: 62)
                     .background(Palette.ink, in: CornerShape(corners.square(62)))
@@ -182,7 +199,7 @@ private struct TaskDeck: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.press(0.9))
-            .accessibilityLabel("Done")
+            .accessibilityLabel(tracks ? "Close" : "Done")
             .accessibilityIdentifier("closeTasks")
         }
         .padding(.horizontal, BottomBar.margin)
@@ -244,11 +261,31 @@ private struct CardTilt: ViewModifier {
     }
 }
 
+extension View {
+    /// The big card a task lies on, with the first light at its top.
+    func onDeckCard() -> some View { modifier(DeckCard()) }
+}
+
+private struct DeckCard: ViewModifier {
+    @Environment(\.corners) private var corners
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let shape = CornerShape(corners.card().scaled(1.6))
+        content
+            .background {
+                Palette.page.overlay(alignment: .top) { LinearGradient(colors: [Palette.dawnTop, Palette.page], startPoint: .top, endPoint: .bottom).frame(height: 230) }
+            }
+            .clipShape(shape)
+            // On a dark page, black on black would have no edge.
+            .overlay { shape.strokeBorder(Appearance.shared.isInk ? Palette.ink.opacity(0.3) : .white.opacity(scheme == .dark ? 0.13 : 0), lineWidth: 1).allowsHitTesting(false) }
+            .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.24), radius: 24, y: 10)
+    }
+}
+
 /// Everything about one task, on one card.
 private struct TaskCard: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.corners) private var corners
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let task: RoutineTask
     let place: Int
@@ -277,7 +314,6 @@ private struct TaskCard: View {
     private var profile: UUID { task.profileID ?? RoutineProfile.mainID }
 
     var body: some View {
-        let shape = CornerShape(corners.card().scaled(1.6))
         ScrollView {
             VStack(spacing: 14) {
                 header
@@ -294,13 +330,7 @@ private struct TaskCard: View {
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .frame(height: min(height, room))
-        .background {
-            Palette.page.overlay(alignment: .top) { LinearGradient(colors: [Palette.dawnTop, Palette.page], startPoint: .top, endPoint: .bottom).frame(height: 230) }
-        }
-        .clipShape(shape)
-        // On a dark page, black on black would have no edge.
-        .overlay { shape.strokeBorder(Color.white.opacity(scheme == .dark ? 0.13 : 0), lineWidth: 1).allowsHitTesting(false) }
-        .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.24), radius: 24, y: 10)
+        .onDeckCard()
         .animation(.smooth(duration: 0.3), value: task.kind)
         .sheet(isPresented: $showsIcons) { IconLibrary(chosen: icon.symbol) { icon.pick($0) }.tint(Palette.tick) }
         .onChange(of: isNaming) {
@@ -369,7 +399,7 @@ private struct TaskCard: View {
                 StepRow(title: "Daily goal", value: goal == 1 ? "1 bottle" : "\(goal) bottles", amount: Binding(get: { goal }, set: { new in change { $0.kind = .water(bottleML: bottleML, goal: new) } }), range: 1...12)
                     .tile(1, of: 3).transition(.settle(reduceMotion))
             }
-            StepRow(title: "Time to finish", value: "\(task.minutes) min", amount: Binding(get: { task.minutes }, set: { new in change { $0.minutes = new } }), range: 1...180)
+            LengthRow(length: Binding(get: { task.length }, set: { new in change { $0.length = new } }))
                 .tile(isWater ? 2 : 0, of: isWater ? 3 : sign == nil ? 1 : 2)
             if let sign {
                 HandsFreeRow(sign: sign, isOn: Binding(get: { task.isHandsFree }, set: { new in change { $0.isHandsFree = new } }))

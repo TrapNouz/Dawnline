@@ -19,7 +19,7 @@ public struct Pack: Equatable, Sendable {
             self.tasks = tasks
         }
 
-        public var minutes: Int { tasks.reduce(0) { $0 + $1.minutes } }
+        public var minutes: Int { (tasks.reduce(0) { $0 + $1.length } + 59) / 60 }
         public var suggestsTimes: Bool { !weekdays.isEmpty || start != nil }
     }
 
@@ -71,6 +71,8 @@ extension Pack {
             var water: Water?
             /// Seconds before the next task. Not in files from before 1.7.0.
             var cooldown: Int?
+            /// On top of the minutes. Only for a time that was tracked, from 2.6.0 on.
+            var seconds: Int?
         }
         struct Routine: Codable {
             var name: String
@@ -97,7 +99,8 @@ extension Pack {
             File.Routine(name: routine.name, icon: routine.symbol, days: routine.weekdays.isEmpty ? nil : routine.weekdays.sorted(), start: routine.start, tasks: routine.tasks.map { task in
                 var water: File.Water?
                 if case .water(let bottleML, let goal) = task.kind { water = .init(bottle: bottleML, goal: goal) }
-                return File.Task(name: task.name, icon: task.symbol, minutes: task.minutes, days: days(task.weekdays), water: water, cooldown: task.cooldown)
+                return File.Task(name: task.name, icon: task.symbol, minutes: task.minutes, days: days(task.weekdays), water: water, cooldown: task.cooldown,
+                                 seconds: task.length % 60 == 0 ? nil : task.length % 60)
             })
         })
         let encoder = JSONEncoder()
@@ -134,6 +137,7 @@ extension Pack {
                 let kind: TaskKind = task.water.map { .water(bottleML: min(1500, max(100, $0.bottle)), goal: min(12, max(1, $0.goal))) } ?? .timed
                 var clean = RoutineTask(name: name, symbol: icon(task.icon, for: name, else: "sun.max.fill"), minutes: min(180, max(1, task.minutes)),
                                         kind: kind, weekdays: days.isEmpty ? RoutineTask.everyDay : days)
+                if let seconds = task.seconds, (1...59).contains(seconds) { clean.length = min(180, max(0, task.minutes)) * 60 + seconds }
                 clean.cooldown = task.cooldown.map { min(3600, max(0, $0)) }
                 return clean
             }
@@ -154,7 +158,7 @@ extension Pack {
     }
 }
 
-private extension String {
+extension String {
     /// One line, without characters that are invisible or turn the text around.
     func tidy(_ limit: Int) -> String {
         let visible = unicodeScalars.map { scalar -> Character in
@@ -215,6 +219,7 @@ extension AppData {
                          weekdays: own.includesTimes ? profile.weekdays : [], start: own.includesTimes ? profile.minutes : nil,
                          tasks: tasks(in: profile.id).map { task in
                 var copy = RoutineTask(name: task.name, symbol: task.symbol, minutes: task.minutes, kind: task.kind, weekdays: task.weekdays)
+                copy.length = task.length
                 // Someone else has another usual one.
                 copy.cooldown = cooldown(after: task)
                 return copy
@@ -230,6 +235,7 @@ extension AppData {
         func insert(_ routine: Pack.Routine, into profile: UUID) {
             tasks += routine.tasks.map { task in
                 var new = RoutineTask(name: task.name, symbol: task.symbol, minutes: task.minutes, kind: task.kind, weekdays: task.weekdays)
+                new.length = task.length
                 new.profileID = profile == RoutineProfile.mainID ? nil : profile
                 new.cooldown = task.cooldown
                 return new

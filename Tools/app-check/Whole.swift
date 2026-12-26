@@ -3,7 +3,7 @@ import SwiftUI
 import DawnlineCore
 extension String { init(localized s: String) { self = s } }
 extension ClockReading { static var now: ClockReading { ClockReading(date: Date(), uptime: 0, boot: nil) } }
-enum Notifications { static func ask() async -> Bool { false }; static func isBlocked() async -> Bool { false }; static func clearAnswered() async {}; static func replace(_ old: [PlannedNotification]?, with plan: [PlannedNotification]) async {}
+enum Notifications { static func addButtons() {}; static func ask() async -> Bool { false }; static func isBlocked() async -> Bool { false }; static func clearAnswered() async {}; static func replace(_ old: [PlannedNotification]?, with plan: [PlannedNotification]) async {}
     static func isAllowed() async -> Bool { false }; static func send(_ item: PlannedNotification) async throws {} }
 actor AppleCalendar: EventSource { func hasAccess() -> Bool { false }; func askForAccess() async -> Bool { false }; func calendars() -> [CalendarInfo] { [] }; func events(in days: DateInterval, hiding hidden: Set<String>) -> [DayEvent] { [] }
     func write(_ events: [OwnEvent], to id: String?, within days: DateInterval) throws -> String? { nil }; func removeOwn(_ id: String, within days: DateInterval) throws {} }
@@ -33,7 +33,7 @@ protocol IntentResult: Sendable {}
 struct EmptyResult: IntentResult {}
 extension IntentResult where Self == EmptyResult { static func result() -> EmptyResult { EmptyResult() } }
 protocol AppIntent: Sendable { associatedtype Outcome: IntentResult; static var title: LocalizedStringResource { get }; init(); func perform() async throws -> Outcome }
-@propertyWrapper final class IntentParameter<Value>: @unchecked Sendable { var wrappedValue: Value { get { fatalError() } set {} }; var projectedValue: IntentParameter<Value> { self }; init(title: LocalizedStringResource, default value: Value, inclusiveRange: (Value, Value)) {} }
+@propertyWrapper final class IntentParameter<Value>: @unchecked Sendable { var wrappedValue: Value { get { fatalError() } set {} }; var projectedValue: IntentParameter<Value> { self }; init(title: LocalizedStringResource) {}; init(title: LocalizedStringResource, default value: Value, inclusiveRange: (Value, Value)) {} }
 protocol ParameterSummary {}
 struct IntentParameterSummary<Intent>: ParameterSummary { struct Words: ExpressibleByStringInterpolation { struct Parts: StringInterpolationProtocol { init(literalCapacity: Int, interpolationCount: Int) {}; mutating func appendLiteral(_ s: String) {}; mutating func appendInterpolation<V>(_ path: KeyPath<Intent, IntentParameter<V>>) {} }
     init(stringLiteral value: String) {}; init(stringInterpolation: Parts) {} }; init(_ words: Words) {} }
@@ -45,6 +45,31 @@ struct AppShortcutPhrase<I>: ExpressibleByStringInterpolation { enum Token { cas
 struct AppShortcut { init<I: AppIntent>(intent: I, phrases: [AppShortcutPhrase<I>], shortTitle: LocalizedStringResource, systemImageName: String) {} }
 @resultBuilder enum AppShortcutsBuilder { static func buildBlock(_ all: AppShortcut...) -> [AppShortcut] { all } }
 protocol AppShortcutsProvider { @AppShortcutsBuilder static var appShortcuts: [AppShortcut] { get } }
+protocol LiveActivityIntent: AppIntent {}
+// Live Activities. An activity must not go from one thread to another, as in the real one.
+protocol ActivityAttributes: Codable { associatedtype ContentState: Codable, Hashable }
+struct ActivityContent<State: Codable & Hashable> { let state: State; init(state: State, staleDate: Date?, relevanceScore: Double = 0) { self.state = state } }
+extension ActivityContent: Sendable where State: Sendable {}
+struct ActivityUIDismissalPolicy: Sendable { static let immediate = Self(), `default` = Self(); static func after(_ d: Date) -> Self { Self() } }
+enum ActivityState: Sendable { case active, pending, stale, ended, dismissed }
+struct PushType {}
+final class Activity<A: ActivityAttributes>: Identifiable { let id = ""; var activityState: ActivityState { .active }; static var activities: [Activity<A>] { [] }
+    static func request(attributes: A, content: ActivityContent<A.ContentState>, pushType: PushType? = nil) throws -> Activity<A> { fatalError() }
+    func update(_ c: ActivityContent<A.ContentState>) async {}; func end(_ c: ActivityContent<A.ContentState>?, dismissalPolicy: ActivityUIDismissalPolicy = .default) async {} }
+final class ActivityAuthorizationInfo { init() {}; var areActivitiesEnabled: Bool { true } }
+@MainActor protocol WidgetConfiguration {}
+@MainActor protocol Widget { associatedtype Body: WidgetConfiguration; init(); @MainActor var body: Body { get } }
+@MainActor protocol WidgetBundle { associatedtype Body; init(); @MainActor var body: Body { get } }
+struct ActivityViewContext<A: ActivityAttributes> { let state: A.ContentState; let attributes: A; let isStale: Bool }
+struct ActivityConfiguration<A: ActivityAttributes>: WidgetConfiguration { init<V: View>(for: A.Type, @ViewBuilder content: @escaping (ActivityViewContext<A>) -> V, dynamicIsland: @escaping (ActivityViewContext<A>) -> DynamicIsland) {} }
+struct DynamicIslandExpandedRegionPosition { static let leading = Self(), trailing = Self(), center = Self(), bottom = Self() }
+struct DynamicIslandExpandedRegion<C: View> { init(_ p: DynamicIslandExpandedRegionPosition, priority: Double = 0, @ViewBuilder content: () -> C) {} }
+@resultBuilder enum IslandRegions { static func buildBlock<A, B, C, D>(_ a: DynamicIslandExpandedRegion<A>, _ b: DynamicIslandExpandedRegion<B>, _ c: DynamicIslandExpandedRegion<C>, _ d: DynamicIslandExpandedRegion<D>) -> Int { 0 } }
+@MainActor struct DynamicIsland { init<L: View, T: View, M: View>(@IslandRegions expanded: @escaping () -> Int, @ViewBuilder compactLeading: @escaping () -> L, @ViewBuilder compactTrailing: @escaping () -> T, @ViewBuilder minimal: @escaping () -> M) {}
+    func widgetURL(_ u: URL?) -> Self { self }; func keylineTint(_ c: Color?) -> Self { self } }
+extension View { func activityBackgroundTint(_ c: Color?) -> some View { EmptyView() }; func activitySystemActionForegroundColor(_ c: Color?) -> some View { EmptyView() }; func widgetURL(_ u: URL?) -> some View { EmptyView() } }
+extension Text { init(timerInterval: ClosedRange<Date>, pauseTime: Date? = nil, countsDown: Bool = true, showsHours: Bool = true) { self.init("") } }
+extension Button { init<I: AppIntent>(intent: I, @ViewBuilder label: () -> L) { fatalError() } }
 enum CMAuthorizationStatus { case notDetermined, restricted, denied, authorized }
 final class CMPedometerData { var numberOfSteps: NSNumber { 0 } }
 final class CMPedometer { static func isStepCountingAvailable() -> Bool { false }; static func authorizationStatus() -> CMAuthorizationStatus { .denied }; func queryPedometerData(from: Date, to: Date, withHandler: @escaping (CMPedometerData?, (any Error)?) -> Void) {} }

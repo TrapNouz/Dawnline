@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the icons of liquid glass: Dawn, the app's own, and White and Steps beside it.
+"""Draws the icons of liquid glass: Dawn, the app's own, and White and Steps beside it. And the two made of lines.
 
     pip install numpy pillow scipy
     python3 Tools/make_glass_icons.py
@@ -168,6 +168,32 @@ def steps(size=1.25, tilt=28):
     return picture
 
 
+# Lines: a sun that sinks into water made of lines, like the time of a task in that theme
+
+def waves(page, shine):
+    """Only two colours, and nothing between them. The lines are close together at the top and get finer towards the bottom."""
+    def line(number):
+        deep = number * 1.5
+        wave = .62 * np.sin(X / 1024 * 7.2 + 5.1 - deep * .5) + .38 * np.sin(X / 1024 * 13 + .9 + deep * .6)
+        return 540 + 62 * number + 5.5 * number ** 2 + (15 + 7 * number) * wave
+    picture = np.broadcast_to(light(page), (*X.shape, 3)).copy()
+    sun = np.minimum(disc(512, 506, 204), line(0) - 26 - Y)
+    picture = over(picture, light(shine), cover(sun))
+    for number in range(6):
+        # Along a slope a line would look thinner, so its height is measured across it.
+        height = line(number)
+        slope = np.gradient(height, axis=1) * SCALE
+        near = np.abs(Y - height) / np.sqrt(1 + slope ** 2)
+        picture = over(picture, light(shine), cover((13 - 1.35 * number) - near))
+    return picture
+
+
+def white_lines(): return waves("07070A", "FFFFFF")
+
+
+def gold_lines(): return waves("0B0806", "EBCB8F")
+
+
 # Files
 
 def finish(picture):
@@ -198,7 +224,7 @@ def write(folder, files, entries):
 
 
 def make(draw):
-    name, icon = draw.__name__.capitalize(), finish(draw())
+    name, icon = draw.__name__.title().replace("_", ""), finish(draw())
     entry = {"idiom": "universal", "platform": "ios", "size": "1024x1024"}
     looks = [{**entry, "filename": file, **({"appearances": [{"appearance": "luminosity", "value": look}]} if look else {})}
              for file, look in (("icon.png", None), ("icon.png", "dark"), ("tinted.png", "tinted"))]
@@ -209,4 +235,4 @@ def make(draw):
 
 if __name__ == "__main__":
     with Pool(3) as pool:
-        pool.map(make, [dawn, white, steps])
+        pool.map(make, [dawn, white, steps, white_lines, gold_lines])

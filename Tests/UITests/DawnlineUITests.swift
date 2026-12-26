@@ -90,8 +90,10 @@ final class DawnlineUITests: XCTestCase {
         toggle(identifier).tap()
         let isDone = NSPredicate(format: "value == %@", value)
         if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: isDone, object: toggle(identifier))], timeout: 3) == .completed { return }
-        XCTContext.runActivity(named: "The first tap on \(identifier) was lost") { _ in toggle(identifier).tap() }
-        XCTAssertEqual(toggle(identifier).value as? String, value, "\(identifier) does not switch")
+        // On a busy Mac the test tool can be seconds behind what is on the screen. A second tap would then turn it back.
+        if toggle(identifier).value as? String != value { XCTContext.runActivity(named: "The first tap on \(identifier) was lost") { _ in toggle(identifier).tap() } }
+        let isLate = XCTNSPredicateExpectation(predicate: isDone, object: toggle(identifier))
+        XCTAssertEqual(XCTWaiter.wait(for: [isLate], timeout: 10), .completed, "\(identifier) does not switch")
     }
 
     func testMorningFromStartToFinish() {
@@ -763,6 +765,46 @@ final class DawnlineUITests: XCTestCase {
         shot("K5 all of it is day")
     }
 
+    /// Once the sun is gone nothing glares on a dark iPhone, not even a routine that began by day.
+    func testNothingGlaresAtNight() {
+        launch("-dark", "-todo", "-few", "-hour", "22")
+        XCTAssertTrue(done("Return the parcel").waitForExistence(timeout: 10))
+        done("Return the parcel").tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("N2 to-do at night")
+        for title in ["Call the dentist", "Buy flowers"] {
+            done(title).tap()
+            XCTAssertTrue(undone(title).waitForExistence(timeout: 5))
+        }
+        shows("Enjoy your evening.")
+        shot("N3 all done at night")
+        launch("-dark", "-running", "-sinceNoon", "-hour", "22")
+        isInReach("done")
+        shot("N4 began by day")
+        launch("-dark", "-running", "-hour", "5")
+        isInReach("done")
+        shot("N5 before sunrise")
+        launch("-dark", "-short", "-sinceNoon", "-running", "-hour", "22")
+        for _ in 0..<3 where app.buttons["Skip"].waitForExistence(timeout: 5) { app.buttons["Skip"].tap() }
+        Thread.sleep(forTimeInterval: 3)
+        shot("N6 over at night")
+    }
+
+    /// Every tab shows the same sky at the same hour: day while the sun is up, night once it has set. The iPhone itself can be light or dark.
+    func testEveryTabGoesWithTheSun() {
+        for (hour, look) in [("6", "-dark"), ("13", "-dark"), ("18", "-dark"), ("22", "-dark"), ("13", "-light"), ("22", "-light")] {
+            launch("-few", "-hour", hour, look, "-corners", "round")
+            XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+            shot("S\(hour) \(look) 1")
+            for (index, tab) in ["To-do", "Quick", "Journey"].enumerated() {
+                app.buttons[tab].tap()
+                XCTAssertTrue(app.buttons[["sectionMenu", "quickHistory", "xp"][index]].waitForExistence(timeout: 5) || tab == "Journey")
+                Thread.sleep(forTimeInterval: 1)
+                shot("S\(hour) \(look) \(index + 2)")
+            }
+        }
+    }
+
     /// In the evening it is the other way round: the light goes out.
     func testTheEveningGetsDark() {
         launch("-running", "-hour", "21")
@@ -791,7 +833,7 @@ final class DawnlineUITests: XCTestCase {
     /// The slider for the glass, and what it does to the bar and the round buttons on every kind of page.
     func testChoosingTheGlass() {
         launch()
-        openSettings("Light and glass")
+        openSettings("Theme")
         let slider = app.sliders["glass"].firstMatch
         XCTAssertTrue(slider.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["glass 0.0"].isSelected, "at first it follows the iPhone")
@@ -804,7 +846,7 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["glass -1.0"].tap()
         XCTAssertTrue(app.buttons["glass -1.0"].isSelected)
         shot("N2 glass clear")
-        app.navigationBars["Light and glass"].buttons["Done"].tap()
+        app.navigationBars["Theme"].buttons["Done"].tap()
         XCTAssertTrue(app.buttons["To-do"].waitForExistence(timeout: 5))
         shot("N3 clear start page")
         for (name, flags) in [("start", []), ("to-do", ["-todo"]), ("dark phone", ["-dark"])] as [(String, [String])] {
@@ -822,13 +864,13 @@ final class DawnlineUITests: XCTestCase {
     func testChoosingTheLook() {
         launch("-todo")
         app.buttons["Routine"].tap()
-        openSettings("Light and glass")
+        openSettings("Theme")
         XCTAssertTrue(app.buttons["look dawn"].isSelected)
         shot("K11 light")
         app.buttons["look classic"].tap()
         XCTAssertTrue(app.buttons["look classic"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["look classic"].isSelected)
-        app.navigationBars["Light and glass"].buttons["Done"].tap()
+        app.navigationBars["Theme"].buttons["Done"].tap()
         app.buttons["To-do"].tap()
         let list = list("Groceries")
         done("Return the parcel").tap()
@@ -840,6 +882,140 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["start"].tap()
         XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
         shot("K13 classic running")
+    }
+
+    /// Every page in black and white.
+    func testInk() {
+        launch("-ink", "-dark", "-corners", "round")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        shot("I1 start")
+        app.buttons["To-do"].tap()
+        XCTAssertTrue(app.buttons["sectionMenu"].waitForExistence(timeout: 5))
+        shot("I2 to-do")
+        app.buttons["Journey"].tap()
+        Thread.sleep(forTimeInterval: 1)
+        shot("I3 journey")
+        app.buttons["Routine"].tap()
+        openSettings("Theme")
+        XCTAssertTrue(app.buttons["look ink"].isSelected)
+        XCTAssertFalse(app.sliders["glass"].exists, "the lines have no glass")
+        shot("I4 theme")
+        app.buttons["tone gold"].tap()
+        XCTAssertTrue(app.buttons["tone gold"].isSelected)
+        shot("I4b theme in gold")
+        launch("-ink", "-dark", "-quickPage", "-timers", "-corners", "round")
+        XCTAssertTrue(quick("Call Mia back").waitForExistence(timeout: 10))
+        shot("I5 quick")
+        launch("-ink", "-dark", "-running", "-corners", "round")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 10))
+        shot("I6 a task")
+        app.buttons["done"].tap()
+        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 5))
+        shot("I7 cooldown")
+        app.buttons["startNext"].tap()
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
+        shot("I8 the next one")
+        launch("-ink", "-running", "-corners", "round")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 10))
+        shot("I9 in the light")
+        launch("-ink", "-running", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 10))
+        shot("I10 large text")
+        // The same in gold.
+        launch("-gold", "-corners", "round")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        shot("G1 start")
+        app.buttons["To-do"].tap()
+        XCTAssertTrue(app.buttons["sectionMenu"].waitForExistence(timeout: 5))
+        shot("G2 to-do")
+        launch("-gold", "-quickPage", "-timers", "-corners", "round")
+        XCTAssertTrue(quick("Call Mia back").waitForExistence(timeout: 10))
+        shot("G3 quick")
+        launch("-gold", "-running", "-corners", "round")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 10))
+        shot("G4 a task")
+        app.buttons["Journey"].tap()
+        Thread.sleep(forTimeInterval: 1)
+        shot("G5 journey")
+    }
+
+    /// A new task gets a time down to the second, or the time it takes right now.
+    func testATimeOfOnesOwn() {
+        launch("-dark", "-corners", "round")
+        app.buttons["Add a task"].firstMatch.tap()
+        let name = app.textFields["nameField"].exists ? app.textFields["nameField"] : app.textViews["nameField"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Make tea\n")
+        app.buttons["customTime"].tap()
+        XCTAssertTrue(app.pickerWheels.element(boundBy: 1).waitForExistence(timeout: 5))
+        app.pickerWheels.element(boundBy: 0).adjust(toPickerWheelValue: "5 min")
+        app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "31 sec")
+        let length = app.descendants(matching: .any)["Time to finish"].firstMatch
+        XCTAssertEqual(length.value as? String, "5 min 31 sec")
+        shot("T1 custom time")
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.staticTexts["5 min 31 sec"].firstMatch.waitForExistence(timeout: 5) || app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "5 min 31 sec")).firstMatch.exists)
+        // The time it takes, right while it is made.
+        app.buttons["Add a task"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["trackNow"].waitForExistence(timeout: 5))
+        app.buttons["trackNow"].tap()
+        XCTAssertTrue(app.buttons["finishTrack"].waitForExistence(timeout: 5))
+        shot("T2 the time runs")
+        Thread.sleep(forTimeInterval: 7)
+        app.buttons["finishTrack"].tap()
+        XCTAssertTrue(app.buttons["trackNow"].waitForExistence(timeout: 5))
+        XCTAssertNotEqual(length.value as? String, "10 min")
+        shot("T3 it took that long")
+        // Saved while it runs, it goes on in the routine.
+        app.buttons["trackNow"].tap()
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Fold the laundry\n")
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.buttons["trackRow"].waitForExistence(timeout: 5))
+        shot("T4 it goes on in the routine")
+    }
+
+    /// Original by day, Lines once the sun has set.
+    func testLinesAtNight() {
+        launch("-atNight", "-hour", "13", "-corners", "round")
+        openSettings("Theme")
+        XCTAssertTrue(app.buttons["look dawn"].isSelected)
+        XCTAssertEqual(app.switches["linesAtNight"].firstMatch.value as? String, "1")
+        XCTAssertTrue(app.sliders["glass"].exists, "by day it is Original, with its glass")
+        shot("I11 lines at night, by day")
+        launch("-atNight", "-hour", "22", "-corners", "round")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        shot("I12 the same at night")
+        openSettings("Theme")
+        XCTAssertFalse(app.sliders["glass"].exists)
+        shot("I13 its page at night")
+    }
+
+    /// Filmed: the button that turns into a line, the ink that rises, Done, the cooldown, the hopping dot, and the drop when another theme is chosen.
+    func testMotionOfInk() {
+        launch("-ink", "-dark", "-corners", "round", "-short", "-motion")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["start"].tap()
+        Thread.sleep(forTimeInterval: 7)
+        app.buttons["done"].tap()
+        // The cooldown has only four seconds, and the next task starts by itself.
+        Thread.sleep(forTimeInterval: 9)
+        for tab in ["To-do", "Quick", "Journey", "Routine"] {
+            app.buttons[tab].tap()
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        launch("-dark", "-corners", "round", "-motion")
+        openSettings("Theme")
+        Thread.sleep(forTimeInterval: 3)
+        app.buttons["look ink"].tap()
+        Thread.sleep(forTimeInterval: 2.5)
+        app.buttons["tone gold"].tap()
+        Thread.sleep(forTimeInterval: 2.5)
+        app.buttons["look dawn"].tap()
+        Thread.sleep(forTimeInterval: 2.5)
     }
 
     /// The sun jumps into the tick of its task, a new one comes up for the next, and the last one lands in the badge.
@@ -948,7 +1124,7 @@ final class DawnlineUITests: XCTestCase {
 
     func testMotionOfTheLook() {
         launch("-motion")
-        openSettings("Light and glass")
+        openSettings("Theme")
         Thread.sleep(forTimeInterval: 3)
         app.buttons["look classic"].tap()
         Thread.sleep(forTimeInterval: 2.5)
@@ -2403,6 +2579,7 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Pay rent"].waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
         shot("78 upcoming in folders")
+        let date = app.descendants(matching: .any)[dayFromNow(2, "EEEEdMMMM")].firstMatch, height = date.frame.height
         reach(upcoming())
         XCTAssertEqual(upcoming().label, "Upcoming in no folder")
         XCTAssertEqual(upcoming().value as? String, "1 task, tomorrow, closed")
@@ -2415,6 +2592,11 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(personal.waitForExistence(timeout: 5))
         chooseUpcomingInFolders()
         XCTAssertTrue(personal.waitForNonExistence(timeout: 5), "and back again")
+        reach(upcoming())
+        upcoming().tap()
+        XCTAssertTrue(date.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(date.frame.height, height, accuracy: 1, "a date is as large in a folder as on the page")
     }
 
     private func chooseUpcomingInFolders() {
@@ -2494,5 +2676,412 @@ final class DawnlineUITests: XCTestCase {
         shows("Return the parcel")
         XCTAssertEqual(app.buttons["sectionMenu"].value as? String, "2 hidden")
         shot("77 folders hidden")
+    }
+
+    // MARK: Dynamic Island and Lock Screen
+
+    private var board: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.springboard") }
+
+    /// All of the screen, with what iOS shows on top of the app.
+    private func screen(_ name: String) {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
+    private func openIsland() {
+        board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.2)
+        Thread.sleep(forTimeInterval: 1.2)
+    }
+
+    /// Off, and on again: then the Lock Screen is there.
+    private func lock() {
+        let button = NSSelectorFromString("pressLockButton")
+        XCUIDevice.shared.perform(button)
+        Thread.sleep(forTimeInterval: 2)
+        XCUIDevice.shared.perform(button)
+        Thread.sleep(forTimeInterval: 2)
+    }
+
+    /// iOS asks once, under the first card. It needs a while to draw that one.
+    private func allowIsland() {
+        let allow = board.buttons["Allow"].firstMatch
+        if allow.waitForExistence(timeout: 60) { allow.tap() }
+        Thread.sleep(forTimeInterval: 2)
+    }
+
+    /// Someone leaves the app in the middle of the routine, and goes on without opening it.
+    func testTheRoutineInTheDynamicIsland() {
+        // For every tap iOS starts a helper of its own first. An iPhone does that at once, a Mac in up to a minute and a half. The app answers right after it.
+        let patience = 150.0
+        launch("-island", "-running", "-patient", "-dark")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 15))
+        XCUIDevice.shared.press(.home)
+        lock()
+        allowIsland()
+        let pause = board.buttons["Pause"].firstMatch, goOn = board.buttons["Go on"].firstMatch, done = board.buttons["Done"].firstMatch
+        XCTAssertTrue(pause.waitForExistence(timeout: 30))
+        screen("X1 locked")
+        pause.tap()
+        let isPaused = goOn.waitForExistence(timeout: patience)
+        screen("X2 paused")
+        if !isPaused {
+            // Did the app never hear of it, or did the card not follow?
+            app.activate()
+            Thread.sleep(forTimeInterval: 3)
+            shot("X2b in the app")
+        }
+        XCTAssertTrue(isPaused, "paused without opening the app")
+        goOn.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: patience))
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 4)
+        screen("X3 beside the camera")
+        openIsland()
+        XCTAssertTrue(done.waitForExistence(timeout: 15))
+        screen("X4 opened")
+        done.tap()
+        // It closes by itself after a while.
+        let next = board.buttons["Start now"].firstMatch
+        for _ in 0..<3 where !next.waitForExistence(timeout: patience / 3) { openIsland() }
+        XCTAssertTrue(next.waitForExistence(timeout: 15), "the cooldown has begun")
+        screen("X5 cooldown")
+        app.activate()
+        shows("Cooldown")
+    }
+
+    /// What else can be there: a quick task, the time someone takes, and what is left today. That one only for those who switch it on.
+    func testOtherThingsInTheIsland() {
+        func leave(until text: String, _ name: String) {
+            XCUIDevice.shared.press(.home)
+            lock()
+            allowIsland()
+            XCTAssertTrue(board.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.waitForExistence(timeout: 60), "\(text) is not on the Lock Screen")
+            screen(name)
+        }
+        launch("-island", "-quickPage", "-dark", "-corners", "round")
+        XCTAssertTrue(app.buttons["quick 15"].waitForExistence(timeout: 15))
+        app.buttons["quick 15"].tap()
+        XCTAssertTrue(quick("15 min timer").waitForExistence(timeout: 5))
+        leave(until: "15 min timer", "X6 quick task")
+        launch("-island", "-tracking", "-dark", "-corners", "round")
+        XCTAssertTrue(app.buttons["finishTrack"].waitForExistence(timeout: 15))
+        leave(until: "in your routine", "X7 taking the time")
+        launch("-island", "-dark", "-corners", "round")
+        openSettings("Dynamic Island")
+        XCTAssertEqual(toggle("liveTimers").value as? String, "1")
+        XCTAssertEqual(toggle("liveLeft").value as? String, "0", "off until someone wants it")
+        turnOn("liveLeft")
+        shot("X8 its settings")
+        app.navigationBars["Dynamic Island"].buttons["Done"].tap()
+        leave(until: "left today", "X9 left today")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 3)
+        screen("X10 left today, beside the camera")
+        openIsland()
+        screen("X11 left today, opened")
+    }
+
+    /// Nobody touches the iPhone and the app sleeps, while one task follows the other.
+    func testTheLockScreenGoesOnWithoutTheApp() {
+        let begin = Date.now
+        launch("-island", "-brief", "-dark")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 15))
+        XCUIDevice.shared.press(.home)
+        lock()
+        allowIsland()
+        for (name, moment) in [("Y1 first task", 0.0), ("Y2 its time is up", 78), ("Y3 second task", 115), ("Y4 third task", 170), ("Y5 all over", 225)] {
+            let left = moment - Date.now.timeIntervalSince(begin)
+            if left > 0 { Thread.sleep(forTimeInterval: left) }
+            screen(name)
+        }
+    }
+
+    // MARK: Taking the time of a task
+
+    /// Someone chooses a task, does it, and keeps the time it had.
+    func testTakingTheTimeOfATask() {
+        launch("-dark", "-corners", "round")
+        let track = app.buttons["trackTime"]
+        reach(track)
+        shot("V1 beside edit")
+        track.tap()
+        let start = app.buttons["startTrack"]
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["cardPlace"].firstMatch.label, "1 of 5")
+        app.swipeLeft()
+        XCTAssertTrue(app.staticTexts["Stretch"].firstMatch.waitForExistence(timeout: 5), "a slide brings the next task")
+        XCTAssertEqual(app.staticTexts["cardPlace"].firstMatch.label, "2 of 5")
+        shot("V2 choose a task")
+        start.tap()
+        let done = app.buttons["finishTrack"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["strip Shower"].exists, "there is only this one now")
+        // After a second or two it was a slip, so nothing is asked.
+        done.tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 7)
+        shot("V3 on its way")
+        done.tap()
+        XCTAssertTrue(app.buttons["Keep 5 min"].waitForExistence(timeout: 5))
+        app.buttons["Keep 5 min"].tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["strip Shower"].waitForExistence(timeout: 5), "and the others are back")
+        app.buttons["closeTasks"].tap()
+        XCTAssertTrue(start.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["trackRow"].exists)
+    }
+
+    /// Seven and a half minutes into a task, someone opens the app again. Its card is there, and the routine gets the exact time.
+    func testATrackedTimeGoesIntoTheRoutine() {
+        launch("-tracking", "-dark", "-corners", "round")
+        let done = app.buttons["finishTrack"]
+        XCTAssertTrue(done.waitForExistence(timeout: 15), "its card comes back by itself")
+        shot("V4 seven minutes later")
+        app.buttons["closeTasks"].tap()
+        let row = app.buttons["trackRow"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        shot("V5 its row on the page")
+        row.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+        let use = app.buttons["useTrack"]
+        XCTAssertTrue(use.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Skincare took"].exists)
+        shot("V6 how long it took")
+        use.tap()
+        XCTAssertTrue(app.buttons["startTrack"].waitForExistence(timeout: 5))
+        shot("V7 in the routine")
+        app.buttons["closeTasks"].tap()
+        let skincare = task("Skincare")
+        reach(skincare)
+        XCTAssertNotNil(skincare.label.range(of: "[78] min [0-9]+ sec", options: .regularExpression), skincare.label)
+        shot("V8 in the list")
+        // Minus goes to the whole minute below.
+        skincare.tap()
+        let length = app.descendants(matching: .any)["Time to finish"].firstMatch
+        XCTAssertTrue(length.waitForExistence(timeout: 5))
+        XCTAssertTrue((length.value as? String ?? "").hasSuffix("sec"))
+        shot("V9 its card")
+    }
+
+    /// In the light, with very large text, and the answer that waits on the page.
+    func testTakingTheTimeInOtherLooks() {
+        launch("-tracked", "-classic")
+        let row = app.buttons["trackRow"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the answer can wait")
+        shot("W1 the answer waits")
+        row.tap()
+        XCTAssertTrue(app.buttons["useTrack"].waitForExistence(timeout: 5))
+        shot("W2 in the light")
+        launch("-tracking", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL")
+        XCTAssertTrue(app.buttons["finishTrack"].waitForExistence(timeout: 15))
+        shot("W3 large text")
+        app.buttons["finishTrack"].tap()
+        XCTAssertTrue(app.buttons["useTrack"].waitForExistence(timeout: 5))
+        shot("W4 large text, how long it took")
+    }
+
+    /// Filmed: the cards come, one starts, ends and gives its time to the routine.
+    func testMotionOfTakingTheTime() {
+        launch("-motion", "-dark", "-corners", "round")
+        let track = app.buttons["trackTime"]
+        reach(track)
+        Thread.sleep(forTimeInterval: 1)
+        track.tap()
+        Thread.sleep(forTimeInterval: 1.8)
+        app.swipeLeft()
+        Thread.sleep(forTimeInterval: 1.4)
+        app.buttons["startTrack"].tap()
+        Thread.sleep(forTimeInterval: 8)
+        app.buttons["finishTrack"].tap()
+        Thread.sleep(forTimeInterval: 2)
+        app.buttons["useTrack"].tap()
+        Thread.sleep(forTimeInterval: 2)
+        app.buttons["closeTasks"].tap()
+        Thread.sleep(forTimeInterval: 1.6)
+    }
+
+    // MARK: Quick tasks
+
+    private func quick(_ name: String) -> XCUIElement { app.buttons["quick \(name)"].firstMatch }
+    private var nothingRuns: XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Nothing is running'")).firstMatch }
+
+    /// One tap starts one. It can get more time, and is gone once it is ticked.
+    func testQuickTasks() {
+        launch("-quickPage", "-dark", "-corners", "round")
+        XCTAssertTrue(nothingRuns.waitForExistence(timeout: 10))
+        shot("Q1 nothing running")
+        app.buttons["quick 5"].tap()
+        let plain = quick("5 min timer"), oven = quick("Check the oven"), name = app.textFields["quickName"].firstMatch
+        XCTAssertTrue(plain.waitForExistence(timeout: 5), "it needs no name")
+        XCTAssertFalse(nothingRuns.exists)
+        name.tap()
+        name.typeText("Check the oven")
+        shot("Q2 typing")
+        app.buttons["quick 10"].tap()
+        XCTAssertTrue(oven.waitForExistence(timeout: 5))
+        XCTAssertNotEqual(name.value as? String, "Check the oven", "ready for the next one")
+        XCTAssertLessThan(plain.frame.minY, oven.frame.minY, "the one that ends first is on top")
+
+        plain.tap()
+        let more = app.buttons["more 5 5 min timer"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        shot("Q3 its buttons")
+        more.tap()
+        more.tap()
+        for _ in 0..<12 where plain.frame.minY < oven.frame.minY { Thread.sleep(forTimeInterval: 0.3) }
+        XCTAssertGreaterThan(plain.frame.minY, oven.frame.minY, "with more time it goes down")
+        done("Check the oven").tap()
+        XCTAssertTrue(oven.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(plain.exists)
+    }
+
+    /// The only one is ticked. Filmed: the tap has to count at once, and the row leaves with its tick on.
+    func testMotionOfTickingAQuickTask() {
+        launch("-quickPage", "-dark", "-corners", "round", "-motion")
+        XCTAssertTrue(nothingRuns.waitForExistence(timeout: 10))
+        // Tapped twice in a hurry: still only one.
+        app.buttons["quick 5"].doubleTap()
+        let rows = app.buttons.matching(NSPredicate(format: "identifier == 'quick 5 min timer'"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 2.5)
+        XCTAssertEqual(rows.count, 1)
+        done("5 min timer").tap()
+        XCTAssertTrue(nothingRuns.waitForExistence(timeout: 3))
+        XCTAssertFalse(rows.firstMatch.exists)
+        Thread.sleep(forTimeInterval: 1.5)
+        // One of two, while its buttons are open.
+        app.buttons["quick 5"].tap()
+        Thread.sleep(forTimeInterval: 1)
+        app.buttons["quick 10"].tap()
+        XCTAssertTrue(quick("10 min timer").waitForExistence(timeout: 5))
+        rows.firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        done("5 min timer").tap()
+        XCTAssertTrue(rows.firstMatch.waitForNonExistence(timeout: 3))
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertTrue(quick("10 min timer").exists)
+    }
+
+    /// What is over, by day. One starts again, one is deleted, and then all of it is cleared.
+    func testTheHistoryOfQuick() {
+        launch("-quickPage", "-history", "-dark", "-corners", "round")
+        let button = app.buttons["quickHistory"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        shot("H1 its button")
+        button.tap()
+        let oven = app.buttons["Start Check the oven again"].firstMatch, mia = app.buttons["Start Call Mia back again"].firstMatch
+        XCTAssertTrue(oven.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Yesterday"].exists)
+        XCTAssertLessThan(oven.frame.minY, mia.frame.minY, "the last one first")
+        shot("H2 day by day")
+        mia.tap()
+        XCTAssertTrue(quick("Call Mia back").waitForExistence(timeout: 5), "it runs again")
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        XCTAssertTrue(done("Call Mia back").waitForExistence(timeout: 5))
+        done("Call Mia back").tap()
+        XCTAssertTrue(nothingRuns.waitForExistence(timeout: 5))
+        button.tap()
+        XCTAssertTrue(mia.waitForExistence(timeout: 5))
+        XCTAssertLessThan(mia.frame.minY, oven.frame.minY, "now it was the last one")
+        XCTAssertEqual(app.buttons.matching(identifier: "Start Call Mia back again").count, 2, "and the one from before is still there")
+        shot("H3 done again")
+        app.buttons["clearHistory"].tap()
+        XCTAssertTrue(app.buttons["Clear history"].waitForExistence(timeout: 5))
+        shot("H4 clear")
+        app.buttons["Clear history"].tap()
+        XCTAssertTrue(mia.waitForNonExistence(timeout: 5))
+        shot("H5 empty")
+        launch("-quickPage", "-history", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL")
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        button.tap()
+        XCTAssertTrue(oven.waitForExistence(timeout: 5))
+        shot("H6 large text")
+    }
+
+    func testQuickTasksInOtherLooks() {
+        launch("-quickPage", "-timers", "-dark", "-corners", "round")
+        XCTAssertTrue(quick("Call Mia back").waitForExistence(timeout: 10))
+        XCTAssertTrue(quick("Turn the pizza").frame.minY < quick("Call Mia back").frame.minY)
+        shot("Q4 running")
+        quick("Call Mia back").tap()
+        shot("Q5 one opened")
+        launch("-quickPage", "-timers", "-classic", "-bin")
+        XCTAssertTrue(quick("Call Mia back").waitForExistence(timeout: 10))
+        shot("Q6 in the light")
+        launch("-quickPage", "-timers", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL")
+        XCTAssertTrue(quick("Call Mia back").waitForExistence(timeout: 10))
+        shot("Q7 large text")
+    }
+
+    /// Its time runs out while someone looks at it. It says so for a moment, and is gone.
+    func testAQuickTaskEndsByItself() {
+        launch("-quickPage", "-ending", "-dark", "-motion")
+        let pizza = quick("Turn the pizza")
+        XCTAssertTrue(pizza.waitForExistence(timeout: 10))
+        let isUp = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'Time is up'"), object: pizza)
+        XCTAssertEqual(XCTWaiter.wait(for: [isUp], timeout: 40), .completed)
+        shot("Q8 time is up")
+        XCTAssertTrue(pizza.waitForNonExistence(timeout: 15))
+        XCTAssertTrue(nothingRuns.waitForExistence(timeout: 5))
+        // The others are one tap away, and so is this page.
+        app.buttons["To-do"].tap()
+        XCTAssertTrue(app.buttons["sectionMenu"].waitForExistence(timeout: 5))
+        app.buttons["Quick"].tap()
+        XCTAssertTrue(app.buttons["quick 5"].waitForExistence(timeout: 5))
+    }
+
+    /// "28:42 left, open" in seconds.
+    private func secondsLeft(_ row: XCUIElement) -> Int {
+        (row.value as? String ?? "").prefix { $0 != " " }.split(separator: ":").compactMap { Int($0) }.reduce(0) { $0 * 60 + $1 }
+    }
+
+    func testAQuickTaskWithReminders() {
+        launch("-quickPage", "-dark")
+        let name = app.textFields["quickName"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        name.typeText("Take out the laundry")
+        app.buttons["quickMore"].tap()
+        XCTAssertTrue(app.buttons["length 30"].waitForExistence(timeout: 5))
+        app.buttons["length 30"].tap()
+        XCTAssertTrue(app.buttons["length 30"].isSelected)
+        let add = app.buttons["addReminder"]
+        reach(add)
+        add.tap()
+        XCTAssertTrue(app.buttons["reminder 15"].waitForExistence(timeout: 5), "the first one comes in the middle")
+        add.tap()
+        XCTAssertTrue(app.buttons["reminder 10"].waitForExistence(timeout: 5))
+        shot("Q9 more")
+        app.buttons["Remove the reminder after 10 min"].tap()
+        XCTAssertTrue(app.buttons["reminder 10"].waitForNonExistence(timeout: 5))
+        // At the top of the page, a swipe down would close it.
+        if !app.segmentedControls.firstMatch.isHittable { app.swipeDown() }
+        app.segmentedControls.firstMatch.buttons["Ends at"].tap()
+        shot("Q10 ends at")
+        app.segmentedControls.firstMatch.buttons["Ends in"].tap()
+        XCTAssertTrue(app.buttons["length 30"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["length 30"].isSelected, "going back and forth changes nothing")
+        app.buttons["save"].tap()
+        let laundry = quick("Take out the laundry")
+        XCTAssertTrue(laundry.waitForExistence(timeout: 5))
+        // A new name leaves its time alone.
+        Thread.sleep(forTimeInterval: 2)
+        let before = secondsLeft(laundry)
+        laundry.tap()
+        app.buttons["Edit Take out the laundry"].tap()
+        typeName(" now")
+        app.buttons["save"].tap()
+        // Wherever the tap put the cursor in the name.
+        let renamed = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'quick ' AND label CONTAINS 'now' AND label CONTAINS 'laundry'")).firstMatch
+        XCTAssertTrue(renamed.waitForExistence(timeout: 5))
+        // On a slow Mac all of this can take minutes, so only the order counts.
+        let after = secondsLeft(renamed)
+        XCTAssertTrue(after > 0 && after < before, "\(before) seconds were left, and then \(after)")
     }
 }

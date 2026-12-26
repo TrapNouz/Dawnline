@@ -1,7 +1,7 @@
 import SwiftUI
 import DawnlineCore
 
-/// The three tabs, the bin and the plus. Your comet carries the highlight from tab to tab.
+/// The four tabs, the bin and the plus. Your comet carries the highlight from tab to tab.
 struct BottomBar: View {
     @Environment(AppModel.self) private var model
     @Environment(\.corners) private var corners
@@ -22,12 +22,14 @@ struct BottomBar: View {
 
     static let margin: CGFloat = 20
     private var isCalm: Bool { reduceMotion || TestSupport.isCalm }
+    /// Ink has a dot that hops, and no comet that flies.
+    private var isInk: Bool { Appearance.shared.isInk }
     private var stage: Stage { model.data.journey.stage }
     private var crystal: Crystal { model.data.journey.flying }
 
     private var places: CometJump.Places {
-        let tabs = Double(tabsWidth), bar = Double(barWidth), tab = (tabs - 8) / 3
-        return CometJump.Places(tabs: [0.5, 1.5, 2.5].map { 4 + tab * $0 }, tabWidth: tab, bar: 0...tabs, plus: (bar - 62)...bar)
+        let count = AppModel.Page.allCases.count, tabs = Double(tabsWidth), bar = Double(barWidth), tab = (tabs - 8) / Double(count)
+        return CometJump.Places(tabs: (0..<count).map { 4 + tab * (Double($0) + 0.5) }, tabWidth: tab, bar: 0...tabs, plus: (bar - 62)...bar)
     }
 
     var body: some View {
@@ -39,7 +41,7 @@ struct BottomBar: View {
         .padding(.bottom, 6)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .onChange(of: model.page) { _, page in
-            guard !isCalm else { return }
+            guard !isCalm, !isInk else { return }
             flight.go(to: page.rawValue)
             move()
         }
@@ -55,7 +57,7 @@ struct BottomBar: View {
             guard !isCalm, stage >= .brightComet else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(9))
-                guard !Task.isCancelled, !isMoving else { continue }
+                guard !Task.isCancelled, !isMoving, !isInk else { continue }
                 flight.shine()
                 move()
             }
@@ -68,7 +70,7 @@ struct BottomBar: View {
             if isLevel { AccessibilityNotification.Announcement("You reached level \(level)").post() }
         }
         .onChange(of: stage) {
-            guard !isCalm else { return }
+            guard !isCalm, !isInk else { return }
             flight.celebrate()
             move()
         }
@@ -85,20 +87,22 @@ struct BottomBar: View {
     private func bar(_ jump: CometJump) -> some View {
         HStack(spacing: 0) {
             HStack(spacing: 0) {
-                item(.routine, "Routine", jump) { Image(systemName: "sun.horizon.fill") }
+                item(.routine, "Routine", jump) { Image(systemName: InkSymbol.now("sun.horizon.fill")) }
                 item(.todo, "To-do", jump) { Image(systemName: "checklist") }
-                item(.journey, "Journey", jump) { CometGlyph().stroke(style: StrokeStyle(lineWidth: 2.2, lineCap: .round)).frame(width: 24, height: 21) }
+                item(.quick, "Quick", jump) { Image(systemName: QuickTask.symbol) }
+                item(.journey, "Journey", jump) { CometGlyph().stroke(style: StrokeStyle(lineWidth: isInk ? 1.6 : 2.2, lineCap: .round)).frame(width: 24, height: 21) }
             }
-            .background { if !isCalm { TabHighlight(jump: jump) } }
+            .background { if !isCalm, !isInk { TabHighlight(jump: jump) } }
             .padding(4)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tabsWidth = $0 }
-            .onGlass(in: .capsule)
+            .overlay { if isInk { InkDot(tabs: places.tabs, tab: model.page.rawValue, isCalm: isCalm) } }
+            .modifier(BarGround(isInk: isInk))
             .offset(y: jump.barLift)
-            // Three tabs, the bin and the plus have to fit on the smallest iPhone.
+            // Four tabs, the bin and the plus have to fit on the smallest iPhone.
             .layoutPriority(1)
-            Spacer(minLength: 8)
+            Spacer(minLength: 6)
             BinButton()
-            Spacer(minLength: 8)
+            Spacer(minLength: 6)
             plus.offset(y: jump.plusLift)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
@@ -111,20 +115,30 @@ struct BottomBar: View {
         }
     }
 
+    /// What the plus adds on this page.
+    private var adds: (sheet: AppModel.Sheet, label: LocalizedStringKey) {
+        switch model.page {
+        case .todo: (.newTodo(folder: nil), "Add a to-do")
+        case .quick: (.newQuick(name: nil), "Add a quick task")
+        case .routine, .journey: (.newTask, "Add a task")
+        }
+    }
+
     private var plus: some View {
-        Button { model.sheet = model.page == .todo ? .newTodo(folder: nil) : .newTask } label: {
+        let adds = adds, shape = CornerShape(corners.square(62))
+        return Button { model.sheet = adds.sheet } label: {
             Image(systemName: "plus")
-                .font(.system(size: 24, weight: .semibold))
+                .font(.system(size: isInk ? 26 : 24, weight: isInk ? .regular : .semibold))
                 .foregroundStyle(Palette.addInk)
                 .frame(width: 62, height: 62)
-                .background(Palette.add, in: CornerShape(corners.square(62)))
-                .shadow(color: Palette.line.opacity(0.28), radius: 12, y: 6)
+                .background(Palette.add, in: shape)
+                .shadow(color: Palette.line.opacity(isInk ? 0 : 0.28), radius: 12, y: 6)
                 // A tap on a corner would otherwise reach what scrolls behind it.
                 .contentShape(.rect)
         }
         .buttonStyle(.press(0.9))
-        .opensPage(model.page == .todo ? "newTodo" : "newTask", radius: CGFloat(corners.square(62).radiusBehind), fill: Palette.add)
-        .accessibilityLabel(model.page == .todo ? "Add a to-do" : "Add a task")
+        .opensPage(adds.sheet.id, radius: CGFloat(corners.square(62).radiusBehind), fill: Palette.add)
+        .accessibilityLabel(adds.label)
         .accessibilityIdentifier("addButton")
     }
 
@@ -135,19 +149,37 @@ struct BottomBar: View {
             // Without a bounce: the page behind it slides along, and must not show an edge.
             withAnimation(.smooth(duration: 0.4)) { model.page = page }
         } label: {
-            VStack(spacing: 1) {
-                icon.font(.system(size: 20, weight: .medium)).frame(height: 24)
-                Text(title).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            Group {
+                if isInk {
+                    // No words, only the symbol. The time of a quick task takes its place while one runs.
+                    Group { if page == .quick, !model.quick.isEmpty { quickName.font(.system(size: 17, weight: on ? .regular : .light)).lineLimit(1).minimumScaleFactor(0.7) } else { icon } }
+                        .font(.system(size: 22, weight: on ? .regular : .light)).frame(height: 28).offset(y: -5)
+                } else {
+                    VStack(spacing: 1) {
+                        icon.font(.system(size: 20, weight: .medium)).frame(height: 24)
+                        Group { if page == .quick { quickName } else { Text(title) } }.font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                }
             }
-            .foregroundStyle(isLit ? stage.tabInk(crystal) : Palette.ink)
+            .foregroundStyle(isInk ? (on ? Palette.tick : Palette.quietInk) : isLit ? stage.tabInk(crystal) : Palette.ink)
             .offset(y: jump.lift(of: page.rawValue))
-            .frame(maxWidth: 82, minHeight: 52, maxHeight: 52)
-            .background { if isCalm { Capsule().fill(stage.tabFill(crystal)).opacity(on ? 1 : 0) } }
+            .frame(maxWidth: 70, minHeight: 52, maxHeight: 52)
+            .background { if isCalm, !isInk { Capsule().fill(stage.tabFill(crystal)).opacity(on ? 1 : 0) } }
             .contentShape(.rect)
         }
         .buttonStyle(.press(0.94))
+        .accessibilityLabel(title)
         .accessibilityAddTraits(on ? .isSelected : [])
         .sensoryFeedback(.selection, trigger: on)
+    }
+
+    /// While something runs, it says how long the next one still has. So that can be seen from every page.
+    @ViewBuilder private var quickName: some View {
+        if let next = model.quick.first(where: { !model.quickDone.contains($0.id) }) {
+            TimelineView(.periodic(from: next.start, by: 1)) { time in Text(QuickTask.clock(next.remaining(at: time.date))).monospacedDigit() }
+        } else {
+            Text("Quick")
+        }
     }
 
     // MARK: XP that came in
@@ -160,18 +192,18 @@ struct BottomBar: View {
                     Text(gain.text)
                         .font(gain.isLevel ? .headline : .subheadline.weight(.bold))
                         .monospacedDigit()
-                        .foregroundStyle(stage.tabInk(crystal))
+                        .foregroundStyle(isInk ? Palette.onInk : stage.tabInk(crystal))
                         .fixedSize()
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
-                        .background(stage.tabFill(crystal), in: .capsule)
-                        .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+                        .background(isInk ? Palette.tick : stage.tabFill(crystal), in: .capsule)
+                        .shadow(color: .black.opacity(isInk ? 0 : 0.14), radius: 10, y: 4)
                         .id(gain.id)
                         .transition(reduceMotion ? .opacity : .asymmetric(insertion: .scale(scale: 0.5, anchor: .bottom).combined(with: .opacity).combined(with: .offset(y: 16)),
                                                                          removal: .opacity.combined(with: .offset(y: -18))))
                 }
             }
-            .offset(x: places.tabs[2], y: -26)
+            .offset(x: places.tabs[AppModel.Page.journey.rawValue], y: -26)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .task(id: gain) {
@@ -182,6 +214,56 @@ struct BottomBar: View {
     }
 
     private func show(_ new: Gain) { withAnimation(.spring(duration: 0.45, bounce: 0.4)) { gain = new } }
+}
+
+/// Glass behind the tabs. In Ink they stand on the page itself.
+private struct BarGround: ViewModifier {
+    let isInk: Bool
+
+    func body(content: Content) -> some View { if isInk { content } else { content.onGlass(in: .capsule) } }
+}
+
+/// The dot under the chosen tab in Ink. It hops from one to the next, and gives a little where it lands.
+private struct InkDot: View {
+    let tabs: [Double]
+    let tab: Int
+    let isCalm: Bool
+    @State private var from: Int?
+    @State private var hops = 0
+
+    private struct Pose {
+        /// How far it is on its way, and how flat it is.
+        var way = 1.0, squash = 0.0
+    }
+
+    var body: some View {
+        KeyframeAnimator(initialValue: Pose(), trigger: hops) { pose in
+            let end = tabs[tab], start = from.map { tabs[$0] } ?? end, lift = sin(.pi * min(1, max(0, pose.way))) * min(34, 20 + abs(end - start) * 0.08)
+            Circle()
+                .fill(Palette.tick)
+                .frame(width: 7, height: 7)
+                .scaleEffect(x: 1 + 0.55 * pose.squash, y: 1 - 0.45 * pose.squash, anchor: .bottom)
+                .position(x: start + (end - start) * pose.way, y: 50 - lift)
+        } keyframes: { _ in
+            KeyframeTrack(\.way) {
+                MoveKeyframe(0)
+                CubicKeyframe(0.5, duration: 0.2)
+                CubicKeyframe(1, duration: 0.2)
+            }
+            KeyframeTrack(\.squash) {
+                MoveKeyframe(0)
+                LinearKeyframe(0, duration: 0.39)
+                CubicKeyframe(1, duration: 0.07)
+                SpringKeyframe(0, duration: 0.4, spring: .bouncy)
+            }
+        }
+        .onChange(of: tab) { old, _ in
+            from = isCalm ? nil : old
+            if !isCalm { hops += 1 }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
 }
 
 /// Keeps the comet's jump going from one picture to the next.

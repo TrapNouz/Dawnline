@@ -63,6 +63,22 @@ extension TestSupport {
             data.todos.append(TodoItem(title: "Water the plants", symbol: "leaf.fill", tint: .green, due: today))
             data.todos.append(TodoItem(title: "Book the train", symbol: "tram.fill", tint: .violet, due: calendar.date(byAdding: .day, value: 1, to: today)))
         }
+        // Three quick tasks on their way, or one that is just about to end.
+        if arguments.contains("-timers") {
+            data.quick = [QuickTask(name: "Turn the pizza", symbol: "fork.knife", end: now.addingTimeInterval(48), now: now.addingTimeInterval(-312)),
+                          QuickTask(name: "Call Mia back", end: now.addingTimeInterval(380), now: now.addingTimeInterval(-220)),
+                          QuickTask(name: "Take out the laundry", end: now.addingTimeInterval(1661), reminders: [10, 20], now: now.addingTimeInterval(-139))]
+        }
+        // What was done today, yesterday and last week.
+        if arguments.contains("-history") {
+            for (name, minutes, ago, took) in [("Check the oven", 10, 40.0, nil), ("Call Mia back", 10, 95, 3), ("Take out the laundry", 45, 1500, 41), ("Water the plants", 5, 1530, nil), ("Breathe", 1, 8200, nil)] as [(String, Int, Double, Double?)] {
+                let start = now.addingTimeInterval(-ago * 60), task = QuickTask(name: name, minutes: minutes, now: start)
+                data.save(task)
+                if let took { data.finishQuick(task.id, now: start.addingTimeInterval(took * 60)) }
+            }
+            _ = data.refresh(now: now, calendar: calendar)
+        }
+        if arguments.contains("-ending") { data.quick = [QuickTask(name: "Turn the pizza", symbol: "fork.knife", end: now.addingTimeInterval(24), now: now.addingTimeInterval(-276))] }
         // Someone who plans a lot: ten folders, sixty to-dos for later.
         if arguments.contains("-busy") {
             let symbols = ["person.fill", "briefcase.fill", "suitcase.fill", "house.fill", "heart.fill", "book.fill", "car.fill", "gift.fill", "leaf.fill", "music.note"]
@@ -99,6 +115,9 @@ extension TestSupport {
         }
 
         if arguments.contains("-classic") { data.look = .classic }
+        if arguments.contains("-ink") { data.look = .ink }
+        if arguments.contains("-atNight") { data.linesAtNight = true }
+        if arguments.contains("-gold") { (data.look, data.inkTone) = (.ink, .gold) }
         // "-glass 1" starts with dark glass, "-glass -1" with clear glass.
         if let place = arguments.firstIndex(of: "-glass"), let level = arguments.dropFirst(place + 1).first.flatMap(Double.init) { data.glass = level }
         // Three short tasks with four seconds between them, to see all of a routine.
@@ -140,6 +159,13 @@ extension TestSupport {
             }
         }
         if arguments.contains("-onePage") { data.editStyle = .page }
+        // Seven and a half minutes into a task of ten, or that was how long it took.
+        if arguments.contains("-tracking") || arguments.contains("-tracked") {
+            let skincare = RoutineTask(name: "Skincare", symbol: IconCatalog.match("Skincare") ?? "sun.max.fill", minutes: 10)
+            data.tasks.insert(skincare, at: 1)
+            data.startTrack(of: skincare.id, now: now.addingTimeInterval(-448))
+            if arguments.contains("-tracked") { data.finishTrack(now: now.addingTimeInterval(4)) }
+        }
         // "-corners leaf" starts in that style.
         if let place = arguments.firstIndex(of: "-corners"), let style = arguments.dropFirst(place + 1).first.flatMap(CornerStyle.init) { data.corners = style }
 
@@ -161,12 +187,25 @@ extension TestSupport {
         // Twenty tasks, short and long.
         if arguments.contains("-long") { data.tasks = (0..<20).map { step in RoutineTask(name: "Step \(step + 1)", symbol: data.tasks[step % data.tasks.count].symbol, minutes: [1, 5, 15, 2][step % 4]) } }
 
+        // It was started by day, whatever the hour is by now.
+        if arguments.contains("-sinceNoon") { data.morning.lastStart = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now) }
         if arguments.contains("-running"), let first = data.tasks.first {
             // A minute of water and one of cooldown, then 2:41 left of a five minute stretch.
-            let begin = now.addingTimeInterval(-259)
-            data.run = RoutineRun(tasks: data.tasks, cooldown: 60, now: begin)
+            // With "-patient" the stretch has 45 minutes and every cooldown five, so nothing runs out while a slow Mac deals with a tap.
+            let isPatient = arguments.contains("-patient"), begin = now.addingTimeInterval(isPatient ? -499 : -259)
+            if isPatient { data.tasks[1].minutes = 45 }
+            data.run = RoutineRun(tasks: data.tasks, cooldown: isPatient ? 300 : 60, now: begin)
             data.run?.markDone(first.id, at: begin.addingTimeInterval(60))
             data.run?.catchUp(to: now)
+        }
+        // A whole routine in three minutes, that began a moment ago.
+        if arguments.contains("-brief") {
+            data.tasks = [("Shower", 70), ("Get dressed", 50), ("Breakfast", 50)].map { name, seconds in
+                var task = RoutineTask(name: name, symbol: IconCatalog.match(name) ?? "sun.max.fill", minutes: 1)
+                task.length = seconds
+                return task
+            }
+            data.run = RoutineRun(tasks: data.tasks, cooldown: 10, now: now)
         }
         if arguments.contains("-water") { data.run = RoutineRun(tasks: data.tasks, cooldown: 60, now: now.addingTimeInterval(-36)) }
         // Five seconds into the cooldown after a task that ran out of time. With "-last" it was the last one.

@@ -10,13 +10,16 @@ struct DawnlineApp: App {
 
     init() {
         UNUserNotificationCenter.current().delegate = notifications
+        Notifications.addButtons()
+        IslandPress.handle = { await AppModel.shared.press($0, on: $1) }
+        if TestSupport.hasIsland { AppModel.shared.island = IslandKeeper() }
         // Ready before the first editor opens.
         Task.detached(priority: .utility) { IconCatalog.prepare() }
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView().environment(model).preferredColorScheme(TestSupport.colorScheme)
+            RootView().environment(model).preferredColorScheme(model.nightScheme ?? TestSupport.colorScheme)
                 .task {
                     guard let pack = TestSupport.packFile() else { return }
                     if TestSupport.opensPackLater {
@@ -64,7 +67,7 @@ struct RootView: View {
         .onOpenURL { url in
             if url.isFileURL { return model.openPack(url) }
             guard let place = url.host(), url.scheme == "dawnline" else { return }
-            model.open(place == "todo" ? .todo : .routine)
+            model.open(place == "todo" ? .todo : place == "quick" ? .quick : .routine)
         }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged).receive(on: DispatchQueue.main)) { _ in
             model.storeChanged()
@@ -104,6 +107,9 @@ struct RootView: View {
             case .newList(let folder): TodoEditor(folderID: folder, makesList: true)
             case .editList(let list, let adds): TodoEditor(list: list, addsItem: adds)
             case .editFolder(let folder): TodoEditor(folder: folder)
+            case .newQuick(let name): QuickEditor(name: name ?? "")
+            case .editQuick(let task): QuickEditor(task: task)
+            case .quickHistory: QuickHistoryPage()
             case .bin: BinSheet()
             case .preset(let preset):
                 NavigationStack { PresetPage(preset: preset).toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } } }
@@ -124,20 +130,20 @@ struct RootView: View {
     /// What the page has behind the bar.
     private func barGround(isDawn: Bool) -> Color {
         switch model.page {
-        case .todo where isDawn && model.hasTodos: model.barIsLit ? model.land(scheme).page : DawnColors.nightPage
-        case .todo: Palette.page
+        case .todo where isDawn && model.hasTodos: model.barIsLit ? model.land(scheme).page : model.skyPage(scheme)
+        case .todo where isDawn, .quick where isDawn: model.skyPage(scheme)
+        case .todo, .quick: Palette.page
         // The veil lies only on the page.
-        case .routine where isDawn && scheme == .dark && model.routineScheme == .light: DawnColors.softGround
-        case .routine, .journey: Palette.ground
+        case .routine where isDawn && scheme == .dark && !model.isDark, .journey where isDawn && scheme == .dark && !model.isDark: DawnColors.softGround
+        case .routine, .journey: Palette.ground(on: isDawn && model.isDark ? .night : .page)
         }
     }
 
     private func barScheme(isDawn: Bool) -> ColorScheme {
         guard isDawn else { return scheme }
         switch model.page {
-        case .routine: return standsOnRun ? (model.isEveningRun ? .dark : .light) : model.routineScheme ?? scheme
-        case .todo: return model.hasTodos ? (model.barIsLit ? model.land(scheme).scheme : .dark) : scheme
-        case .journey: return scheme
+        case .routine: return standsOnRun ? (model.isEveningRun || model.isLampRun(scheme) ? .dark : .light) : model.outside
+        case .todo, .quick, .journey: return model.outside
         }
     }
 
@@ -149,6 +155,7 @@ struct RootView: View {
             switch model.page {
             case .routine: RoutineScreen().transition(slide(.routine))
             case .todo: TodoScreen(start: model.todoScroll).transition(slide(.todo))
+            case .quick: QuickScreen().transition(slide(.quick))
             case .journey: JourneyScreen().transition(slide(.journey))
             }
         }
@@ -166,10 +173,11 @@ struct RootView: View {
             // While a card is open, its strip of tasks lies here instead.
             BottomBar().opacity(model.openTask == nil ? 1 : 0).background {
                 // The page fades out behind the bar, so that no half letters stick out beside it. A running routine has none there.
-                if !isDawn || model.page != .routine || !model.isRunning {
-                    let ground = barGround(isDawn: isDawn)
-                    LinearGradient(stops: [.init(color: ground.opacity(0), location: 0), .init(color: ground.opacity(0.9), location: 0.5), .init(color: ground, location: 1)], startPoint: .top, endPoint: .bottom)
-                        .padding(.top, -26)
+                if !(isDawn || model.usesInk(typeSize)) || model.page != .routine || !model.isRunning {
+                    // In Ink no glass hides what is behind the symbols, so the page ends above them.
+                    let ground = barGround(isDawn: isDawn), isInk = Appearance.shared.isInk
+                    LinearGradient(stops: [.init(color: ground.opacity(0), location: 0), .init(color: ground.opacity(isInk ? 1 : 0.9), location: isInk ? 0.24 : 0.5), .init(color: ground, location: 1)], startPoint: .top, endPoint: .bottom)
+                        .padding(.top, isInk ? -40 : -26)
                         .ignoresSafeArea(edges: .bottom)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -181,6 +189,39 @@ struct RootView: View {
         }
         // A keyboard here belongs to a card on top. What is behind it stays as it is.
         .ignoresSafeArea(.keyboard)
+    }
+}
+
+/// In Ink no page moves. A line runs over the screen, and behind it is the next one. This is what can be seen of a page.
+private struct PageEdge: Shape {
+    var part: Double
+    /// It lies to the left of the other one, so that is where it is seen first and last.
+    let isLeft: Bool
+    var animatableData: Double {
+        get { part }
+        set { part = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        // The page goes on behind the clock and the tab bar, and a page that only slides must not be cut off beside itself.
+        let far: CGFloat = 1000, edge = rect.width * CGFloat(part)
+        if part >= 1 { return Path(rect.insetBy(dx: -far, dy: -far)) }
+        return Path(CGRect(x: isLeft ? rect.minX - far : rect.maxX - edge, y: rect.minY - far, width: edge + far, height: rect.height + 2 * far))
+    }
+}
+
+/// The line itself. At rest it lies beside the screen.
+private struct PageLine: Shape {
+    var part: Double
+    let isLeft: Bool
+    var animatableData: Double {
+        get { part }
+        set { part = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let way = (rect.width + 6) * CGFloat(part)
+        return Path(CGRect(x: isLeft ? rect.minX - 3 + way : rect.maxX + 3 - way, y: rect.minY - 300, width: 1.6, height: rect.height + 600))
     }
 }
 
@@ -199,8 +240,11 @@ private struct PageSlide: Transition {
 
         func body(content: Content) -> some View {
             // Coming in, the other one is where we were. Going out, it is where we are now.
-            let other = phase == .willAppear ? model.lastPage : model.page
-            content.offset(x: phase.isIdentity ? 0 : page.rawValue < other.rawValue ? -width : width)
+            let other = phase == .willAppear ? model.lastPage : model.page, isLeft = page.rawValue < other.rawValue, isInk = Appearance.shared.isInk
+            content
+                .offset(x: phase.isIdentity || isInk ? 0 : isLeft ? -width : width)
+                .clipShape(PageEdge(part: phase.isIdentity || !isInk ? 1 : 0, isLeft: isLeft))
+                .overlay { if isInk, phase != .didDisappear { PageLine(part: phase.isIdentity ? 1 : 0, isLeft: isLeft).fill(Palette.tick).allowsHitTesting(false).accessibilityHidden(true) } }
         }
     }
 }
@@ -228,6 +272,8 @@ enum TestSupport {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-uiTest")
     /// Nothing moves by itself, so screenshots can be compared. "-motion" is for filming.
     static let isCalm = isOn && !has("-motion")
+    /// Only the tests that look at the Dynamic Island put something there.
+    static let hasIsland = !isOn || has("-island")
     /// Notifications stay off, except in the test that waits for one.
     static let isSilent = isOn && !has("-notify")
     private static func has(_ flag: String) -> Bool { ProcessInfo.processInfo.arguments.contains(flag) }
@@ -240,7 +286,7 @@ enum TestSupport {
         let hour = arguments.firstIndex(of: "-hour").flatMap { arguments.dropFirst($0 + 1).first }.flatMap(Int.init) ?? 9
         return calendar.date(bySettingHour: hour, minute: 0, second: 0, of: .now)
     }
-    static var page: AppModel.Page { has("-todo") ? .todo : has("-journey") ? .journey : .routine }
+    static var page: AppModel.Page { has("-todo") ? .todo : has("-quickPage") ? .quick : has("-journey") ? .journey : .routine }
     /// "-level 12" starts there, in the middle of the level.
     static var level: Int? {
         let arguments = ProcessInfo.processInfo.arguments
