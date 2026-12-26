@@ -135,7 +135,7 @@ struct RootView: View {
         case .todo, .quick: Palette.page
         // The veil lies only on the page.
         case .routine where isDawn && scheme == .dark && !model.isDark, .journey where isDawn && scheme == .dark && !model.isDark: DawnColors.softGround
-        case .routine, .journey: Palette.ground
+        case .routine, .journey: Palette.ground(on: isDawn && model.isDark ? .night : .page)
         }
     }
 

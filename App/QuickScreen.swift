@@ -17,7 +17,7 @@ struct QuickScreen: View {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Quick").font(.largeTitle.weight(.bold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
-                        Text("Gone when the time is up").foregroundStyle(Palette.soft)
+                        Text("Gone when the time is up").foregroundStyle(hasSky && !model.isDark ? Palette.ink.opacity(0.85) : Palette.soft)
                     }
                     .padding(.leading, 16)
                     .padding(.top, 12)
