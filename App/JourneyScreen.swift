@@ -213,6 +213,7 @@ struct JourneyScreen: View {
             Toggle("Crystal on the Routine page", isOn: Binding(get: { !journey.hidesCrystal }, set: { shows in withAnimation(.smooth) { model.change { $0.journey.hidesCrystal = !shows } } }))
                 .foregroundStyle(Palette.ink)
                 .tint(Palette.tick)
+                .linesSwitches()
                 .padding(.horizontal, 18)
                 .frame(minHeight: 56)
                 .onCard()

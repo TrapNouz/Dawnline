@@ -281,7 +281,7 @@ struct PackEditor: View {
 
     private var times: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Toggle("Include days and start times", isOn: $includesTimes)
+            Toggle("Include days and start times", isOn: $includesTimes).linesSwitches()
                 .foregroundStyle(Palette.ink)
                 .padding(.horizontal, 18)
                 .frame(minHeight: 56)
@@ -518,9 +518,9 @@ private struct AddPackPage: View {
                     .transition(.settle(reduceMotion))
                 }
                 if isTaken {
-                    Toggle("Replace what's there", isOn: $replaces).padding(.horizontal, 18).frame(minHeight: 56).tile(count - 1, of: count).accessibilityIdentifier("replaces").transition(.unfold(0, reduceMotion: reduceMotion))
+                    Toggle("Replace what's there", isOn: $replaces).linesSwitches().padding(.horizontal, 18).frame(minHeight: 56).tile(count - 1, of: count).accessibilityIdentifier("replaces").transition(.unfold(0, reduceMotion: reduceMotion))
                 } else if offersTimes {
-                    Toggle("Use its days and start time", isOn: $usesTimes).padding(.horizontal, 18).frame(minHeight: 56).tile(count - 1, of: count).accessibilityIdentifier("usesTimes").transition(.unfold(0, reduceMotion: reduceMotion))
+                    Toggle("Use its days and start time", isOn: $usesTimes).linesSwitches().padding(.horizontal, 18).frame(minHeight: 56).tile(count - 1, of: count).accessibilityIdentifier("usesTimes").transition(.unfold(0, reduceMotion: reduceMotion))
                 }
             }
             .foregroundStyle(Palette.ink)

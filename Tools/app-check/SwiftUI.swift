@@ -510,3 +510,7 @@ public class CGPath {}
 public class CGMutablePath: CGPath { public override init() {}; public func addLines(between: [CGPoint]) {}; public func closeSubpath() {}; public func addRect(_ r: CGRect) {}; public func addPath(_ p: CGPath) {} }
 public struct SymbolRenderingMode { public static let palette = Self(), monochrome = Self(), hierarchical = Self() }
 public struct EllipticalGradient: ShapeStyle, View { public init(stops: [Gradient.Stop], center: UnitPoint = .center, startRadiusFraction: CGFloat = 0, endRadiusFraction: CGFloat = 0.5) {}; public var body: some View { AnyV() } }
+
+public struct ToggleStyleConfiguration { public struct Label: View { public var body: Never { fatalError() } }; public let label = Label(); @Binding public var isOn: Bool }
+@MainActor @preconcurrency public protocol ToggleStyle { associatedtype Body: View; @ViewBuilder @MainActor @preconcurrency func makeBody(configuration: Configuration) -> Body; typealias Configuration = ToggleStyleConfiguration }
+extension View { public func toggleStyle<S: ToggleStyle>(_ s: S) -> some View { AnyV() }; public func accessibilityRepresentation<V: View>(@ViewBuilder representation: () -> V) -> some View { AnyV() } }
