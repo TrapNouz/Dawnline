@@ -556,7 +556,7 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
         let plan = NotificationPlan.make(for: data, now: at(7, 5), calendar: calendar)
         #expect(times(plan).min() == at(7, 2, day: 24))
         // The next morning is a new one.
-        #expect(!data.morningIsAnswered(at: at(7, day: 24), calendar: calendar))
+        #expect(!data.isAnswered(data.routine(nil), at: at(7, day: 24), calendar: calendar))
         let tomorrow = data.answerMorning(at: at(7, day: 24), calendar: calendar)
         #expect(tomorrow)
     }
@@ -572,9 +572,9 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
             data.answerMorning(at: now, calendar: calendar)
         }
         choose(at: at(10)) { $0.morning.reminds = true }
-        #expect(data.morningIsAnswered(at: at(10), calendar: calendar))
+        #expect(data.isAnswered(data.routine(nil), at: at(10), calendar: calendar))
         choose(at: at(10, 1)) { $0.morning.minutes = 10 * 60 + 5 }
-        #expect(!data.morningIsAnswered(at: at(10, 1), calendar: calendar))
+        #expect(!data.isAnswered(data.routine(nil), at: at(10, 1), calendar: calendar))
         let plan = NotificationPlan.make(for: data, now: at(10, 1), calendar: calendar)
         #expect(plan.contains { $0.trigger == .weekly(weekday: 4, hour: 10, minute: 5) })
         #expect(times(plan).min() == at(10, 7))
@@ -588,12 +588,12 @@ private func newRun() -> RoutineRun { RoutineRun(tasks: [stretch, shower, eat], 
         // Other changes, a time that is over, and a routine that is still going leave today as it is.
         data.morning.lastStart = at(12, 30)
         choose(at: at(12, 31)) { $0.tasks.removeLast() }
-        #expect(data.morningIsAnswered(at: at(12, 31), calendar: calendar))
+        #expect(data.isAnswered(data.routine(nil), at: at(12, 31), calendar: calendar))
         choose(at: at(12, 32)) { $0.morning.minutes = 8 * 60 }
-        #expect(data.morningIsAnswered(at: at(12, 32), calendar: calendar))
+        #expect(data.isAnswered(data.routine(nil), at: at(12, 32), calendar: calendar))
         data.run = RoutineRun(tasks: [stretch, shower], now: at(12, 30))
         choose(at: at(12, 33)) { $0.morning.minutes = 14 * 60 }
-        #expect(data.morningIsAnswered(at: at(12, 33), calendar: calendar))
+        #expect(data.isAnswered(data.routine(nil), at: at(12, 33), calendar: calendar))
     }
 
     @Test func startedEarlyMeansNoNotificationThatDay() {

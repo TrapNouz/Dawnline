@@ -19,17 +19,17 @@ struct TaskEditor: View {
     @State private var isHandsFree: Bool
     /// Nil until it is chosen here.
     @State private var cooldown: Int?
-    @State private var profile: UUID
+    @State private var routine: UUID
     @State private var confirmsDelete = false
     /// Since when its time is being taken right here.
     @State private var since: Date?
     /// One time at a time, and none in the middle of a routine.
     private var canTrack: Bool { since != nil || !model.isRunning && model.data.track == nil }
 
-    /// `profile` is where a new task goes.
-    init(task: RoutineTask?, profile: UUID = RoutineProfile.mainID) {
+    /// `routine` is where a new task goes.
+    init(task: RoutineTask?, routine: UUID = RoutineProfile.mainID) {
         original = task
-        _profile = State(initialValue: task.map { $0.profileID ?? RoutineProfile.mainID } ?? profile)
+        _routine = State(initialValue: task.map { $0.profileID ?? RoutineProfile.mainID } ?? routine)
         _name = State(initialValue: task?.name ?? "")
         _icon = State(initialValue: AutoIcon(symbol: task?.symbol, name: task?.name ?? "", fallback: Self.fallback))
         _length = State(initialValue: task?.length ?? 600)
@@ -62,7 +62,7 @@ struct TaskEditor: View {
                     IconPicker(name: name, icon: $icon)
                     steps
                     days
-                    if model.data.usesProfiles { profileRow }
+                    if model.data.allRoutines.count > 1 { routineRow }
                     if original != nil {
                         Button("Delete task", role: .destructive) { confirmsDelete = true }
                             .frame(maxWidth: .infinity, minHeight: 54)
@@ -121,7 +121,7 @@ struct TaskEditor: View {
     /// Nil for a task that can't be heard.
     private var sign: SoundSign? { isWater ? nil : SoundSign.of(icon.symbol) }
 
-    private var cooldownLength: Int { cooldown ?? original.map { model.data.cooldown(after: $0) } ?? model.data.cooldownForNewTask(in: profile) ?? model.data.running.cooldown }
+    private var cooldownLength: Int { cooldown ?? original.map { model.data.cooldown(after: $0) } ?? model.data.cooldownForNewTask(in: routine) ?? model.data.running.cooldown }
 
     private var hint: String {
         if isWater { return "That is \(WaterText.litres(bottleML * goal)) L a day. You can add bottles any time." }
@@ -135,12 +135,12 @@ struct TaskEditor: View {
         }
     }
 
-    private var profileRow: some View {
+    private var routineRow: some View {
         HStack {
-            Text("Profile").foregroundStyle(Palette.ink)
+            Text("Routine").foregroundStyle(Palette.ink)
             Spacer()
-            Picker("Profile", selection: $profile) {
-                ForEach(model.data.allProfiles) { Text($0.name).tag($0.id) }
+            Picker("Routine", selection: $routine) {
+                ForEach(model.data.allRoutines) { Text(model.data.fullName(of: $0)).tag($0.id) }
             }
             .accessibilityIdentifier("taskProfile")
         }
@@ -154,10 +154,10 @@ struct TaskEditor: View {
         var task = RoutineTask(id: original?.id ?? UUID(), name: trimmed, symbol: icon.symbol, minutes: 1,
                                kind: isWater ? .water(bottleML: bottleML, goal: goal) : .timed, weekdays: weekdays)
         task.length = length
-        task.profileID = profile == RoutineProfile.mainID ? nil : profile
+        task.profileID = routine == RoutineProfile.mainID ? nil : routine
         // What someone chose in the list behind this page in the meantime counts as well.
         let known = original.flatMap { old in model.data.tasks.first { $0.id == old.id } }
-        task.cooldown = cooldown ?? (known == nil ? model.data.cooldownForNewTask(in: profile) : known?.cooldown)
+        task.cooldown = cooldown ?? (known == nil ? model.data.cooldownForNewTask(in: routine) : known?.cooldown)
         task.isHandsFree = isHandsFree && sign != nil
         model.saveTask(task)
         // It is still being done. The clock goes on in the routine, and asks there at the end.
@@ -213,11 +213,11 @@ struct DoneButton: View {
     }
 }
 
-/// The whole routine of one profile, on every weekday.
+/// All of one routine, on every weekday.
 struct RoutineEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let profile: UUID
+    let routine: UUID
     @State private var open: OpenTask?
     @State private var editing: RoutineTask?
     @State private var adding = false
@@ -225,7 +225,7 @@ struct RoutineEditor: View {
     @State private var isMoving = false
 
     var body: some View {
-        let tasks = model.data.tasks(in: profile)
+        let tasks = model.data.tasks(in: routine)
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
@@ -233,7 +233,7 @@ struct RoutineEditor: View {
                         withAnimation(TaskDeckLayer.opening) { open = model.tracking(among: tasks, from: y) }
                     })
                     .padding(.horizontal, 16)
-                    RoutineFlow(tasks: tasks, profile: profile, isMoving: isMoving, fill: Palette.tile, showsDays: true) { task, y in
+                    RoutineFlow(tasks: tasks, routine: routine, isMoving: isMoving, fill: Palette.tile, showsDays: true) { task, y in
                         if model.data.editStyle == .page { editing = task } else {
                             withAnimation(TaskDeckLayer.opening) { open = OpenTask(id: task.id, ids: tasks.map(\.id), y: y) }
                         }
@@ -249,7 +249,7 @@ struct RoutineEditor: View {
                                 Image(systemName: "cup.and.saucer.fill").foregroundStyle(Tint.orange.ink).frame(width: 24).accessibilityHidden(true)
                                 Text("All cooldowns").foregroundStyle(Palette.ink)
                                 Spacer(minLength: 8)
-                                CooldownPicker(profile: profile).labelsHidden().fixedSize()
+                                CooldownPicker(routine: routine).labelsHidden().fixedSize()
                             }
                             .padding(.leading, 18)
                             .padding(.trailing, 8)
@@ -267,11 +267,11 @@ struct RoutineEditor: View {
             }
             .scrollsForRows()
             .background(Palette.page.ignoresSafeArea())
-            .navigationTitle(model.data.profile(profile).name)
+            .navigationTitle(model.data.fullName(of: model.data.routine(routine)))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton(isQuiet: open != nil) } }
             .sheet(item: $editing) { TaskEditor(task: $0) }
-            .sheet(isPresented: $adding) { TaskEditor(task: nil, profile: profile) }
+            .sheet(isPresented: $adding) { TaskEditor(task: nil, routine: routine) }
         }
         .accessibilityHidden(open != nil)
         .ignoresSafeArea(.keyboard)

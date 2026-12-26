@@ -1,6 +1,6 @@
 import Foundation
 
-/// A routine of its own, such as one for work and one for everything else.
+/// A kind of day, such as one for work and one for everything else. It has one routine or several, see `DayRoutine`.
 public struct RoutineProfile: Identifiable, Codable, Equatable, Sendable {
     public var id: UUID
     public var name: String
@@ -9,6 +9,9 @@ public struct RoutineProfile: Identifiable, Codable, Equatable, Sendable {
     public var weekdays: Set<Int>
     /// Its own start time, in minutes after midnight. Nil uses the general one.
     public var minutes: Int?
+    /// What its first routine is called, once someone chose a name.
+    public var routineName: String?
+    public var routineSymbol: String?
 
     /// The one everyone starts with. Its tasks carry no profile, so older files fit without changes.
     public static let mainID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
@@ -45,8 +48,8 @@ extension AppData {
 
     func usualProfile(weekday: Int) -> RoutineProfile { allProfiles.first { $0.weekdays.contains(weekday) } ?? profile(currentProfile) }
 
-    /// All tasks of a profile, whatever their weekdays.
-    public func tasks(in profile: UUID) -> [RoutineTask] { tasks.filter { ($0.profileID ?? RoutineProfile.mainID) == profile } }
+    /// All tasks of a routine, whatever their weekdays. The first routine of a profile has the profile's ID.
+    public func tasks(in routine: UUID) -> [RoutineTask] { tasks.filter { ($0.profileID ?? RoutineProfile.mainID) == routine } }
 
     /// Someone picks a profile to use now. Where weekdays or a date decide, it counts for today only.
     public mutating func use(_ id: UUID, now: Date, calendar: Calendar) {
@@ -73,7 +76,8 @@ extension AppData {
     /// Names differ, so a heading in a note always means one profile.
     public mutating func save(_ new: RoutineProfile) {
         var profile = new, number = 2
-        while allProfiles.contains(where: { $0.id != new.id && $0.name.isSameName(as: profile.name) }) {
+        while allProfiles.contains(where: { $0.id != new.id && $0.name.isSameName(as: profile.name) })
+            || new.id != RoutineProfile.mainID && moreRoutines.contains(where: { $0.profile == RoutineProfile.mainID && $0.name.isSameName(as: profile.name) }) {
             profile.name = "\(new.name) \(number)"
             number += 1
         }
@@ -103,18 +107,20 @@ extension AppData {
     /// Removes a profile with its tasks. The main one stays.
     public mutating func removeProfile(_ id: UUID) {
         guard id != RoutineProfile.mainID else { return }
-        tasks.removeAll { $0.profileID == id }
+        let gone = Set([id] + moreRoutines.filter { $0.profile == id }.map(\.id))
+        tasks.removeAll { $0.profileID.map(gone.contains) ?? false }
+        moreRoutines.removeAll { gone.contains($0.id) }
         profiles.removeAll { $0.id == id }
         profileDays = profileDays.filter { $0.value != id }
         if currentProfile == id { currentProfile = nil }
     }
 
-    /// Reorders these tasks of one profile. All others stay where they are, such as those for another weekday.
-    public mutating func setOrder(_ ids: [UUID], in profile: UUID) {
+    /// Reorders these tasks of one routine. All others stay where they are, such as those for another weekday.
+    public mutating func setOrder(_ ids: [UUID], in routine: UUID) {
         let named = Set(ids)
         let byID = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var next = ids.compactMap { byID[$0] }[...]
-        for i in tasks.indices where (tasks[i].profileID ?? RoutineProfile.mainID) == profile && named.contains(tasks[i].id) {
+        for i in tasks.indices where (tasks[i].profileID ?? RoutineProfile.mainID) == routine && named.contains(tasks[i].id) {
             if let task = next.popFirst() { tasks[i] = task }
         }
     }

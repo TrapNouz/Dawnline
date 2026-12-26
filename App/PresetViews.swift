@@ -25,8 +25,8 @@ struct PresetPage: View {
     @Environment(AppModel.self) private var model
     let preset: RoutinePreset
     @State private var confirmsReplace = false
-    private var mine: [RoutineTask] { model.data.tasks(in: model.todaysProfile.id) }
-    private var target: String { model.data.usesProfiles ? model.todaysProfile.name : "my routine" }
+    private var mine: [RoutineTask] { model.data.tasks(in: model.todaysRoutine.id) }
+    private var target: String { model.data.allRoutines.count > 1 ? model.data.fullName(of: model.todaysRoutine) : "my routine" }
 
     var body: some View {
         ScrollView {

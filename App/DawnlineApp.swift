@@ -99,7 +99,9 @@ struct RootView: View {
     private func page(_ sheet: AppModel.Sheet) -> some View {
         Group {
             switch sheet {
-            case .newTask: TaskEditor(task: nil, profile: model.todaysProfile.id)
+            case .newTask: TaskEditor(task: nil, routine: model.todaysRoutine.id)
+            case .newRoutine: DayRoutineEditor(routine: nil, profile: model.todaysProfile.id)
+            case .editRoutine(let routine): DayRoutineEditor(routine: routine, profile: routine.profile)
             case .editTask(let task): TaskEditor(task: task)
             case .profiles: NavigationStack { ProfileList().toolbar { ToolbarItem(placement: .confirmationAction) { DoneButton() } } }
             case .newTodo(let folder): TodoEditor(folderID: folder)

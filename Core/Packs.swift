@@ -176,7 +176,7 @@ extension String {
 
 // MARK: Making and adding
 
-/// A pack someone made here. It points at profiles, so sharing it again sends them as they are now.
+/// A pack someone made here. It points at routines, so sharing it again sends them as they are now.
 public struct OwnPack: Identifiable, Codable, Equatable, Sendable {
     public var id: UUID
     public var name: String
@@ -205,19 +205,21 @@ public struct OwnPack: Identifiable, Codable, Equatable, Sendable {
 public enum PackTarget: Equatable, Sendable {
     /// Each one becomes a profile. Weekdays and start times are only used when asked for.
     case newProfiles(withTimes: Bool)
+    /// Each one becomes a routine of that profile's days.
+    case newRoutines(in: UUID, withTimes: Bool)
     case tasks(of: UUID, replacing: Bool)
 }
 
 extension AppData {
     /// Nil when none of its profiles has tasks any more.
     public func pack(_ own: OwnPack) -> Pack? {
-        let chosen = allProfiles.filter { own.profiles.contains($0.id) && !tasks(in: $0.id).isEmpty }
+        let chosen = allRoutines.filter { own.profiles.contains($0.id) && !tasks(in: $0.id).isEmpty }
         guard !chosen.isEmpty else { return nil }
-        return Pack(name: own.name, about: own.about, author: own.author, symbol: own.symbol, tint: own.tint, routines: chosen.map { profile in
+        return Pack(name: own.name, about: own.about, author: own.author, symbol: own.symbol, tint: own.tint, routines: chosen.map { routine in
             // One routine on its own goes by the name of the pack: "Personal" would say nothing to someone else.
-            Pack.Routine(name: chosen.count == 1 ? own.name : profile.name, symbol: chosen.count == 1 ? own.symbol : profile.symbol,
-                         weekdays: own.includesTimes ? profile.weekdays : [], start: own.includesTimes ? profile.minutes : nil,
-                         tasks: tasks(in: profile.id).map { task in
+            let isAlone = chosen.count == 1, times = own.includesTimes ? timesToShare(of: routine) : (weekdays: [], start: nil)
+            return Pack.Routine(name: isAlone ? own.name : fullName(of: routine), symbol: isAlone ? own.symbol : symbolToShare(of: routine),
+                                weekdays: times.weekdays, start: times.start, tasks: tasks(in: routine.id).map { task in
                 var copy = RoutineTask(name: task.name, symbol: task.symbol, minutes: task.minutes, kind: task.kind, weekdays: task.weekdays)
                 copy.length = task.length
                 // Someone else has another usual one.
@@ -226,6 +228,15 @@ extension AppData {
             })
         })
     }
+
+    /// The days and the start time a pack can give along. The general start time says nothing about a routine, so it stays here.
+    public func timesToShare(of routine: DayRoutine) -> (weekdays: Set<Int>, start: Int?) {
+        let profile = profile(routine.profile)
+        return (profile.weekdays, routine.isFirst && !hasSeveralRoutines(in: profile.id) ? profile.minutes : routine.minutes)
+    }
+
+    /// A profile with one routine goes by its own icon.
+    public func symbolToShare(of routine: DayRoutine) -> String { hasSeveralRoutines(in: routine.profile) ? routine.symbol : profile(routine.profile).symbol }
 
     /// Adds the chosen routines. What is already there stays, unless one routine is to be replaced.
     public mutating func add(_ pack: Pack, routines chosen: Set<Int>, to target: PackTarget) {
@@ -249,6 +260,12 @@ extension AppData {
                 let profile = RoutineProfile(name: routine.name, symbol: routine.symbol, weekdays: withTimes ? routine.weekdays.subtracting(taken) : [], minutes: withTimes ? routine.start : nil)
                 save(profile)
                 insert(routine, into: profile.id)
+            }
+        case .newRoutines(let profile, let withTimes):
+            for routine in picked {
+                let new = DayRoutine(name: routine.name, symbol: routine.symbol, profile: profile, minutes: withTimes ? routine.start : nil)
+                save(new)
+                insert(routine, into: new.id)
             }
         case .tasks(let profile, let replacing):
             if replacing { tasks.removeAll { ($0.profileID ?? RoutineProfile.mainID) == profile } }

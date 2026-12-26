@@ -2263,6 +2263,122 @@ final class DawnlineUITests: XCTestCase {
         shot("65 work profile")
     }
 
+    // MARK: Several routines
+
+    private func stop(_ name: String) -> XCUIElement { app.buttons["routine \(name)"].firstMatch }
+
+    /// From one routine to two: the line comes with the second one.
+    func testAddingARoutine() {
+        launch()
+        XCTAssertFalse(app.buttons["routine Morning"].exists, "nothing shows until there are two")
+        let add = app.buttons["addRoutine"].firstMatch
+        reach(add)
+        shot("R0 add another")
+        add.tap()
+        typeName("Evening")
+        app.buttons["startWith"].firstMatch.tap()
+        app.buttons["Wind down"].firstMatch.tap()
+        toggle("routineTime").tap()
+        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 5))
+        shot("R1 new routine")
+        app.buttons["save"].tap()
+        XCTAssertTrue(stop("Evening").waitForExistence(timeout: 5))
+        XCTAssertTrue(stop("Evening").isSelected, "the new one is shown")
+        XCTAssertTrue(stop("Morning").exists)
+        shows("6 tasks, 51 min with cooldowns")
+        shot("R2 the line")
+        // A tap on the one that is shown opens it.
+        stop("Evening").tap()
+        XCTAssertTrue(app.buttons["routineTasks"].waitForExistence(timeout: 5))
+        shot("R3 edit routine")
+        app.buttons["Delete routine"].firstMatch.tap()
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(stop("Evening").waitForNonExistence(timeout: 5))
+        shows("5 tasks, 38 min with cooldowns")
+    }
+
+    func testSwitchingRoutines() {
+        launch("-routines", "-untimed")
+        shows("5 tasks, 38 min with cooldowns")
+        shot("R4 three routines")
+        stop("Gym").tap()
+        XCTAssertTrue(stop("Gym").isSelected)
+        shows("7 tasks, 90 min with cooldowns")
+        shot("R5 gym")
+        app.swipeUp()
+        XCTAssertTrue(task("Workout").waitForExistence(timeout: 5))
+        XCTAssertFalse(task("Get dressed").exists, "only this routine's tasks belong here")
+        app.swipeDown()
+        // The sun can be pulled along the line.
+        let from = stop("Gym").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)), to = stop("Morning").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+        from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.1)
+        XCTAssertTrue(stop("Morning").isSelected)
+        shows("5 tasks, 38 min with cooldowns")
+        stop("Evening").tap()
+        app.buttons["start"].tap()
+        shows("Tidy up")
+        shot("R6 the evening runs")
+    }
+
+    /// When one is done, the light goes on to the next one.
+    func testTheNextRoutine() {
+        launch("-routines", "-untimed", "-morningDone")
+        XCTAssertTrue(stop("Morning").waitForExistence(timeout: 5))
+        XCTAssertEqual(stop("Morning").value as? String, "Done")
+        XCTAssertTrue(stop("Evening").isSelected)
+        shot("R7 morning done")
+        stop("Morning").tap()
+        shows("Morning complete")
+        shows("All 5 tasks are done. Evening is next.")
+        shot("R8 morning complete")
+    }
+
+    func testRoutinesInOtherLooks() {
+        launch("-routines", "-ink")
+        XCTAssertTrue(stop("Gym").waitForExistence(timeout: 5))
+        shot("R9 white lines")
+        launch("-routines", "-gold", "-morningDone")
+        XCTAssertTrue(stop("Gym").waitForExistence(timeout: 5))
+        stop("Evening").tap()
+        XCTAssertTrue(stop("Evening").isSelected)
+        shot("RA gold lines")
+        launch("-routines", "-dark", "-hour", "22")
+        XCTAssertTrue(stop("Gym").waitForExistence(timeout: 5))
+        shot("RB at night")
+        launch("-routines", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL")
+        XCTAssertTrue(stop("Gym").waitForExistence(timeout: 5))
+        shot("RC large text")
+    }
+
+    func testRoutinesInSettings() {
+        launch("-routines", "-profiles")
+        openSettings("Routine", "Routines")
+        XCTAssertTrue(app.buttons["edit Gym"].waitForExistence(timeout: 5))
+        shot("RD routines in settings")
+        app.buttons["edit Gym"].tap()
+        XCTAssertTrue(app.buttons["routineTasks"].waitForExistence(timeout: 5))
+        app.buttons["routineTasks"].tap()
+        XCTAssertTrue(task("Workout").waitForExistence(timeout: 5))
+        shot("RE tasks of the gym")
+    }
+
+    /// Only for its film: the sun glides along the line, and the lines part.
+    func testMotionOfTheRoutines() {
+        for look in [[], ["-ink"]] {
+            launch(["-routines", "-untimed", "-motion"] + look)
+            XCTAssertTrue(stop("Gym").waitForExistence(timeout: 5))
+            Thread.sleep(forTimeInterval: 1)
+            for name in ["Gym", "Evening", "Morning", "Evening"] {
+                stop(name).tap()
+                Thread.sleep(forTimeInterval: 1.4)
+            }
+            let from = stop("Evening").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)), to = stop("Morning").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+            Thread.sleep(forTimeInterval: 1.4)
+            XCTAssertTrue(stop("Morning").isSelected)
+        }
+    }
+
     func testSwitchingProfiles() {
         launch("-profiles")
         shows("5 tasks, 38 min with cooldowns")
@@ -2330,6 +2446,23 @@ final class DawnlineUITests: XCTestCase {
         shot("A2 profiles from a pack")
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(app.buttons["profileMenu"].waitForExistence(timeout: 5))
+    }
+
+    /// The same pack for one day: both come onto the line, beside the routine that was there.
+    func testAPackBecomesRoutines() {
+        launch("-pack")
+        shows("Train and rest")
+        let target = app.buttons["packTarget"].firstMatch
+        reach(target)
+        target.tap()
+        app.buttons["New routines"].firstMatch.tap()
+        XCTAssertEqual(app.buttons["addPack"].label, "Add 2 routines")
+        shot("RF pack as routines")
+        app.buttons["addPack"].tap()
+        XCTAssertTrue(stop("Rest day").waitForExistence(timeout: 5))
+        XCTAssertTrue(stop("Rest day").isSelected)
+        XCTAssertTrue(stop("Gym day").exists && stop("Morning").exists)
+        shot("RG routines from a pack")
     }
 
     func testOnePackRoutineReplacesMine() {

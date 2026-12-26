@@ -18,7 +18,7 @@ public struct RoutineTask: Identifiable, Codable, Hashable, Sendable {
     public var weekdays: Set<Int>
     /// Its line in the Obsidian vault.
     public var vaultID: String?
-    /// The profile it belongs to. Nil is the main one.
+    /// The routine it belongs to, see `DayRoutine`. Nil is the first one of the main profile.
     public var profileID: UUID?
     /// Seconds of cooldown between it and whatever comes next that day. Nil is the usual one.
     public var cooldown: Int?
