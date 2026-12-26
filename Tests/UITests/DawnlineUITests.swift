@@ -939,6 +939,44 @@ final class DawnlineUITests: XCTestCase {
         shot("G5 journey")
     }
 
+    /// A new task gets a time down to the second, or the time it takes right now.
+    func testATimeOfOnesOwn() {
+        launch("-dark", "-corners", "round")
+        app.buttons["Add a task"].firstMatch.tap()
+        let name = app.textFields["nameField"].exists ? app.textFields["nameField"] : app.textViews["nameField"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Make tea\n")
+        app.buttons["customTime"].tap()
+        XCTAssertTrue(app.pickerWheels.element(boundBy: 1).waitForExistence(timeout: 5))
+        app.pickerWheels.element(boundBy: 0).adjust(toPickerWheelValue: "5 min")
+        app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "31 sec")
+        let length = app.descendants(matching: .any)["Time to finish"].firstMatch
+        XCTAssertEqual(length.value as? String, "5 min 31 sec")
+        shot("T1 custom time")
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.staticTexts["5 min 31 sec"].firstMatch.waitForExistence(timeout: 5) || app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "5 min 31 sec")).firstMatch.exists)
+        // The time it takes, right while it is made.
+        app.buttons["Add a task"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["trackNow"].waitForExistence(timeout: 5))
+        app.buttons["trackNow"].tap()
+        XCTAssertTrue(app.buttons["finishTrack"].waitForExistence(timeout: 5))
+        shot("T2 the time runs")
+        Thread.sleep(forTimeInterval: 7)
+        app.buttons["finishTrack"].tap()
+        XCTAssertTrue(app.buttons["trackNow"].waitForExistence(timeout: 5))
+        XCTAssertNotEqual(length.value as? String, "10 min")
+        shot("T3 it took that long")
+        // Saved while it runs, it goes on in the routine.
+        app.buttons["trackNow"].tap()
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Fold the laundry\n")
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.buttons["trackRow"].waitForExistence(timeout: 5))
+        shot("T4 it goes on in the routine")
+    }
+
     /// Original by day, Lines once the sun has set.
     func testLinesAtNight() {
         launch("-atNight", "-hour", "13", "-corners", "round")

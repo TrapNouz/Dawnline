@@ -312,14 +312,112 @@ struct StepRow: View {
     }
 }
 
-/// How long a task takes. Plus and minus go to whole minutes, also from a time that was tracked.
+/// How long a task takes: a minute more or less, a time of one's own down to the second, or the time it takes right now.
 struct LengthRow: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// In seconds.
     @Binding var length: Int
+    /// Since when its time is being taken. Without it, there is no button for that.
+    var since: Binding<Date?>?
+    @State private var isExact = false
 
     var body: some View {
-        StepRow(title: "Time to finish", value: RunSettings.text(length),
-                amount: Binding(get: { length }, set: { length = RoutineTask.wholeMinute(from: length, up: $0 > length) }), range: 60...RoutineTask.longest, step: 60, short: "Time")
+        ZStack(alignment: .top) {
+            if let since, let start = since.wrappedValue {
+                ClockHere(start: start) { seconds in
+                    // After a few seconds it was a slip.
+                    withAnimation(.smooth(duration: 0.35)) {
+                        if let seconds, seconds >= RoutineTask.shortest { length = seconds }
+                        since.wrappedValue = nil
+                    }
+                }
+                .transition(.swap(reduceMotion))
+            } else {
+                choice.transition(.swap(reduceMotion))
+            }
+        }
+        .animation(.smooth(duration: 0.35), value: isExact)
+    }
+
+    private var choice: some View {
+        VStack(spacing: 0) {
+            StepRow(title: "Time to finish", value: RunSettings.text(length),
+                    amount: Binding(get: { length }, set: { length = RoutineTask.wholeMinute(from: length, up: $0 > length) }), range: 60...RoutineTask.longest, step: 60, short: "Time")
+            HStack(spacing: 6) {
+                Button { isExact.toggle() } label: { LengthFace(text: "Custom time", on: isExact) }
+                    .buttonStyle(.press(0.94))
+                    .accessibilityAddTraits(isExact ? .isSelected : [])
+                    .accessibilityIdentifier("customTime")
+                if let since {
+                    Button { withAnimation(.smooth(duration: 0.35)) { since.wrappedValue = .now } } label: { LengthFace(text: "Track it now", on: false, symbol: "stopwatch") }
+                        .buttonStyle(.press(0.94))
+                        .accessibilityIdentifier("trackNow")
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 14)
+            if isExact { TimeWheels(length: $length).padding(.bottom, 10).transition(.settle(reduceMotion)) }
+        }
+    }
+}
+
+/// Minutes and seconds side by side, like in Apple's timer.
+struct TimeWheels: View {
+    /// In seconds.
+    @Binding var length: Int
+    var longest = RoutineTask.longest
+
+    var body: some View {
+        HStack(spacing: 0) {
+            wheel("Minutes", of: 0...longest / 60, "min", Binding(get: { length / 60 }, set: { length = RoutineTask.length(minutes: $0, seconds: length % 60, upTo: longest) }))
+            wheel("Seconds", of: 0...59, "sec", Binding(get: { length % 60 }, set: { length = RoutineTask.length(minutes: length / 60, seconds: $0, upTo: longest) }))
+        }
+        .padding(.horizontal, 10)
+        .sensoryFeedback(.selection, trigger: length)
+    }
+
+    private func wheel(_ title: LocalizedStringKey, of range: ClosedRange<Int>, _ unit: String, _ value: Binding<Int>) -> some View {
+        Picker(title, selection: value) {
+            ForEach(range, id: \.self) { Text("\($0) \(unit)").monospacedDigit().tag($0) }
+        }
+        .pickerStyle(.wheel)
+        .labelsHidden()
+        .frame(maxWidth: .infinity)
+        .frame(height: 132)
+        .clipped()
+    }
+}
+
+/// Takes the time of a task that is just being made. Ends with the seconds it took, or with nil.
+private struct ClockHere: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let start: Date
+    let end: (Int?) -> Void
+
+    private func seconds(at now: Date) -> Int { TimeTrack(task: UUID(), start: start).seconds(at: now) }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            VStack(spacing: 0) {
+                TimelineView(.periodic(from: start, by: 1)) { now in
+                    let seconds = seconds(at: now.date)
+                    BigNumber(text: QuickTask.clock(Double(seconds)), size: 72, countsDown: false)
+                        .animation(reduceMotion || TestSupport.isCalm ? nil : .snappy(duration: 0.3), value: seconds)
+                        .accessibilityLabel(Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide)))
+                        .accessibilityAddTraits(.updatesFrequently)
+                        .accessibilityIdentifier("trackClock")
+                }
+                Text("Your time is running").font(.subheadline).foregroundStyle(Palette.soft)
+            }
+            HStack(spacing: 8) {
+                Button("Cancel") { end(nil) }.buttonStyle(MorphButtonStyle(kind: .tonal, height: 54)).accessibilityIdentifier("cancelTrack")
+                Button { end(seconds(at: .now)) } label: { Label("Done", systemImage: "checkmark") }.buttonStyle(MorphButtonStyle(height: 54)).accessibilityIdentifier("finishTrack")
+            }
+            Text("Save the task whenever you like. The time goes on.").font(.footnote).foregroundStyle(Palette.soft).multilineTextAlignment(.center)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity)
+        .sensoryFeedback(.impact(weight: .medium), trigger: start)
     }
 }
 
