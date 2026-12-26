@@ -403,6 +403,8 @@ final class AppModel {
         guard isJustOpened else { return }
         // Back after a while, it is the one that fits the time again.
         if let shown = shownRoutine, abs(shown.since.timeIntervalSinceNow) > 600 { withAnimation(.smooth(duration: 0.45)) { shownRoutine = nil } }
+        // The result of one routine must not stand in the way of the next.
+        if hasSeveralRoutines, let ended = run?.endedAt, abs(ended.timeIntervalSinceNow) > 600 { withAnimation(.smooth(duration: 0.5)) { closeRun() } }
         island?.tryAgain()
         isJustOpened = false
         // A tapped notification or link arrives right after opening, and may want something else.
@@ -414,7 +416,7 @@ final class AppModel {
             return
         }
         guard data.startsOnOpening(at: .now, calendar: calendar) else { return }
-        withAnimation(.smooth) { startRoutine() }
+        withAnimation(.smooth) { startRoutineForNow() }
     }
 
     /// The app is no longer on the screen.
@@ -506,7 +508,13 @@ final class AppModel {
     func startRoutine() {
         if page != .routine { withAnimation(.smooth(duration: 0.4)) { page = .routine } }
         sheet = nil
-        if let run, !run.isOver { return }
+        if let run {
+            guard run.isOver else { return }
+            // Its result page is still open. What was done counts, before another one takes its place.
+            let shown = shownRoutine
+            closeRun()
+            shownRoutine = shown
+        }
         let tasks = todaysTasks, routine = todaysRoutine.id
         guard !tasks.isEmpty else { return }
         lastStep = .now
@@ -719,6 +727,11 @@ final class AppModel {
 
     func openTracking(among tasks: [RoutineTask], from y: CGFloat = 400) {
         guard !isRunning else { return }
+        // Its card lies among those of its own routine.
+        if let task = data.trackedTask, let routine = todaysRoutines.first(where: { $0.id == task.profileID ?? RoutineProfile.mainID }), routine.id != todaysRoutine.id {
+            show(routine.id)
+            return withAnimation(TaskDeckLayer.opening) { openTask = tracking(among: todaysTasks, from: y) }
+        }
         withAnimation(TaskDeckLayer.opening) { openTask = tracking(among: tasks, from: y) }
     }
 
