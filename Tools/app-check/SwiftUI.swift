@@ -42,7 +42,7 @@ public struct AnyTransition {
     public init() {}
 }
 public struct ContentTransition { public static let opacity = Self(); public static func numericText(countsDown: Bool = false) -> Self { Self() } }
-public struct Font { public enum Weight { case regular, medium, semibold, bold }; public static let largeTitle = Self(), title3 = Self(), body = Self(), subheadline = Self(), headline = Self(), caption2 = Self(), footnote = Self()
+public struct Font { public enum Weight { case thin, ultraLight, regular, medium, semibold, bold }; public static let largeTitle = Self(), title3 = Self(), body = Self(), subheadline = Self(), headline = Self(), caption2 = Self(), footnote = Self()
     public func weight(_ w: Weight) -> Self { self }; public static func system(size: CGFloat, weight: Weight? = nil) -> Self { Self() } }
 public enum TextAlignment { case leading, center, trailing }
 public enum RoundedCornerStyle { case circular, continuous }
@@ -63,7 +63,7 @@ public struct Color: ShapeStyle, View, Hashable { public enum RGBColorSpace { ca
 extension ShapeStyle where Self == Color { public static var white: Color { .init("") }; public static var black: Color { .init("") }; public static var clear: Color { .init("") } }
 public struct Gradient: ShapeStyle { public struct Stop { public init(color: Color, location: CGFloat) {} }; public init(colors: [Color]) {}; public init(stops: [Stop]) {} }
 public struct LinearGradient: ShapeStyle, View { public init(colors: [Color], startPoint: UnitPoint, endPoint: UnitPoint) {}; public var body: Never { fatalError() } }
-public struct Path: Sendable { public init() {}; public init(_ r: CGRect) {}; public init(_ f: (inout Path) -> Void) {}; public init(ellipseIn: CGRect) {}; public init(roundedRect: CGRect, cornerRadius: CGFloat, style: RoundedCornerStyle = .continuous) {}
+public struct Path: Sendable { public func trimmedPath(from: CGFloat, to: CGFloat) -> Path { self }; public init() {}; public init(_ r: CGRect) {}; public init(_ f: (inout Path) -> Void) {}; public init(ellipseIn: CGRect) {}; public init(roundedRect: CGRect, cornerRadius: CGFloat, style: RoundedCornerStyle = .continuous) {}
     public mutating func move(to: CGPoint) {}; public mutating func addLine(to: CGPoint) {}; public mutating func addLines(_ l: [CGPoint]) {}; public mutating func closeSubpath() {}; public mutating func addEllipse(in: CGRect) {}
     public mutating func addQuadCurve(to: CGPoint, control: CGPoint) {}; public mutating func addRoundedRect(in: CGRect, cornerSize: CGSize, style: RoundedCornerStyle = .continuous) {} }
 extension Path: Shape { nonisolated public func path(in rect: CGRect) -> Path { self } }
@@ -134,7 +134,7 @@ public struct GraphicsContext {
     public mutating func addFilter(_ f: Filter) {}; public mutating func clip(to: Path) {}
     public struct ResolvedImage { public var shading: Shading? }
     public var opacity = 1.0; public var blendMode = BlendMode.normal
-    public func resolve(_ i: Image) -> ResolvedImage { fatalError() }
+    public func resolve(_ i: Image) -> ResolvedImage { fatalError() }; public func draw(_ t: Text, at: CGPoint, anchor: UnitPoint = .center) {}
     public func draw(_ i: ResolvedImage, in: CGRect) {}; public func fill(_ p: Path, with: Shading) {}; public func stroke(_ p: Path, with: Shading, style: StrokeStyle) {}; public func stroke(_ p: Path, with: Shading, lineWidth: CGFloat = 1) {}
     public mutating func scaleBy(x: CGFloat, y: CGFloat) {}; public mutating func translateBy(x: CGFloat, y: CGFloat) {}
 }
@@ -155,12 +155,12 @@ extension View {
     public func background<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View { AnyV() }; public func background<S: ShapeStyle, T: Shape>(_ s: S, in shape: T) -> some View { AnyV() }; public func background<S: ShapeStyle>(_ s: S, ignoresSafeAreaEdges: Edge.Set = .all) -> some View { AnyV() }
     public func overlay<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View { AnyV() }
     public func offset(x: CGFloat = 0, y: CGFloat = 0) -> some View { AnyV() }; public func position(x: CGFloat = 0, y: CGFloat = 0) -> some View { AnyV() }; public func opacity(_ o: Double) -> some View { AnyV() }
-    public func foregroundStyle<S: ShapeStyle>(_ s: S) -> some View { AnyV() }; public func tint<S: ShapeStyle>(_ s: S?) -> some View { AnyV() }; public func font(_ f: Font?) -> some View { AnyV() }; public func monospacedDigit() -> some View { AnyV() }
+    public func foregroundStyle<S: ShapeStyle, T: ShapeStyle>(_ s: S, _ t: T) -> some View { AnyV() }; public func foregroundStyle<S: ShapeStyle>(_ s: S) -> some View { AnyV() }; public func tint<S: ShapeStyle>(_ s: S?) -> some View { AnyV() }; public func font(_ f: Font?) -> some View { AnyV() }; public func monospacedDigit() -> some View { AnyV() }
     public func shadow(color: Color = .black, radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> some View { AnyV() }; public func clipShape<S: Shape>(_ s: S) -> some View { AnyV() }; public func contentShape<S: Shape>(_ s: S) -> some View { AnyV() }
     public func rotationEffect(_ a: Angle) -> some View { AnyV() }; public func layoutPriority(_ d: Double) -> some View { AnyV() }; public func zIndex(_ d: Double) -> some View { AnyV() }; public func fixedSize() -> some View { AnyV() }; public func id<I: Hashable>(_ i: I) -> some View { AnyV() }
-    public func transition(_ t: AnyTransition) -> some View { AnyV() }; public func contentTransition(_ t: ContentTransition) -> some View { AnyV() }; public func invalidatableContent(_ i: Bool = true) -> some View { AnyV() }; public func animation<V: Equatable>(_ a: Animation?, value: V) -> some View { AnyV() }
+    public func transition(_ t: AnyTransition) -> some View { AnyV() }; public func contentTransition(_ t: ContentTransition) -> some View { AnyV() }; public func symbolRenderingMode(_ m: SymbolRenderingMode?) -> some View { AnyV() }; public func listRowSeparatorTint(_ c: Color?) -> some View { AnyV() }; public func grayscale(_ a: Double) -> some View { AnyV() }; public func invalidatableContent(_ i: Bool = true) -> some View { AnyV() }; public func animation<V: Equatable>(_ a: Animation?, value: V) -> some View { AnyV() }
     public func transaction(_ t: @escaping (inout Transaction) -> Void) -> some View { AnyV() }; public func allowsHitTesting(_ b: Bool) -> some View { AnyV() }; public func disabled(_ b: Bool) -> some View { AnyV() }
-    public func lineLimit(_ n: Int?) -> some View { AnyV() }; public func minimumScaleFactor(_ f: CGFloat) -> some View { AnyV() }; public func multilineTextAlignment(_ a: TextAlignment) -> some View { AnyV() }
+    public func lineLimit(_ n: Int?) -> some View { AnyV() }; public func lineLimit(_ n: Int, reservesSpace: Bool) -> some View { AnyV() }; public func minimumScaleFactor(_ f: CGFloat) -> some View { AnyV() }; public func multilineTextAlignment(_ a: TextAlignment) -> some View { AnyV() }
     public func dynamicTypeSize<R: RangeExpression>(_ r: R) -> some View where R.Bound == DynamicTypeSize { AnyV() }; public func environment<V>(_ k: WritableKeyPath<EnvironmentValues, V>, _ v: V) -> some View { AnyV() }
     public func accessibilityHidden(_ b: Bool) -> some View { AnyV() }; public func accessibilityIdentifier(_ s: String) -> some View { AnyV() }; public func accessibilityAddTraits(_ t: AccessibilityTraits) -> some View { AnyV() }
     public func accessibilityLabel(_ k: LocalizedStringKey) -> some View { AnyV() }; @_disfavoredOverload public func accessibilityLabel<S: StringProtocol>(_ s: S) -> some View { AnyV() }
@@ -176,9 +176,9 @@ extension View {
 }
 
 // MARK: UIKit and CoreGraphics
-public class UIImage {}
+public class UIImage { public init() {}; public init?(systemName: String) {} }
 public class CGColor {}
-public class UIColor { public init(white: CGFloat, alpha: CGFloat) {}; public var cgColor: CGColor { CGColor() } }
+public class UIColor { public static let white = UIColor(white: 1, alpha: 1), black = UIColor(white: 0, alpha: 1), clear = UIColor(white: 0, alpha: 0); public init(white: CGFloat, alpha: CGFloat) {}; public var cgColor: CGColor { CGColor() } }
 public class CFArray { public init() {} }
 extension Array { public static func as_(_ a: [Element]) -> CFArray { CFArray() } }
 public class CGColorSpace { public init?(name: String) {}; public static let sRGB = "" }
@@ -488,3 +488,24 @@ extension ProgressView {
     public init<L: View, C: View>(timerInterval: ClosedRange<Date>, countsDown: Bool = true, @ViewBuilder label: () -> L, @ViewBuilder currentValueLabel: () -> C) { fatalError() }
 }
 extension View { public func progressViewStyle(_ s: ProgressViewStyleKind) -> some View { AnyV() } }
+
+// MARK: Views and layers of UIKit
+
+@MainActor open class UIView {
+    public init() {}
+    public var bounds: CGRect { .zero }; public var layer: CALayer { CALayer() }; public var traitCollection: UITraitCollection { UITraitCollection() }
+    public func addSubview(_ v: UIView) {}; public func removeFromSuperview() {}; public func snapshotView(afterScreenUpdates: Bool) -> UIView? { nil }
+}
+@MainActor public class UIWindow: UIView {}
+@MainActor public class UIScene: @MainActor Hashable { public static func == (a: UIScene, b: UIScene) -> Bool { a === b }; public func hash(into h: inout Hasher) {} }
+@MainActor public class UIWindowScene: UIScene { public var keyWindow: UIWindow? { nil } }
+extension UIApplication { public var connectedScenes: [UIScene] { [] } }
+public class CALayer { public init() {}; public var mask: CALayer?; public func addSublayer(_ l: CALayer) {}; public func removeFromSuperlayer() {}; public func add(_ a: CAAnimation, forKey: String?) {} }
+public struct CAShapeLayerFillRule { public static let evenOdd = Self() }
+public class CAShapeLayer: CALayer { public var path: CGPath?; public var fillRule = CAShapeLayerFillRule(); public var fillColor: CGColor?; public var strokeColor: CGColor?; public var lineWidth: CGFloat = 1 }
+public class CAAnimation { public var duration = 0.0 }
+public class CAKeyframeAnimation: CAAnimation { public init(keyPath: String?) {}; public var values: [Any]? }
+public class CATransaction { public class func begin() {}; public class func commit() {}; public class func setCompletionBlock(_ b: (() -> Void)?) {} }
+public class CGPath {}
+public class CGMutablePath: CGPath { public override init() {}; public func addLines(between: [CGPoint]) {}; public func closeSubpath() {}; public func addRect(_ r: CGRect) {}; public func addPath(_ p: CGPath) {} }
+public struct SymbolRenderingMode { public static let palette = Self(), monochrome = Self(), hierarchical = Self() }

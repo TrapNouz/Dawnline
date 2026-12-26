@@ -9,7 +9,7 @@ struct QuickHistoryPage: View {
     var body: some View {
         let days = model.quickDays
         NavigationStack {
-            List {
+            PlainList {
                 if days.isEmpty {
                     ContentUnavailableView {
                         Label("No history yet", systemImage: "clock.arrow.circlepath")

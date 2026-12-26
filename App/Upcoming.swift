@@ -318,13 +318,13 @@ struct SectionMenu: View {
             }
         } label: {
             Image(systemName: "line.3.horizontal.decrease")
-                .font(.system(size: 17, weight: .semibold))
+                .font(.system(size: Appearance.shared.isInk ? 21 : 17, weight: Appearance.shared.isInk ? .light : .semibold))
                 .foregroundStyle(hidden.isEmpty ? Palette.ink : Palette.tick)
                 .frame(width: 46, height: 46)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .onGlass(in: .circle)
+        .modifier(RoundGlass())
         .accessibilityLabel("Choose sections")
         .accessibilityValue(hidden.isEmpty ? "" : "\(hidden.count) hidden")
         .accessibilityIdentifier("sectionMenu")

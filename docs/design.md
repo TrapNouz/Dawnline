@@ -27,6 +27,17 @@ Get moving in the morning without having to decide what comes next.
 **Water** is a kind of routine task: bottle size, daily goal, and a drop to tap for each bottle.
 Bottles can also be added outside the routine, from the start screen.
 
+**Themes**
+
+- A theme changes the whole app: its colours, how things are drawn, and how they move. `Look` is saved with the data ("dawn", "classic", "ink"), and `Appearance` knows which one is on. All colours come from `Palette`, which asks there, so a page never asks for a theme only to get a colour.
+- Original: what lies ahead is night, what is done is day. Horizon: the sun crosses the sky. Lines (`Look.ink` in the code): always dark, with one colour that shines, white or gold (`InkTone`).
+- On the Theme page each one goes round by itself in a small picture (`ThemeRound`). It shows a running task, because that is where they differ most. The two colours of Lines can be chosen below.
+- Lines has one idea: time is water made of fine lines. A task fills the screen with them, "Done" fills it in one go, the cooldown drains it (`InkMotion`, tested picture by picture: nothing ever jumps). `InkSurface.line` says where each of the 45 lines is. They are close together at the surface and further apart below.
+- No grey areas, no gradients and nothing large that is bright. The page behind the lines stays as dark as it is, and behind words the lines step back softly.
+- Cards are barely lighter than the page and have a thin rim. Symbols are outlines (`InkSymbol`) on a round ground, in the one colour. Buttons are solid.
+- With very large text the running page scrolls, as in the other themes, and with "Reduce Motion" only the time moves the lines.
+- "Lines at night" (off until someone wants it) shows Original by day and Lines from sunset to sunrise. `AppModel.look` is what is shown, `AppData.look` what was chosen. It never changes in the middle of a routine.
+
 **Dynamic Island and Lock Screen**
 
 - One Live Activity, one thing at a time: the routine first, then a tracked time, then the quick task that ends first. The number of open tasks only when nothing runs, and only for those who switched it on.
@@ -212,9 +223,9 @@ The look that is Dawnline's own: what lies ahead is night, what is done is dayli
 - It begins at night with the line low. With every page the line climbs, and at the end the day takes the whole screen before the app is there.
 
 **Limits**
-- Very large text keeps the classic look, because those pages have to scroll. With Reduce Motion the line stands where it belongs and nothing flies.
+- Very large text looks like Horizon, because those pages have to scroll. With Reduce Motion the line stands where it belongs and nothing flies.
 - On a dark iPhone the day is softer, and once everything is done the sky is deep blue at the top, on both pages, so that the clock can be read on it. All four tabs show the sky of the hour (`HourSky`), by the real sun and not by the setting of the iPhone: light while it is up, dark once it has set, exactly at sunset. What is done lies in the light by day and in warm lamplight at night. On a dark iPhone the day is a little softer.
-- Settings can switch to the classic look.
+- Settings > Theme switches to another look.
 
 ## Glass
 - The app's own bars and buttons use `.onGlass(in:)`, never `.glassEffect` directly. `Core/GlassTone.swift` turns the place of the slider (-1 clear, 0 as on the iPhone, 1 dark) into the kind of glass and how much colour lies in it.

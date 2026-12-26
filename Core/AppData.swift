@@ -106,6 +106,9 @@ public struct AppData: Codable, Equatable, Sendable {
     public var corners = CornerStyle.smooth
     /// How it shows what is done and what lies ahead.
     public var look = Look.dawn
+    public var inkTone = InkTone.white
+    /// Original by day, and the lines after sunset.
+    public var linesAtNight = false
     /// How clear or dark its glass is, see `GlassTone`.
     public var glass = 0.0
     /// How a routine task opens.
@@ -178,6 +181,8 @@ public struct AppData: Codable, Equatable, Sendable {
         // A style that only a later version knows must not make the whole file unreadable.
         corners = try values.decodeIfPresent(String.self, forKey: .corners).flatMap(CornerStyle.init) ?? .smooth
         look = try values.decodeIfPresent(String.self, forKey: .look).flatMap(Look.init) ?? .dawn
+        inkTone = try values.decodeIfPresent(String.self, forKey: .inkTone).flatMap(InkTone.init) ?? .white
+        linesAtNight = try values.decodeIfPresent(Bool.self, forKey: .linesAtNight) ?? false
         glass = try values.decodeIfPresent(Double.self, forKey: .glass) ?? 0
         editStyle = try values.decodeIfPresent(String.self, forKey: .editStyle).flatMap(EditStyle.init) ?? .cards
     }

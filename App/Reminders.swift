@@ -146,7 +146,7 @@ struct RemindersPage: View {
     @State private var isCopying = false
 
     var body: some View {
-        Form {
+        PlainForm {
             Section {
                 WaitingToggle("Sync with Reminders", isOn: model.data.reminders.isOn) { await model.setReminders(on: $0) }
                     .accessibilityIdentifier("syncReminders")
