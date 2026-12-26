@@ -184,7 +184,7 @@ struct BinButton: View {
         }
         .buttonStyle(.plain)
         // In Ink it is only the bin itself.
-        .modifier(BinGround())
+        .modifier(RoundGlass())
         .opensPage("bin", radius: 26)
         .keyframeAnimator(initialValue: 1.0, trigger: trash.landings) { bin, squeeze in
             bin.scaleEffect(x: 2 - squeeze, y: squeeze, anchor: .bottom)
@@ -207,7 +207,8 @@ struct BinButton: View {
     }
 }
 
-private struct BinGround: ViewModifier {
+/// Round glass, but in Ink only the symbol.
+struct RoundGlass: ViewModifier {
     func body(content: Content) -> some View { if Appearance.shared.isInk { content } else { content.onGlass(in: .circle) } }
 }
 

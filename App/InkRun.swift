@@ -11,9 +11,6 @@ struct InkRunPage: View {
     let run: RoutineRun?
     let isDone: Bool
     @State private var motion: InkMotion
-    /// Whether the buttons at the top and those at the bottom lie in the ink.
-    @State private var isTopWet = false
-    @State private var isBottomWet = false
 
     init(run: RoutineRun?, isDone: Bool) {
         self.run = run
@@ -71,17 +68,15 @@ struct InkRunPage: View {
             if let fall = pose.fall, let start = model.startFrame { InkLine(from: start, fall: fall).fill(Palette.ink).fillsPage(frame) }
         }
         .transaction { $0.animation = nil }
-        .onChange(of: middle < frame.above + 40, initial: true) { _, now in isTopWet = now }
-        .onChange(of: middle < frame.height - frame.below - 52, initial: true) { _, now in isBottomWet = now }
         .onChange(of: middle < frame.height - 62 && pose.here > 0.5, initial: true) { _, now in withAnimation(.smooth(duration: 0.3)) { model.isBarWet = now } }
     }
 
     /// Everything on the page once: above the ink, or in it.
     private func side(_ run: RoutineRun, _ pose: InkMotion.Pose, _ frame: DawnFrame, _ brim: Double, isWet: Bool) -> some View {
         ZStack(alignment: .top) {
-            InkWords(run: run).equatable().animation(nil) { $0.opacity(pose.words) }
+            InkWords(run: run).equatable().animation(nil) { $0.opacity(pose.words) }.allowsHitTesting(!isWet).accessibilityHidden(isWet)
             if let task = motion.finished { InkFinished(task: task, seconds: run.ran[task.id], tick: pose.tick).animation(nil) { $0.opacity(pose.name) } }
-            InkControls(run: run, takesTop: isWet == isTopWet, takesBottom: isWet == isBottomWet).equatable().animation(nil) { $0.opacity(motion.isLeaving ? pose.here : pose.fall == nil ? 1 : pose.words) }
+            InkControls(run: run, takesTop: !isWet, takesBottom: isWet).equatable().animation(nil) { $0.opacity(motion.isLeaving ? pose.here : pose.fall == nil ? 1 : pose.words) }
         }
         .frame(width: CGFloat(frame.width), height: CGFloat(frame.height - frame.above - frame.below))
         .environment(\.colorScheme, isWet ? wet : scheme)
@@ -174,7 +169,8 @@ private struct InkFinished: View {
     }
 }
 
-/// The buttons at the top and at the bottom. They are there twice, and the taps go to those that can be seen.
+/// The buttons at the top and at the bottom. They are there twice, but only one of each can be tapped and is read out.
+/// The ink reaches the bottom soon and the top late, so those at the top count above the ink, and those at the bottom in it.
 private struct InkControls: View, Equatable {
     let run: RoutineRun
     let takesTop: Bool

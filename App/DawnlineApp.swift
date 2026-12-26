@@ -178,9 +178,10 @@ struct RootView: View {
             BottomBar().opacity(model.openTask == nil ? 1 : 0).background {
                 // The page fades out behind the bar, so that no half letters stick out beside it. A running routine has none there.
                 if !(isDawn || model.usesInk(typeSize)) || model.page != .routine || !model.isRunning {
-                    let ground = barGround(isDawn: isDawn)
-                    LinearGradient(stops: [.init(color: ground.opacity(0), location: 0), .init(color: ground.opacity(0.9), location: 0.5), .init(color: ground, location: 1)], startPoint: .top, endPoint: .bottom)
-                        .padding(.top, -26)
+                    // In Ink no glass hides what is behind the symbols, so the page ends above them.
+                    let ground = barGround(isDawn: isDawn), isInk = Appearance.shared.isInk
+                    LinearGradient(stops: [.init(color: ground.opacity(0), location: 0), .init(color: ground.opacity(isInk ? 1 : 0.9), location: isInk ? 0.24 : 0.5), .init(color: ground, location: 1)], startPoint: .top, endPoint: .bottom)
+                        .padding(.top, isInk ? -40 : -26)
                         .ignoresSafeArea(edges: .bottom)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)

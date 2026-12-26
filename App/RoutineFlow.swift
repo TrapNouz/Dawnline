@@ -18,6 +18,8 @@ struct TasksTitle: View {
             row(hasWords: true)
             row(hasWords: false)
         }
+        // In line with the rows, which have no card in Ink.
+        .padding(.horizontal, Appearance.shared.isInk ? 14 : 0)
         .sensoryFeedback(.selection, trigger: isMoving)
         .onChange(of: canMove) { if !canMove { isMoving = false } }
     }

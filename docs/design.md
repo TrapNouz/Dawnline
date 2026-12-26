@@ -32,7 +32,7 @@ Bottles can also be added outside the routine, from the start screen.
 - A theme changes the whole app: its colours, how things are drawn, and how they move. `Look` is saved with the data ("dawn", "classic", "ink"), and `Appearance` knows which one is on. All colours come from `Palette`, which asks there, so a page never asks for a theme only to get a colour.
 - Original: what lies ahead is night, what is done is day. Horizon: the sun crosses the sky. Ink: only black and white.
 - On the Theme page each one goes round by itself in a small picture (`ThemeRound`). It shows a running task, because that is where they differ most.
-- Ink has one idea: time is ink. A task fills the screen with its time, "Done" fills it in one go, the cooldown drains it (`InkMotion`, tested picture by picture: nothing ever jumps). Everything on the page is there twice, above the ink and in it, each cut off at the surface. Taps go to the one that can be seen.
+- Ink has one idea: time is ink. A task fills the screen with its time, "Done" fills it in one go, the cooldown drains it (`InkMotion`, tested picture by picture: nothing ever jumps). Everything on the page is there twice, above the ink and in it, each cut off at the surface. Each button can be tapped in only one of the two, always the same, so VoiceOver never reads it twice.
 - The ink stops at a brim right below the clock of the iPhone, which stays readable.
 - No cards in Ink: a line between rows, a thin outline around what stands alone. Symbols are outlines (`InkSymbol`). What was a coloured badge is only the symbol.
 - With very large text the running page scrolls, as in the other themes, and with "Reduce Motion" only the time moves the ink.
