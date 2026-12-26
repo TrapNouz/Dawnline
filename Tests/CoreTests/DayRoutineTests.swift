@@ -462,6 +462,20 @@ private let main = RoutineProfile.mainID
         #expect(last == .resting(at: to))
     }
 
+    @Test func itCanWait() {
+        let glide = LightGlide(from: 1, to: 0, start: .distantFuture)
+        #expect(glide.pose(at: start).place == 1 && glide.pose(at: start).wave == 0)
+        #expect(!glide.isOver(at: start))
+    }
+
+    /// Both would look nearly the same on the line of the day.
+    @Test func morningAndEveningHaveDifferentIcons() {
+        #expect(IconCatalog.match("Morning") == "sun.max.fill")
+        #expect(IconCatalog.match("Evening") == "moon.stars.fill")
+        #expect(IconCatalog.match("Evening routine") == "moon.stars.fill")
+        #expect(IconCatalog.match("Gym") == "dumbbell.fill")
+    }
+
     @Test func theWaveIsOnlyBehindIt() {
         let pose = LightGlide(from: 0, to: 1, start: start).pose(at: start + 0.4)
         #expect(pose.ripple(behind: 0) == 0 && pose.ripple(behind: -30) == 0)

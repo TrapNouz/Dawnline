@@ -86,7 +86,11 @@ struct RoutineLine: View {
         let from = pose(at: .now).place
         place = new
         held = nil
-        glide = isCalm || abs(from - new) < 0.01 ? nil : LightGlide(from: from, to: new, start: .now)
+        guard !isCalm, abs(from - new) > 0.01 else { return glide = nil }
+        // The tasks of the other routine come at the same moment, and that can take a frame or two. The light sets off once they are there, or it would jump ahead.
+        let waiting = LightGlide(from: from, to: new, start: .distantFuture)
+        glide = waiting
+        Task { if glide == waiting { glide = LightGlide(from: from, to: new, start: .now) } }
     }
 
     /// It follows the finger, from the sun itself, so that the page still scrolls everywhere else.
