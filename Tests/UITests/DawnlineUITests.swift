@@ -949,6 +949,7 @@ final class DawnlineUITests: XCTestCase {
         name.typeText("Make tea\n")
         app.buttons["customTime"].tap()
         XCTAssertTrue(app.pickerWheels.element(boundBy: 1).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the keyboard would lie over the wheels")
         app.pickerWheels.element(boundBy: 0).adjust(toPickerWheelValue: "5 min")
         app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "31 sec")
         let length = app.descendants(matching: .any)["Time to finish"].firstMatch

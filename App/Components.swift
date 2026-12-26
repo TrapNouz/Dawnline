@@ -339,17 +339,26 @@ struct LengthRow: View {
         .animation(.smooth(duration: 0.35), value: isExact)
     }
 
+    /// It is still open from the name, and would lie over the wheels.
+    private func closeKeyboard() { for scene in UIApplication.shared.connectedScenes { (scene as? UIWindowScene)?.keyWindow?.endEditing(true) } }
+
     private var choice: some View {
         VStack(spacing: 0) {
             StepRow(title: "Time to finish", value: RunSettings.text(length),
                     amount: Binding(get: { length }, set: { length = RoutineTask.wholeMinute(from: length, up: $0 > length) }), range: 60...RoutineTask.longest, step: 60, short: "Time")
             HStack(spacing: 6) {
-                Button { isExact.toggle() } label: { LengthFace(text: "Custom time", on: isExact) }
+                Button {
+                    closeKeyboard()
+                    isExact.toggle()
+                } label: { LengthFace(text: "Custom time", on: isExact) }
                     .buttonStyle(.press(0.94))
                     .accessibilityAddTraits(isExact ? .isSelected : [])
                     .accessibilityIdentifier("customTime")
                 if let since {
-                    Button { withAnimation(.smooth(duration: 0.35)) { since.wrappedValue = .now } } label: { LengthFace(text: "Track it now", on: false, symbol: "stopwatch") }
+                    Button {
+                        closeKeyboard()
+                        withAnimation(.smooth(duration: 0.35)) { since.wrappedValue = .now }
+                    } label: { LengthFace(text: "Track it now", on: false, symbol: "stopwatch") }
                         .buttonStyle(.press(0.94))
                         .accessibilityIdentifier("trackNow")
                 }
