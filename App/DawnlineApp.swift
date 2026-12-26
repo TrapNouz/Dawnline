@@ -19,7 +19,7 @@ struct DawnlineApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView().environment(model).preferredColorScheme(TestSupport.colorScheme ?? model.nightScheme)
+            RootView().environment(model).preferredColorScheme(TestSupport.colorScheme)
                 .task {
                     guard let pack = TestSupport.packFile() else { return }
                     if TestSupport.opensPackLater {
@@ -131,7 +131,7 @@ struct RootView: View {
     private func barGround(isDawn: Bool) -> Color {
         switch model.page {
         case .todo where isDawn && model.hasTodos: model.barIsLit ? model.land(scheme).page : DawnColors.nightPage
-        case .quick where isDawn: DawnColors.nightPage
+        case .quick where isDawn: model.isDark ? DawnColors.nightPage : model.land(scheme).page
         case .todo, .quick: Palette.page
         // The veil lies only on the page.
         case .routine where isDawn && scheme == .dark && model.routineScheme == .light: DawnColors.softGround
@@ -144,7 +144,7 @@ struct RootView: View {
         switch model.page {
         case .routine: return standsOnRun ? (model.isEveningRun || model.isLampRun(scheme) ? .dark : .light) : model.routineScheme ?? scheme
         case .todo: return model.hasTodos ? (model.barIsLit ? model.land(scheme).scheme : .dark) : scheme
-        case .quick: return .dark
+        case .quick: return model.isDark ? .dark : .light
         case .journey: return scheme
         }
     }

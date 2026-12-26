@@ -2,7 +2,9 @@
 
 ## 2.7.1
 
-- Fixed: at night the app was much too bright. It goes by the real sun now. From half an hour before sunset until sunrise the whole app is dark, even if your iPhone is in light mode, and what is done lies in soft lamplight. That also goes for a routine that began by day, and for one that you start before the sun is up.
+- Fixed: Quick was night all day. It goes with the sun now, like the rest: bright by day, a starry sky once it is dark.
+- Fixed: the evening began at five by the clock, although in winter the sun is gone long before that. Now it begins half an hour before sunset.
+- Fixed: a routine that you started by day stayed bright when it got dark outside, and so did one before sunrise. On a dark iPhone it lies in soft lamplight then.
 
 ## 2.7.0
 

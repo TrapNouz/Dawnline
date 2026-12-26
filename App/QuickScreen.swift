@@ -10,7 +10,8 @@ struct QuickScreen: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        let isDawn = model.usesDawn(typeSize), tasks = model.quick
+        // It has nothing that is done and nothing ahead, so all of it is as light as it is outside.
+        let isDawn = model.usesDawn(typeSize), isNight = isDawn && model.isDark, isSoft = isDawn && !isNight && scheme == .dark, tasks = model.quick
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 // The round button is where the to-do page has its own.
@@ -49,12 +50,14 @@ struct QuickScreen: View {
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .coversStatusBar()
-        .environment(\.colorScheme, isDawn ? .dark : scheme)
-        .environment(\.cardGround, isDawn ? .night : .page)
+        .coversStatusBar(isDeep: isSoft)
+        .environment(\.colorScheme, isNight ? .dark : isDawn ? .light : scheme)
+        .environment(\.cardGround, isNight ? .night : .page)
         .background {
-            ZStack {
-                if isDawn { NightSky() } else {
+            ZStack(alignment: .top) {
+                if isNight { NightSky().transition(.opacity) } else if isSoft { DawnColors.softPage.overlay(alignment: .top) { SoftSky() }.transition(.opacity) } else if isDawn {
+                    DawnColors.dayPage.overlay(alignment: .top) { LinearGradient(colors: [Palette.skyTop, DawnColors.dayPage], startPoint: .top, endPoint: .bottom).frame(height: 320) }.transition(.opacity)
+                } else {
                     Palette.page.overlay(alignment: .top) { LinearGradient(colors: [Palette.skyTop, Palette.page], startPoint: .top, endPoint: .bottom).frame(height: 320) }
                 }
             }

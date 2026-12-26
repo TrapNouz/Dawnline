@@ -310,9 +310,6 @@ extension AppModel {
     /// With very large text the pages scroll, and stay as they were.
     func usesDawn(_ typeSize: DynamicTypeSize) -> Bool { data.look == .dawn && !typeSize.isAccessibilitySize }
 
-    /// Night turns into day here, and day into night: once it is dark outside, the whole app is dark, on a light iPhone too. The other look follows the phone.
-    var nightScheme: ColorScheme? { data.look == .dawn && isDark ? .dark : nil }
-
     /// `scheme` is that of the phone.
     func land(_ scheme: ColorScheme) -> DawnGround { scheme == .light ? .day : isDark ? .lamp : .soft }
 

@@ -765,12 +765,9 @@ final class DawnlineUITests: XCTestCase {
         shot("K5 all of it is day")
     }
 
-    /// Once the sun is gone nothing glares, on a light iPhone neither, and not in a routine that began by day.
+    /// Once the sun is gone nothing glares on a dark iPhone, not even a routine that began by day.
     func testNothingGlaresAtNight() {
-        launch("-hour", "22")
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
-        shot("N1 start at night")
-        launch("-todo", "-few", "-hour", "22")
+        launch("-dark", "-todo", "-few", "-hour", "22")
         XCTAssertTrue(done("Return the parcel").waitForExistence(timeout: 10))
         done("Return the parcel").tap()
         Thread.sleep(forTimeInterval: 1.5)
@@ -781,19 +778,25 @@ final class DawnlineUITests: XCTestCase {
         }
         shows("Enjoy your evening.")
         shot("N3 all done at night")
-        launch("-running", "-sinceNoon", "-hour", "22")
+        launch("-dark", "-running", "-sinceNoon", "-hour", "22")
         isInReach("done")
         shot("N4 began by day")
-        launch("-running", "-hour", "5")
+        launch("-dark", "-running", "-hour", "5")
         isInReach("done")
         shot("N5 before sunrise")
-        launch("-short", "-sinceNoon", "-running", "-hour", "22")
+        launch("-dark", "-short", "-sinceNoon", "-running", "-hour", "22")
         for _ in 0..<3 where app.buttons["Skip"].waitForExistence(timeout: 5) { app.buttons["Skip"].tap() }
         Thread.sleep(forTimeInterval: 3)
         shot("N6 over at night")
-        launch("-hour", "13")
-        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
-        shot("N7 by day it stays as it was")
+    }
+
+    /// Quick goes with the sun: day while it is up, night once it is gone.
+    func testQuickGoesWithTheSun() {
+        for (index, (hour, look)) in [("9", "-dark"), ("13", "-dark"), ("19", "-dark"), ("13", "-light"), ("19", "-light")].enumerated() {
+            launch("-quickPage", "-timers", "-hour", hour, look, "-corners", "round")
+            XCTAssertTrue(quick("Call Mia back").waitForExistence(timeout: 10))
+            shot("N\(index + 7) quick at \(hour) \(look)")
+        }
     }
 
     /// In the evening it is the other way round: the light goes out.
