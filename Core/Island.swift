@@ -57,8 +57,8 @@ public struct Island: Codable, Hashable, Sendable {
     public var before = 0
     /// The task its buttons are for. iOS can be a minute behind, and by then another one may have started.
     public var subject: UUID?
-    /// Black and white, like the app in that theme. Nil in one that an earlier version left there.
-    public var isInk: Bool?
+    /// In the one colour of that theme. Nil in the others.
+    public var ink: InkTone?
 
     /// More would not be seen, and there is only so much room.
     public static let most = 7
@@ -86,7 +86,7 @@ extension AppData {
     /// Nil when there is nothing to show. One thing at a time: a routine first, then a time that is taken, then quick tasks. The number of open tasks only when nothing runs.
     public func island(at now: Date, calendar: Calendar) -> Island? {
         var island = shown(at: now, calendar: calendar)
-        if look == .ink { island?.isInk = true }
+        if look == .ink { island?.ink = inkTone }
         return island
     }
 

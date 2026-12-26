@@ -3,9 +3,14 @@
 ## 3.0.0
 
 - Themes: choose the look of the whole app under Settings > Theme. Three small phones show how each one moves, and a drop spreads over your screen when you pick one.
-- Ink, a new theme in black and white. No cards and no colours, only thin lines, a lot of room and one large number. While a task runs, white rises from the bottom like ink, and every word turns over right where the edge crosses it. Done fills the screen in one go, and the cooldown drains it again.
-- In Ink the line under a quick task is its timer, a pen crosses out what is done, and a dot hops from tab to tab. The Dynamic Island is black and white too.
+- Lines, a new theme that is always dark, in white or in gold. While a task runs, its time rises from the bottom as many fine lines that move like water. Done fills the screen with them, and the cooldown lets them sink again.
+- In Lines the bar under a quick task is its timer, a pen crosses out what is done, a dot hops from tab to tab, and a line runs over the screen when the page changes. The Dynamic Island has the same colour.
 - The look you know is called Original now, and "Classic" is called Horizon.
+
+## 2.7.1
+
+- Every tab goes with the real sun now, and all of them show the same sky at the same time: bright by day, the colours of the sunset when it sets, and night after that. Before, To-do and Quick were night all day.
+- Fixed: a routine that you started by day stayed bright when it got dark outside. It lies in soft lamplight then, and so does one before sunrise.
 
 ## 2.7.0
 

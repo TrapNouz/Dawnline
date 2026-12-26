@@ -6,9 +6,12 @@ public enum Look: String, Codable, CaseIterable, Sendable {
     case dawn
     /// The sun crosses the sky, and the page below it stays the same.
     case classic
-    /// Only black and white. The time of a task fills the screen.
+    /// Always dark, with fine lines in one colour. They rise with the time of a task.
     case ink
 }
+
+/// What colour the lines of `Look.ink` have.
+public enum InkTone: String, Codable, CaseIterable, Sendable { case white, gold }
 
 /// How high the light has climbed in a routine: 0 before its first task, 1 after its last one.
 public struct DawnLine: Equatable, Sendable {

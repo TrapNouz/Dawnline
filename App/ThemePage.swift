@@ -8,6 +8,7 @@ struct ThemePage: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// Where the pictures are on the screen. The drop starts there.
     @State private var spots: [Look: CGPoint] = [:]
+    @State private var toneSpots: [InkTone: CGPoint] = [:]
 
     var body: some View {
         let isLarge = typeSize.isAccessibilitySize, look = model.data.look
@@ -20,8 +21,8 @@ struct ThemePage: View {
                     .foregroundStyle(Palette.soft)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 18)
-                // Ink has no glass.
-                if look != .ink { GlassChoice().padding(.top, 6) }
+                // The lines have no glass. They come in two colours instead.
+                if look == .ink { tones.padding(.top, 6) } else { GlassChoice().padding(.top, 6) }
             }
             .padding(16)
         }
@@ -51,7 +52,44 @@ struct ThemePage: View {
     private func choose(_ look: Look) {
         guard look != model.data.look else { return }
         guard !reduceMotion, !TestSupport.isCalm, let spot = spots[look] else { return withAnimation(.smooth(duration: 0.3)) { model.change { $0.look = look } } }
-        ThemeDrop.spread(from: spot, isInk: look == .ink) { model.change { $0.look = look } }
+        ThemeDrop.spread(from: spot, line: look == .ink ? model.data.inkTone.shine : nil) { model.change { $0.look = look } }
+    }
+
+    private var tones: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Colour").sectionTitle().padding(.leading, 16)
+            HStack(spacing: 10) {
+                ForEach(InkTone.allCases, id: \.self) { tone in
+                    let on = tone == model.data.inkTone
+                    Button { choose(tone) } label: {
+                        VStack(spacing: 11) {
+                            Circle().fill(Color(uiColor: tone.shine)).frame(width: 40, height: 40).padding(5).overlay { Circle().strokeBorder(Color(uiColor: tone.shine), lineWidth: 2).opacity(on ? 1 : 0) }
+                            Text(tone.title).font(.callout.weight(.semibold)).foregroundStyle(on ? Palette.ink : Palette.soft)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .onCard()
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.press(0.97))
+                    .onGeometryChange(for: CGPoint.self) { geo in
+                        let frame = geo.frame(in: .global)
+                        return CGPoint(x: frame.midX, y: frame.midY)
+                    } action: { toneSpots[tone] = $0 }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(tone.title)
+                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityIdentifier("tone \(tone.rawValue)")
+                }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: model.data.inkTone)
+    }
+
+    private func choose(_ tone: InkTone) {
+        guard tone != model.data.inkTone else { return }
+        guard !reduceMotion, !TestSupport.isCalm, let spot = toneSpots[tone] else { return withAnimation(.smooth(duration: 0.3)) { model.change { $0.inkTone = tone } } }
+        ThemeDrop.spread(from: spot, line: tone.shine) { model.change { $0.inkTone = tone } }
     }
 }
 
@@ -60,7 +98,7 @@ extension Look {
         switch self {
         case .dawn: "Original"
         case .classic: "Horizon"
-        case .ink: "Ink"
+        case .ink: "Lines"
         }
     }
 
@@ -68,9 +106,15 @@ extension Look {
         switch self {
         case .dawn: "Night turns into day"
         case .classic: "The sun crosses the sky"
-        case .ink: "Only black and white"
+        case .ink: "Your time rises in lines"
         }
     }
+}
+
+extension InkTone {
+    var title: LocalizedStringKey { self == .gold ? "Gold" : "White" }
+    /// The colour of its lines.
+    var shine: UIColor { UIColor(hex: self == .gold ? 0xEBCB8F : 0xFFFFFF) }
 }
 
 private struct ThemeCard: View {
@@ -195,35 +239,20 @@ struct ThemePicture: View {
         }
     }
 
-    /// It fills, it is full, it drains.
+    /// The lines rise, fill the page and sink again.
     func paintInk(_ round: ThemeRound, width: Double, height: Double) {
-        let colours = Colours.ink, page = Path(CGRect(x: 0, y: 0, width: width, height: height)), ink = round.ink.path(width: width, height: height)
-        fill(page, with: .color(colours.page))
-        fill(ink, with: .color(colours.ink))
-        for (side, colour) in [(page, colours.ink), (ink, colours.onInk)] {
-            var half = self
-            half.clip(to: side)
-            half.paintBar(width / 2, 56, 36, 4.6, colour)
-            if round.isFull {
-                half.stroke(InkTick().path(in: CGRect(x: width / 2 - 16, y: 73, width: 32, height: 26)).trimmedPath(from: 0, to: round.tick), with: .color(colour), style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
-            } else {
-                half.paintClock(round.left.ink, at: Spot(width / 2, 85), size: 34, weight: .thin, colour)
-            }
-            half.paintBar(width / 2, 178, 70, 17, colour)
+        let colours = Colours.ink(Appearance.shared.tone), size = CGSize(width: width, height: height), middle = CGPoint(x: width / 2, y: 82)
+        fill(Path(CGRect(origin: .zero, size: size)), with: .color(colours.page))
+        paintLines(round.ink, on: size, colour: colours.tick, every: 3, width: 0.55)
+        // The lines step back behind the clock.
+        fill(Path(CGRect(x: 0, y: 36, width: width, height: 92)), with: .radialGradient(Gradient(colors: [colours.page.opacity(0.95), colours.page.opacity(0.8), colours.page.opacity(0)]), center: middle, startRadius: 0, endRadius: 46))
+        paintBar(width / 2, 56, 36, 4.6, colours.ink)
+        if round.isFull {
+            stroke(InkTick().path(in: CGRect(x: width / 2 - 16, y: 73, width: 32, height: 26)).trimmedPath(from: 0, to: round.tick), with: .color(colours.ink), style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
+        } else {
+            paintClock(round.left.ink, at: Spot(width / 2, 85), size: 34, weight: .thin, colours.ink)
         }
-    }
-}
-
-extension InkSurface {
-    /// All of the ink on a page of this size.
-    func path(width: Double, height: Double) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: 0, y: height + 40))
-            for x in stride(from: 0, through: width, by: max(1, width / 160)) { path.addLine(to: CGPoint(x: x, y: y(at: x, width: width, height: height))) }
-            path.addLine(to: CGPoint(x: width, y: y(at: width, width: width, height: height)))
-            path.addLine(to: CGPoint(x: width, y: height + 40))
-            path.closeSubpath()
-        }
+        paintBar(width / 2, 178, 70, 17, colours.tick)
     }
 }
 

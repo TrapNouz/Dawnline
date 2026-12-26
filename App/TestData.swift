@@ -116,6 +116,7 @@ extension TestSupport {
 
         if arguments.contains("-classic") { data.look = .classic }
         if arguments.contains("-ink") { data.look = .ink }
+        if arguments.contains("-gold") { (data.look, data.inkTone) = (.ink, .gold) }
         // "-glass 1" starts with dark glass, "-glass -1" with clear glass.
         if let place = arguments.firstIndex(of: "-glass"), let level = arguments.dropFirst(place + 1).first.flatMap(Double.init) { data.glass = level }
         // Three short tasks with four seconds between them, to see all of a routine.
@@ -185,6 +186,8 @@ extension TestSupport {
         // Twenty tasks, short and long.
         if arguments.contains("-long") { data.tasks = (0..<20).map { step in RoutineTask(name: "Step \(step + 1)", symbol: data.tasks[step % data.tasks.count].symbol, minutes: [1, 5, 15, 2][step % 4]) } }
 
+        // It was started by day, whatever the hour is by now.
+        if arguments.contains("-sinceNoon") { data.morning.lastStart = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now) }
         if arguments.contains("-running"), let first = data.tasks.first {
             // A minute of water and one of cooldown, then 2:41 left of a five minute stretch.
             // With "-patient" the stretch has 45 minutes and every cooldown five, so nothing runs out while a slow Mac deals with a tap.

@@ -30,12 +30,12 @@ Bottles can also be added outside the routine, from the start screen.
 **Themes**
 
 - A theme changes the whole app: its colours, how things are drawn, and how they move. `Look` is saved with the data ("dawn", "classic", "ink"), and `Appearance` knows which one is on. All colours come from `Palette`, which asks there, so a page never asks for a theme only to get a colour.
-- Original: what lies ahead is night, what is done is day. Horizon: the sun crosses the sky. Ink: only black and white.
-- On the Theme page each one goes round by itself in a small picture (`ThemeRound`). It shows a running task, because that is where they differ most.
-- Ink has one idea: time is ink. A task fills the screen with its time, "Done" fills it in one go, the cooldown drains it (`InkMotion`, tested picture by picture: nothing ever jumps). Everything on the page is there twice, above the ink and in it, each cut off at the surface. Each button can be tapped in only one of the two, always the same, so VoiceOver never reads it twice.
-- The ink stops at a brim right below the clock of the iPhone, which stays readable.
-- No cards in Ink: a line between rows, a thin outline around what stands alone. Symbols are outlines (`InkSymbol`). What was a coloured badge is only the symbol.
-- With very large text the running page scrolls, as in the other themes, and with "Reduce Motion" only the time moves the ink.
+- Original: what lies ahead is night, what is done is day. Horizon: the sun crosses the sky. Lines (`Look.ink` in the code): always dark, with one colour that shines, white or gold (`InkTone`).
+- On the Theme page each one goes round by itself in a small picture (`ThemeRound`). It shows a running task, because that is where they differ most. The two colours of Lines can be chosen below.
+- Lines has one idea: time is water made of fine lines. A task fills the screen with them, "Done" fills it in one go, the cooldown drains it (`InkMotion`, tested picture by picture: nothing ever jumps). `InkSurface.line` says where each of the 45 lines is. They are close together at the surface and further apart below.
+- No grey areas, no gradients and nothing large that is bright. The page behind the lines stays as dark as it is, and behind words the lines step back softly.
+- Cards are barely lighter than the page and have a thin rim. Symbols are outlines (`InkSymbol`) on a round ground, in the one colour. Buttons are solid.
+- With very large text the running page scrolls, as in the other themes, and with "Reduce Motion" only the time moves the lines.
 
 **Dynamic Island and Lock Screen**
 
@@ -205,7 +205,7 @@ The look that is Dawnline's own: what lies ahead is night, what is done is dayli
 - At the start night falls over the page. From then on the line climbs with the time, from above the buttons to below the top. Long tasks take more of the way than short ones, and each gets at least the room for its own mark (`Core/DawnLine.swift`).
 - Words are there twice, once in the colours of each side, and the line cuts between them. So everything can be read wherever the light is. In front of the sun they are dark.
 - The sun crosses the line from left to right while a task goes on. Done sends it into the tick of its task, and the next sun comes up only then. A task that is skipped or runs out of time lets it set. During a cooldown the line rests, and the sky gets brighter where the next sun will be.
-- After the last task the line sweeps over the whole page. The page stays day until the evening.
+- After the last task the line sweeps over the whole page. The page stays day until it gets dark outside.
 - A routine started in the evening does the opposite: a bright sky ahead, night below, and dark at the end.
 - Everything that moves is worked out in `Core/DawnMotion.swift` from the clock, as plain values. A test plays a whole routine picture by picture and fails when anything jumps.
 - For minutes at a time only the stars move. The rest is drawn again when it has moved by a pixel, so an hour of routine does not cost much battery.
@@ -223,7 +223,7 @@ The look that is Dawnline's own: what lies ahead is night, what is done is dayli
 
 **Limits**
 - Very large text looks like Horizon, because those pages have to scroll. With Reduce Motion the line stands where it belongs and nothing flies.
-- On a dark iPhone the day is softer, and once everything is done the sky is deep blue at the top, on both pages, so that the clock can be read on it. On the to-do page it becomes warm lamplight from five in the evening, so that nothing glares in a dark room.
+- On a dark iPhone the day is softer, and once everything is done the sky is deep blue at the top, on both pages, so that the clock can be read on it. All four tabs show the sky of the hour (`HourSky`), by the real sun and not by the setting of the iPhone: light while it is up, dark once it has set, exactly at sunset. What is done lies in the light by day and in warm lamplight at night. On a dark iPhone the day is a little softer.
 - Settings > Theme switches to another look.
 
 ## Glass

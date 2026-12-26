@@ -31,13 +31,14 @@ struct Badge: View {
         if Appearance.shared.isInk { plain } else { coloured }
     }
 
-    /// Ink has no colours and no badges, only the symbol.
+    /// Ink has thin symbols in its one colour. Small ones lie on a round ground.
     private var plain: some View {
         Image(systemName: InkSymbol.outline(symbol))
-            .font(.system(size: size * (size > 60 ? 0.6 : 0.5), weight: size > 60 ? .thin : .light))
-            .foregroundStyle(Palette.ink)
+            .font(.system(size: size * (size > 60 ? 0.6 : 0.42), weight: size > 60 ? .thin : .light))
+            .foregroundStyle(Palette.tick)
             .contentTransition(.symbolEffect(.replace))
             .frame(width: size, height: size)
+            .background { if size <= 60 { if isSquare { CornerShape(corners.box(Double(size) * 0.9)).fill(Palette.quiet).padding(size * 0.05) } else { Circle().fill(Palette.quiet).padding(size * 0.05) } } }
             .animation(.smooth(duration: 0.3), value: symbol)
             .accessibilityHidden(true)
     }
@@ -125,7 +126,7 @@ struct BoxTick: View {
         ZStack {
             box.strokeBorder(on ? tint.ink : Palette.quietInk.opacity(Appearance.shared.isInk ? 1 : 0.6), lineWidth: Appearance.shared.isInk ? 1.5 : 2)
             box.fill(tint.ink).scaleEffect(on ? 1 : 0.2).opacity(on ? 1 : 0)
-            Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Appearance.shared.isInk ? Palette.onInk : tint.fill).opacity(on ? 1 : 0)
+            Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Appearance.shared.isInk ? Palette.onTick : tint.fill).opacity(on ? 1 : 0)
         }
         .frame(width: 24, height: 24)
         .animation(.spring(duration: 0.35, bounce: 0.4), value: on)

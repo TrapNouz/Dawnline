@@ -128,11 +128,10 @@ struct BottomBar: View {
         let adds = adds, shape = CornerShape(corners.square(62))
         return Button { model.sheet = adds.sheet } label: {
             Image(systemName: "plus")
-                .font(.system(size: isInk ? 27 : 24, weight: isInk ? .light : .semibold))
-                .foregroundStyle(isInk ? Palette.ink : Palette.addInk)
+                .font(.system(size: isInk ? 26 : 24, weight: isInk ? .regular : .semibold))
+                .foregroundStyle(Palette.addInk)
                 .frame(width: 62, height: 62)
-                .background(isInk ? Palette.page : Palette.add, in: shape)
-                .overlay { shape.strokeBorder(Palette.ink, lineWidth: isInk ? 1.5 : 0) }
+                .background(Palette.add, in: shape)
                 .shadow(color: Palette.line.opacity(isInk ? 0 : 0.28), radius: 12, y: 6)
                 // A tap on a corner would otherwise reach what scrolls behind it.
                 .contentShape(.rect)
@@ -162,7 +161,7 @@ struct BottomBar: View {
                     }
                 }
             }
-            .foregroundStyle(isInk ? (on ? Palette.ink : Palette.quietInk) : isLit ? stage.tabInk(crystal) : Palette.ink)
+            .foregroundStyle(isInk ? (on ? Palette.tick : Palette.quietInk) : isLit ? stage.tabInk(crystal) : Palette.ink)
             .offset(y: jump.lift(of: page.rawValue))
             .frame(maxWidth: 70, minHeight: 52, maxHeight: 52)
             .background { if isCalm, !isInk { Capsule().fill(stage.tabFill(crystal)).opacity(on ? 1 : 0) } }
@@ -197,7 +196,7 @@ struct BottomBar: View {
                         .fixedSize()
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
-                        .background(isInk ? Palette.ink : stage.tabFill(crystal), in: .capsule)
+                        .background(isInk ? Palette.tick : stage.tabFill(crystal), in: .capsule)
                         .shadow(color: .black.opacity(isInk ? 0 : 0.14), radius: 10, y: 4)
                         .id(gain.id)
                         .transition(reduceMotion ? .opacity : .asymmetric(insertion: .scale(scale: 0.5, anchor: .bottom).combined(with: .opacity).combined(with: .offset(y: 16)),
@@ -241,7 +240,7 @@ private struct InkDot: View {
         KeyframeAnimator(initialValue: Pose(), trigger: hops) { pose in
             let end = tabs[tab], start = from.map { tabs[$0] } ?? end, lift = sin(.pi * min(1, max(0, pose.way))) * min(34, 20 + abs(end - start) * 0.08)
             Circle()
-                .fill(Palette.ink)
+                .fill(Palette.tick)
                 .frame(width: 7, height: 7)
                 .scaleEffect(x: 1 + 0.55 * pose.squash, y: 1 - 0.45 * pose.squash, anchor: .bottom)
                 .position(x: start + (end - start) * pose.way, y: 50 - lift)

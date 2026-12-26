@@ -7,10 +7,14 @@ import SwiftUI
 
     /// Only changed on the main thread, by `show`.
     private(set) var look = Look.dawn
+    private(set) var tone = InkTone.white
 
     var isInk: Bool { look == .ink }
 
-    @MainActor func show(_ new: Look) { if new != look { look = new } }
+    @MainActor func show(_ new: Look, _ newTone: InkTone) {
+        if new != look { look = new }
+        if newTone != tone { tone = newTone }
+    }
 }
 
 /// All colours of one theme, each for a light and a dark iPhone.
@@ -31,15 +35,20 @@ struct Colours: Sendable {
         water: Palette.dynamic(0x1677E8, 0x4C9BFF), waterEmpty: Palette.dynamic(0xD5D8E0, 0x3A3D45), skyTop: Palette.dynamic(0xCFE2FB, 0x1A2A40), dawnTop: Palette.dynamic(0xFFE6CC, 0x3A2616),
         hairline: 0.09)
 
-    /// Black on white, or white on black. Nothing has a colour, so what counts stands out by being solid.
-    static let ink = Colours(
-        ink: Palette.dynamic(0x000000, 0xFFFFFF), onInk: Palette.dynamic(0xFFFFFF, 0x000000), soft: Palette.dynamic(0x6A6A6E, 0x98989F), quietInk: Palette.dynamic(0x707074, 0x8E8E93),
-        ground: Palette.dynamic(0xFFFFFF, 0x000000), page: Palette.dynamic(0xFFFFFF, 0x000000), tile: Palette.dynamic(0xFFFFFF, 0x000000), quiet: Palette.dynamic(0xF0F0F0, 0x1C1C1E),
-        card: Palette.dynamic(0xFFFFFF, 0x000000), sheet: Palette.dynamic(0xFFFFFF, 0x0C0C0D),
-        tone: Palette.dynamic(0xECECEC, 0x232325), toneInk: Palette.dynamic(0x000000, 0xFFFFFF), add: Palette.dynamic(0x000000, 0xFFFFFF), addInk: Palette.dynamic(0xFFFFFF, 0x000000),
-        line: Palette.dynamic(0x000000, 0xFFFFFF), tick: Palette.dynamic(0x000000, 0xFFFFFF), onTick: Palette.dynamic(0xFFFFFF, 0x000000), danger: Palette.dynamic(0x000000, 0xFFFFFF),
-        water: Palette.dynamic(0x000000, 0xFFFFFF), waterEmpty: Palette.dynamic(0xD2D2D4, 0x38383A), skyTop: Palette.dynamic(0xFFFFFF, 0x000000), dawnTop: Palette.dynamic(0xFFFFFF, 0x000000),
-        hairline: 0.17)
+    /// Always dark, and every colour is a solid one. Only the lines, the buttons and the symbols shine.
+    static func ink(_ tone: InkTone) -> Colours { tone == .gold ? gold : white }
+    static let white = lines(shine: 0xFFFFFF, words: 0xFFFFFF, soft: 0xB3B3BC, quietInk: 0x9C9CA6, page: 0x07070A, card: 0x101015, raised: 0x15151B, quiet: 0x1E1E26, empty: 0x33333D)
+    static let gold = lines(shine: 0xEBCB8F, words: 0xFFF9EE, soft: 0xC6B69B, quietInk: 0xAD9C80, page: 0x0B0806, card: 0x16110C, raised: 0x1C160F, quiet: 0x281F14, empty: 0x43351F)
+
+    private static func lines(shine: UInt32, words: UInt32, soft: UInt32, quietInk: UInt32, page: UInt32, card: UInt32, raised: UInt32, quiet: UInt32, empty: UInt32) -> Colours {
+        func solid(_ colour: UInt32) -> Color { Palette.dynamic(colour, colour) }
+        return Colours(
+            ink: solid(words), onInk: solid(page), soft: solid(soft), quietInk: solid(quietInk),
+            ground: solid(page), page: solid(page), tile: solid(card), quiet: solid(quiet), card: solid(card), sheet: solid(raised),
+            tone: solid(quiet), toneInk: solid(shine), add: solid(shine), addInk: solid(page), line: solid(shine), tick: solid(shine), onTick: solid(page), danger: solid(0xFF968C),
+            water: solid(shine), waterEmpty: solid(empty), skyTop: solid(page), dawnTop: solid(page),
+            hairline: 0.12)
+    }
 }
 
 /// The symbols of Ink are outlines, as thin as its lines.

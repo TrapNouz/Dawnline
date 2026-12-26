@@ -7,11 +7,13 @@ struct MarkCanvas: View {
     let width: Double
     /// The sky of this stage is painted first. Light that adds can only make brighter what is in the same drawing.
     var sky: Stage?
+    /// By day it is another one: from the top to the bottom.
+    var day: [Color]?
 
     var body: some View {
         Canvas(opaque: sky != nil) { context, size in
             if let sky {
-                let colours = Gradient(colors: [Color(sky.skyTop), Color(sky.skyBottom)])
+                let colours = Gradient(colors: day ?? [Color(sky.skyTop), Color(sky.skyBottom)])
                 context.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(colours, startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
             }
             context.scaleBy(x: size.width / width, y: size.width / width)

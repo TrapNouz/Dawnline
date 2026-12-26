@@ -66,9 +66,9 @@ struct Rows<Content: View>: View {
 
     var body: some View {
         let isInk = Appearance.shared.isInk
-        VStack(spacing: isInk ? 0 : corners.gap) { content }
+        VStack(spacing: corners.gap) { content }
             // One card behind them, so that no hole opens up while a row comes or goes.
-            .background { if corners.joinsRows, !isInk { CornerShape(corners.card()).fill(Palette.card(fill, on: ground)).opacity(isThere || !awaitsFirst ? 1 : 0) } }
+            .background { if corners.joinsRows { CornerShape(corners.card()).fill(Palette.card(fill, on: ground)).overlay { if isInk { CornerShape(corners.card()).strokeBorder(Palette.hairline, lineWidth: 1) } }.opacity(isThere || !awaitsFirst ? 1 : 0) } }
             .onAppear { if awaitsFirst { withAnimation(.smooth(duration: 0.2).delay(0.4)) { isThere = true } } else { isThere = true } }
     }
 }
@@ -83,7 +83,7 @@ extension View {
     /// One card for all that belongs together, whatever the chosen corners do with single rows.
     func onOneCard() -> some View { modifier(OneCard()) }
 
-    /// A card in Ink has the colour of the page, so a thin line shows where it ends.
+    /// A card in Ink is barely lighter than the page, so a thin rim shows where it ends.
     func inkOutline() -> some View { modifier(InkOutline()) }
 
     /// Puts it on a card of its own, as wide as it is.
@@ -108,13 +108,13 @@ private struct Tile: ViewModifier {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.card(isInside && isLifted ? Palette.quiet : fill, on: ground), in: CornerShape(isInside || isAlone ? corners.card(isInside: isInside) : corners.card(index, of: count)))
+            // The lines of that look have cards that are barely lighter than the page, so each has a rim.
+            .overlay { if isInk, !corners.joinsRows, !isInside { CornerShape(isAlone ? corners.card() : corners.card(index, of: count)).strokeBorder(Palette.hairline, lineWidth: 1).allowsHitTesting(false).accessibilityHidden(true) } }
             .overlay(alignment: .bottom) {
-                if corners.joinsRows || isInside || isInk, index < count - 1 {
-                    Palette.hairline.frame(height: 1).padding(.leading, isInk ? 14 : line).padding(.trailing, isInk ? 14 : isInside ? 12 : 0).accessibilityHidden(true)
+                if corners.joinsRows || isInside, index < count - 1 {
+                    Palette.hairline.frame(height: 1).padding(.leading, line).padding(.trailing, isInside || isInk ? 12 : 0).accessibilityHidden(true)
                 }
             }
-            // In Ink a line above the first one takes the place of the card.
-            .overlay(alignment: .top) { if isInk, index == 0, !isInside { Palette.hairline.frame(height: 1).padding(.horizontal, 14).accessibilityHidden(true) } }
     }
 }
 

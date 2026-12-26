@@ -110,8 +110,6 @@ final class AppModel {
     @ObservationIgnored var badgeSpot: Spot?
     /// Where the button that starts the routine is, for Ink: it turns into a line there.
     @ObservationIgnored var startFrame: CGRect?
-    /// The ink of a running task stands higher than the tab bar.
-    var isBarWet = false
     /// Ticked or unticked a moment ago, and still in their old place. With the dawn look they then go to the light, or back into the night.
     private(set) var settling: [UUID: Date] = [:]
     /// On their way from one side of the line to the other, each as a card of its own.
@@ -133,6 +131,8 @@ final class AppModel {
     private(set) var minute = Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 / 60).rounded(.down) * 60)
     @ObservationIgnored private var skyMinute = 0
     private(set) var dayPart = DayPart(at: TestSupport.skyTime(.current) ?? .now, calendar: .current)
+    /// It is dark outside, so nothing may glare.
+    private(set) var isDark = Sky.isDark(at: TestSupport.skyTime(.current) ?? .now, calendar: .current)
 
     /// iOS hears nothing of what goes on here: no notifications, and no question whether it may send them.
     @ObservationIgnored private let isSilent: Bool
@@ -146,7 +146,7 @@ final class AppModel {
             data = TestSupport.data()
             page = TestSupport.page
             quick = data.quickTasks(at: .now)
-            Appearance.shared.show(data.look)
+            Appearance.shared.show(data.look, data.inkTone)
             return
         }
         let store = DataFile(url: URL.applicationSupportDirectory.appending(path: "Dawnline/data.json"))
@@ -164,7 +164,7 @@ final class AppModel {
         }
         // There from the first moment, not only once the clock runs.
         quick = data.quickTasks(at: .now)
-        Appearance.shared.show(data.look)
+        Appearance.shared.show(data.look, data.inkTone)
     }
 
     private static let startedFresh = "Your saved tasks could not be read, so Dawnline started fresh. The old file was kept."
@@ -179,7 +179,7 @@ final class AppModel {
             problem = Self.startedFresh
         }
         isLocked = false
-        Appearance.shared.show(data.look)
+        Appearance.shared.show(data.look, data.inkTone)
     }
 
     /// For the app tests: nothing is saved, and nothing of it reaches the person or the next test.
@@ -205,7 +205,7 @@ final class AppModel {
         copy.earn(since: data, clock: .now, calendar: calendar)
         let news = fromReminders ? [] : copy.reminderChanges(since: data)
         data = copy
-        Appearance.shared.show(copy.look)
+        Appearance.shared.show(copy.look, copy.inkTone)
         followSound()
         followIsland()
         save()
@@ -242,6 +242,8 @@ final class AppModel {
             let new = Self.skyNow()
             // Back after a while, the sun goes to where it is by now.
             if new != sky { withAnimation(.smooth(duration: 1.2)) { sky = new } }
+            let dark = Sky.isDark(at: TestSupport.skyTime(calendar) ?? now, calendar: calendar)
+            if dark != isDark { withAnimation(.smooth(duration: 1.2)) { isDark = dark } }
         }
         showEvents(at: now)
         followQuick(at: now)

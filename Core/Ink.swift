@@ -18,14 +18,29 @@ public struct InkSurface: Equatable, Sendable {
     /// Room below the screen for an empty one and above it for a full one, so that no wave shows then.
     static let room = 14.0
 
-    /// The height of the surface, counted from the top. `brim` is how high it gets when it is full. Without one it covers all of the page.
-    public func y(at x: Double, width: Double, height: Double, brim: Double? = nil) -> Double {
-        let size = max(0.01, width / 440), place = x / size, room = Self.room * size, top = brim ?? -room
+    /// The height of the surface, counted from the top.
+    public func y(at x: Double, width: Double, height: Double) -> Double {
+        let size = max(0.01, width / 440), place = x / size, room = Self.room * size, top = -room
         let wave = 0.62 * sin(place * 0.0165 + seconds * 2.3) + 0.38 * sin(place * 0.031 - seconds * 3.3)
         let still = height + room + (top - height - room) * min(1, max(0, level))
-        // At the brim the waves are cut off, so that they never reach the clock of the iPhone.
-        return max(brim ?? -.infinity, still + size * swell * wave)
+        return still + size * swell * wave
     }
+}
+
+/// Below the surface there are many fine lines. Each has a wave of its own. They lie close together at the top, and further apart the deeper they are.
+extension InkSurface {
+    public static let lines = 45
+
+    /// The height of one of them, counted from the top. The first one is the surface itself.
+    public func line(_ number: Int, at x: Double, width: Double, height: Double) -> Double {
+        let size = max(0.01, width / 440), place = x / size, room = Self.room * size, deep = Double(number)
+        let wave = 0.62 * sin(place * 0.0165 + seconds * 2.3 - deep * 0.16) + 0.38 * sin(place * 0.031 - seconds * 3.3 + deep * 0.22)
+        let still = height + room - (height + 2 * room) * min(1, max(0, level))
+        return still + size * (deep * 5 + deep * deep * 0.42 + (swell + 1.6 * deep) * wave)
+    }
+
+    /// How much of its colour a line has. All but the first stay behind the words.
+    public static func strength(of number: Int) -> Double { number == 0 ? 1 : 0.2 + 0.5 * pow(1 - Double(number) / Double(lines - 1), 1.6) }
 }
 
 /// What the ink does in a routine. It rises while a task runs. Done fills the screen in one go, and the cooldown drains it again.

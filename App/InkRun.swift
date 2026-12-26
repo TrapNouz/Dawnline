@@ -1,11 +1,10 @@
 import SwiftUI
 import DawnlineCore
 
-/// A running routine in Ink. The time of a task rises from the bottom like ink, and every word turns over right where the edge crosses it.
+/// A running routine in the theme of the lines. The time of a task rises from the bottom as many fine lines that move like water.
 /// Done fills the screen in one go, and the cooldown drains it again.
 struct InkRunPage: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Nil before it starts and once it is over.
     let run: RoutineRun?
@@ -19,8 +18,6 @@ struct InkRunPage: View {
     }
 
     private var isCalm: Bool { reduceMotion || TestSupport.isCalm }
-    /// The colours above the ink, and those in it.
-    private var wet: ColorScheme { scheme == .dark ? .light : .dark }
 
     var body: some View {
         GeometryReader { geo in
@@ -38,7 +35,6 @@ struct InkRunPage: View {
             try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow)))
             if !Task.isCancelled { motion.rest() }
         }
-        .onDisappear { model.isBarWet = false }
     }
 
     private func page(_ run: RoutineRun, _ frame: DawnFrame) -> some View {
@@ -58,30 +54,19 @@ struct InkRunPage: View {
     }
 
     private func picture(_ run: RoutineRun, _ pose: InkMotion.Pose, _ frame: DawnFrame) -> some View {
-        // Full means full up to the clock of the iPhone. That stays readable, like a glass that is full to the brim.
-        let brim = frame.above + 2, middle = pose.surface.y(at: frame.width / 2, width: frame.width, height: frame.height, brim: brim)
-        return ZStack(alignment: .topLeading) {
+        ZStack(alignment: .topLeading) {
             Palette.page.fillsPage(frame).opacity(pose.here)
-            InkShape(surface: pose.surface, brim: brim).fill(Palette.page).environment(\.colorScheme, wet).fillsPage(frame).opacity(pose.here)
-            side(run, pose, frame, brim, isWet: false)
-            side(run, pose, frame, brim, isWet: true)
-            if let fall = pose.fall, let start = model.startFrame { InkLine(from: start, fall: fall).fill(Palette.ink).fillsPage(frame) }
+            InkLines(surface: pose.surface).fillsPage(frame).opacity(pose.here)
+            ZStack(alignment: .top) {
+                InkWords(run: run).equatable().animation(nil) { $0.opacity(pose.words) }
+                if let task = motion.finished { InkFinished(task: task, seconds: run.ran[task.id], tick: pose.tick).animation(nil) { $0.opacity(pose.name) } }
+                InkControls(run: run).equatable().animation(nil) { $0.opacity(motion.isLeaving ? pose.here : pose.fall == nil ? 1 : pose.words) }
+            }
+            .frame(width: CGFloat(frame.width), height: CGFloat(frame.height - frame.above - frame.below))
+            .opacity(pose.here)
+            if let fall = pose.fall, let start = model.startFrame { InkLine(from: start, fall: fall).fill(Palette.tick).fillsPage(frame) }
         }
         .transaction { $0.animation = nil }
-        .onChange(of: middle < frame.height - 62 && pose.here > 0.5, initial: true) { _, now in withAnimation(.smooth(duration: 0.3)) { model.isBarWet = now } }
-    }
-
-    /// Everything on the page once: above the ink, or in it.
-    private func side(_ run: RoutineRun, _ pose: InkMotion.Pose, _ frame: DawnFrame, _ brim: Double, isWet: Bool) -> some View {
-        ZStack(alignment: .top) {
-            InkWords(run: run).equatable().animation(nil) { $0.opacity(pose.words) }.allowsHitTesting(!isWet).accessibilityHidden(isWet)
-            if let task = motion.finished { InkFinished(task: task, seconds: run.ran[task.id], tick: pose.tick).animation(nil) { $0.opacity(pose.name) } }
-            InkControls(run: run, takesTop: !isWet, takesBottom: isWet).equatable().animation(nil) { $0.opacity(motion.isLeaving ? pose.here : pose.fall == nil ? 1 : pose.words) }
-        }
-        .frame(width: CGFloat(frame.width), height: CGFloat(frame.height - frame.above - frame.below))
-        .environment(\.colorScheme, isWet ? wet : scheme)
-        .mask(alignment: .topLeading) { InkShape(surface: pose.surface, brim: brim, isAbove: !isWet).fillsPage(frame) }
-        .opacity(pose.here)
     }
 }
 
@@ -90,22 +75,37 @@ private extension View {
     func fillsPage(_ frame: DawnFrame) -> some View { self.frame(width: CGFloat(frame.width), height: CGFloat(frame.height)).offset(y: CGFloat(-frame.above)) }
 }
 
-/// The ink, or what is above it.
-struct InkShape: Shape {
+/// The time that has passed, as lines. The page behind them stays as dark as it is.
+struct InkLines: View {
     let surface: InkSurface
-    var brim: Double?
-    var isAbove = false
 
-    func path(in rect: CGRect) -> Path {
-        let width = Double(rect.width), height = Double(rect.height), end = isAbove ? -40 : height + 40
-        return Path { path in
-            path.move(to: CGPoint(x: 0, y: end))
-            for x in stride(from: 0, through: width, by: 3) { path.addLine(to: CGPoint(x: x, y: surface.y(at: x, width: width, height: height, brim: brim))) }
-            path.addLine(to: CGPoint(x: width, y: surface.y(at: width, width: width, height: height, brim: brim)))
-            path.addLine(to: CGPoint(x: width, y: end))
-            path.closeSubpath()
+    var body: some View {
+        Canvas { context, size in context.paintLines(surface, on: size, colour: Palette.tick) }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+extension GraphicsContext {
+    /// `every` leaves some out, for a picture so small that they would run together.
+    func paintLines(_ surface: InkSurface, on size: CGSize, colour: Color, every: Int = 1, width: Double = 1.15) {
+        let wide = Double(size.width), high = Double(size.height), step = max(1, wide / 88)
+        for number in stride(from: 0, to: InkSurface.lines, by: every) {
+            // The deeper ones are below the screen while there is only a little of it.
+            guard surface.line(number, at: wide / 2, width: wide, height: high) < high + 80 * wide / 440 else { continue }
+            var path = Path()
+            for x in stride(from: -step, through: wide + step, by: step) {
+                let point = CGPoint(x: x, y: surface.line(number, at: x, width: wide, height: high))
+                if x < 0 { path.move(to: point) } else { path.addLine(to: point) }
+            }
+            stroke(path, with: .color(colour.opacity(InkSurface.strength(of: number))), lineWidth: number == 0 ? width * 2.4 : width)
         }
     }
+}
+
+private extension View {
+    /// Behind words the lines step back softly, so that everything can be read.
+    func onQuietLines() -> some View { background { RoundedRectangle(cornerRadius: 90).fill(Palette.page.opacity(0.92)).padding(.horizontal, -18).padding(.vertical, -22).blur(radius: 24).accessibilityHidden(true) } }
 }
 
 /// The button that starts it turns into a line, and that falls to the bottom.
@@ -132,7 +132,7 @@ private struct InkWords: View, Equatable {
         VStack(spacing: 0) {
             Color.clear.frame(height: 62)
             Spacer(minLength: 8)
-            RunTitle(run: run, place: .ahead).padding(.horizontal, 20)
+            RunTitle(run: run, place: .ahead).padding(.horizontal, 20).onQuietLines()
             if case .water(let bottleML, let goal) = run.current.kind { WaterDrops(bottleML: bottleML, goal: goal).padding(.top, 14) }
             Spacer(minLength: 8)
             Color.clear.frame(height: 128)
@@ -161,6 +161,7 @@ private struct InkFinished: View {
                 Text(seconds.map { "in \(RunSettings.text(max(1, Int($0.rounded()))))" } ?? "Done").font(.body).foregroundStyle(Palette.soft)
             }
             .padding(.horizontal, 20)
+            .onQuietLines()
             Spacer(minLength: 8)
             Color.clear.frame(height: 128)
         }
@@ -169,20 +170,17 @@ private struct InkFinished: View {
     }
 }
 
-/// The buttons at the top and at the bottom. They are there twice, but only one of each can be tapped and is read out.
-/// The ink reaches the bottom soon and the top late, so those at the top count above the ink, and those at the bottom in it.
+/// The buttons at the top and at the bottom.
 private struct InkControls: View, Equatable {
     let run: RoutineRun
-    let takesTop: Bool
-    let takesBottom: Bool
 
     var body: some View {
         VStack(spacing: 0) {
             RunTopBar(run: run)
                 .overlay { InkPlace(run: run) }
-                .padding(.horizontal, 20).padding(.top, 8).allowsHitTesting(takesTop).accessibilityHidden(!takesTop)
+                .padding(.horizontal, 20).padding(.top, 8)
             Spacer(minLength: 0)
-            RunButtons(run: run).padding(.horizontal, 20).padding(.bottom, 20).allowsHitTesting(takesBottom).accessibilityHidden(!takesBottom)
+            RunButtons(run: run).padding(.horizontal, 20).padding(.bottom, 20)
         }
     }
 }

@@ -234,16 +234,21 @@ import Testing
     }
 
     /// The theme goes along, and an island that an earlier version left there can still be read.
-    @Test func inInkItHasNoColours() throws {
+    @Test func theLinesHaveOnlyOneColour() throws {
         let calendar = Calendar(identifier: .gregorian), now = Date(timeIntervalSinceReferenceDate: 820_000_000)
         var data = AppData()
         data.save(QuickTask(name: "Tea", minutes: 5, now: now))
         let usual = try #require(data.island(at: now, calendar: calendar))
-        #expect(usual.isInk == nil && !IslandFace(usual).isInk)
+        #expect(usual.ink == nil && IslandFace(usual).ink == nil)
         data.look = .ink
-        let ink = try #require(data.island(at: now, calendar: calendar))
-        #expect(IslandFace(ink).isInk && ink != usual)
-        #expect(try JSONDecoder().decode(Island.self, from: JSONEncoder().encode(usual)) == usual)
-        #expect(try !String(decoding: JSONEncoder().encode(usual), as: UTF8.self).contains("isInk"))
+        data.inkTone = .gold
+        let gold = try #require(data.island(at: now, calendar: calendar))
+        #expect(IslandFace(gold).ink == .gold && gold != usual)
+        #expect(try JSONDecoder().decode(Island.self, from: JSONEncoder().encode(gold)) == gold)
+        #expect(try !String(decoding: JSONEncoder().encode(usual), as: UTF8.self).contains("ink"))
+        // The choice is saved, and one that only a later version knows does not break the file.
+        #expect(try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(data)).inkTone == .gold)
+        let later = String(decoding: try JSONEncoder().encode(data), as: UTF8.self).replacingOccurrences(of: "\"gold\"", with: "\"copper\"")
+        #expect(try JSONDecoder().decode(AppData.self, from: Data(later.utf8)).inkTone == .white)
     }
 }

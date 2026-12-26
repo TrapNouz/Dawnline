@@ -17,11 +17,23 @@ import Testing
             }
         }
         #expect(abs(InkSurface(level: 0.5).y(at: 100, width: 440, height: 956) - 478) < 0.01)
-        // With a brim it stops there, and no wave gets over it.
-        for x in stride(from: 0.0, through: 440, by: 11) { #expect(InkSurface(level: 1, swell: 30, seconds: 2).y(at: x, width: 440, height: 956, brim: 64) >= 64) }
-        #expect(InkSurface(level: 1).y(at: 0, width: 440, height: 956, brim: 64) == 64)
         // On a small picture everything is as small as the picture.
         #expect(abs(InkSurface(level: 0, swell: 10, seconds: 4).y(at: 11, width: 110, height: 239) - InkSurface(level: 0, swell: 10, seconds: 4).y(at: 44, width: 440, height: 956) / 4) < 0.01)
+    }
+
+    /// Empty, not one line shows. Full, they are spread over all of the screen, and at rest none of them crosses another.
+    @Test func theLinesFillTheScreen() {
+        let empty = InkSurface(level: 0, swell: 3.4, seconds: 5), full = InkSurface(level: 1, swell: 3.4, seconds: 5)
+        for number in 0..<InkSurface.lines {
+            #expect(empty.line(number, at: 220, width: 440, height: 956) > 956)
+            #expect((0...1).contains(InkSurface.strength(of: number)))
+        }
+        for x in stride(from: 0.0, through: 440, by: 44) {
+            let heights = (0..<InkSurface.lines).map { full.line($0, at: x, width: 440, height: 956) }
+            #expect(heights[0] < 0 && heights.last! > 900)
+            for (above, below) in zip(heights, heights.dropFirst()) { #expect(below > above) }
+        }
+        #expect(abs(InkSurface(level: 0.5, swell: 3).line(0, at: 100, width: 440, height: 956) - InkSurface(level: 0.5, swell: 3).y(at: 100, width: 440, height: 956)) < 0.001)
     }
 
     @Test func aTaskFillsItAndTheCooldownDrainsIt() {

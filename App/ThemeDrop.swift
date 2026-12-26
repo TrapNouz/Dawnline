@@ -6,7 +6,7 @@ import SwiftUI
     private static let time = 0.95, steps = 48
 
     /// `change` switches the look. That happens at once, below a picture of the old one, and the drop then washes the picture away.
-    static func spread(from spot: CGPoint, isInk: Bool, change: () -> Void) {
+    static func spread(from spot: CGPoint, line shine: UIColor?, change: () -> Void) {
         guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first, let old = window.snapshotView(afterScreenUpdates: false) else { return change() }
         window.addSubview(old)
         change()
@@ -16,7 +16,7 @@ import SwiftUI
         hole.fillRule = .evenOdd
         old.layer.mask = hole
         line.fillColor = nil
-        line.strokeColor = (isInk ? window.traitCollection.userInterfaceStyle == .dark ? UIColor.white : .black : .clear).cgColor
+        line.strokeColor = (shine ?? .clear).cgColor
         line.lineWidth = 2
         window.layer.addSublayer(line)
         CATransaction.begin()

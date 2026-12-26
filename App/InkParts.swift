@@ -6,6 +6,8 @@ struct PageTitle: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let title: LocalizedStringKey
     let note: Text
+    /// On the blue sky of the day, grey could not be read.
+    var isOnDay = false
 
     var body: some View {
         let isInk = Appearance.shared.isInk
@@ -16,7 +18,7 @@ struct PageTitle: View {
                 .tracking(isInk ? -1.2 : 0)
                 .foregroundStyle(Palette.ink)
                 .accessibilityAddTraits(.isHeader)
-            if !isInk { note.font(.body).foregroundStyle(Palette.soft) }
+            if !isInk { note.font(.body).foregroundStyle(isOnDay ? Palette.ink.opacity(0.85) : Palette.soft) }
         }
     }
 }
@@ -33,7 +35,7 @@ struct PennedName: View {
             .foregroundStyle(isInk && isDone ? Palette.quietInk : Palette.ink)
             .overlay {
                 if isInk {
-                    Text(name).strikethrough(true, color: Palette.ink).foregroundStyle(.clear)
+                    Text(name).strikethrough(true, color: Palette.tick).foregroundStyle(.clear)
                         .mask(alignment: .leading) { Rectangle().scaleEffect(x: isDone ? 1 : 0, anchor: .leading) }
                         .accessibilityHidden(true)
                 }
@@ -59,7 +61,7 @@ struct InkComet: View {
     private var lines: Int { [.stardust: 2, .meteor: 3, .comet: 4, .brightComet: 5, .starShard: 6, .crystal: 7, .dawnCrystal: 8][stage] ?? 4 }
 
     private func paint(_ seconds: Double, in context: GraphicsContext, _ size: CGSize) {
-        let width = Double(size.width), height = Double(size.height), scale = width / 440, ink = Palette.ink
+        let width = Double(size.width), height = Double(size.height), scale = width / 440, ink = Palette.tick
         let part = min(1, max(0, (seconds - 0.1) / 1.5)), way = 1 - pow(1 - part, 5), calm = isCalm ? 0 : seconds
         for star in 0..<18 {
             let x = (Double(star * 97 + 41).truncatingRemainder(dividingBy: 400) + 20) * scale, y = (0.16 + 0.8 * (Double(star * 61 % 97) / 97)) * height, size = (0.9 + Double(star % 3) * 0.35) * scale
@@ -85,7 +87,7 @@ struct InkComet: View {
     }
 }
 
-/// The settings lists of iOS, in the theme that is on. In Ink their rows lie on the page itself, with nothing but lines between them.
+/// The settings lists of iOS, in the theme that is on. In Ink they have its page and its cards.
 struct PlainForm<Content: View>: View {
     @ViewBuilder let content: Content
 
@@ -100,7 +102,7 @@ struct PlainList<Content: View>: View {
 }
 
 private struct PlainRows: ViewModifier {
-    func body(content: Content) -> some View { if Appearance.shared.isInk { content.listRowBackground(Palette.page).listRowSeparatorTint(Palette.hairline) } else { content } }
+    func body(content: Content) -> some View { if Appearance.shared.isInk { content.listRowBackground(Palette.tile).listRowSeparatorTint(Palette.hairline) } else { content } }
 }
 
 private struct PlainPage: ViewModifier {

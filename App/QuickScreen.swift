@@ -10,12 +10,12 @@ struct QuickScreen: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        let isDawn = model.usesDawn(typeSize), tasks = model.quick
+        let hasSky = model.usesDawn(typeSize), tasks = model.quick
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 // The round button is where the to-do page has its own.
                 HStack(alignment: .top) {
-                    PageTitle(title: "Quick", note: Text("Gone when the time is up"))
+                    PageTitle(title: "Quick", note: Text("Gone when the time is up"), isOnDay: hasSky && !model.isDark)
                     .padding(.leading, 16)
                     .padding(.top, 12)
                     Spacer(minLength: 8)
@@ -48,12 +48,12 @@ struct QuickScreen: View {
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .coversStatusBar()
-        .environment(\.colorScheme, isDawn ? .dark : scheme)
-        .environment(\.cardGround, isDawn ? .night : .page)
+        .coversStatusBar(isDeep: hasSky && scheme == .dark && !model.isDark)
+        .environment(\.colorScheme, hasSky ? model.outside : scheme)
+        .environment(\.cardGround, hasSky && model.isDark ? .night : .page)
         .background {
             ZStack {
-                if isDawn { NightSky() } else {
+                if hasSky { HourSky(isSoft: scheme == .dark) } else {
                     Palette.page.overlay(alignment: .top) { LinearGradient(colors: [Palette.skyTop, Palette.page], startPoint: .top, endPoint: .bottom).frame(height: 320) }
                 }
             }
@@ -86,12 +86,12 @@ private struct InkQuickRow: View {
     var body: some View {
         // Once a second, right when its clock changes.
         TimelineView(.periodic(from: task.start, by: 1)) { time in row(at: time.date) }
-            .background(Palette.page)
+            .onOneCard()
             .contextMenu {
                 Button("Edit", systemImage: "pencil") { model.sheet = .editQuick(task) }
                 Button("Stop", systemImage: "trash", role: .destructive) { model.removeQuick(task.id) }
             }
-            .opensPage(task.id.uuidString, fill: Palette.page)
+            .opensPage(task.id.uuidString, fill: Palette.tile)
     }
 
     private func row(at now: Date) -> some View {
@@ -126,7 +126,7 @@ private struct InkQuickRow: View {
                 .accessibilityIdentifier("quick \(task.name)")
             }
             .padding(.trailing, 14)
-            .background(Palette.page)
+            .background(Palette.tile)
             .zIndex(1)
             if isOpen { QuickChoices(task: task, isOver: isOver).transition(.unfold(0, reduceMotion: reduceMotion)) }
             line(isDone ? 0 : task.part(at: now), isDone: isDone)
@@ -137,10 +137,11 @@ private struct InkQuickRow: View {
     }
 
     private func line(_ part: Double, isDone: Bool) -> some View {
-        Palette.hairline.frame(height: 2).overlay(alignment: .leading) {
-            Palette.ink.scaleEffect(x: part, anchor: .leading).animation(isDone ? .easeInOut(duration: 0.24) : .linear(duration: 1), value: part)
+        Palette.hairline.frame(height: 3).overlay(alignment: .leading) {
+            Palette.tick.scaleEffect(x: part, anchor: .leading).animation(isDone ? .easeInOut(duration: 0.24) : .linear(duration: 1), value: part)
         }
-        .padding(.horizontal, 14)
+        .clipShape(.capsule)
+        .padding(.leading, 52).padding(.trailing, 16).padding(.bottom, 13)
         .accessibilityHidden(true)
     }
 }
@@ -224,7 +225,10 @@ private struct QuickStarter: View {
                 .accessibilityIdentifier("quickName")
             lengths
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 18)
+        .padding(.top, 10)
+        .padding(.bottom, 14)
+        .onOneCard()
         .sensoryFeedback(.success, trigger: started)
     }
 

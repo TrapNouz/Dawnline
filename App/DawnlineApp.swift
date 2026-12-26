@@ -19,7 +19,7 @@ struct DawnlineApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView().environment(model).preferredColorScheme(TestSupport.colorScheme)
+            RootView().environment(model).preferredColorScheme(model.nightScheme ?? TestSupport.colorScheme)
                 .task {
                     guard let pack = TestSupport.packFile() else { return }
                     if TestSupport.opensPackLater {
@@ -130,24 +130,20 @@ struct RootView: View {
     /// What the page has behind the bar.
     private func barGround(isDawn: Bool) -> Color {
         switch model.page {
-        case .todo where isDawn && model.hasTodos: model.barIsLit ? model.land(scheme).page : DawnColors.nightPage
-        case .quick where isDawn: DawnColors.nightPage
+        case .todo where isDawn && model.hasTodos: model.barIsLit ? model.land(scheme).page : model.skyPage(scheme)
+        case .todo where isDawn, .quick where isDawn: model.skyPage(scheme)
         case .todo, .quick: Palette.page
         // The veil lies only on the page.
-        case .routine where isDawn && scheme == .dark && model.routineScheme == .light: DawnColors.softGround
-        case .routine, .journey: Palette.ground
+        case .routine where isDawn && scheme == .dark && !model.isDark, .journey where isDawn && scheme == .dark && !model.isDark: DawnColors.softGround
+        case .routine, .journey: Palette.ground(on: isDawn && model.isDark ? .night : .page)
         }
     }
 
     private func barScheme(isDawn: Bool) -> ColorScheme {
-        // In Ink the bar turns over together with the ink behind it.
-        if model.usesInk(typeSize), model.page == .routine, model.isRunning, model.isBarWet { return scheme == .dark ? .light : .dark }
         guard isDawn else { return scheme }
         switch model.page {
-        case .routine: return standsOnRun ? (model.isEveningRun ? .dark : .light) : model.routineScheme ?? scheme
-        case .todo: return model.hasTodos ? (model.barIsLit ? model.land(scheme).scheme : .dark) : scheme
-        case .quick: return .dark
-        case .journey: return scheme
+        case .routine: return standsOnRun ? (model.isEveningRun || model.isLampRun(scheme) ? .dark : .light) : model.outside
+        case .todo, .quick, .journey: return model.outside
         }
     }
 
@@ -248,7 +244,7 @@ private struct PageSlide: Transition {
             content
                 .offset(x: phase.isIdentity || isInk ? 0 : isLeft ? -width : width)
                 .clipShape(PageEdge(part: phase.isIdentity || !isInk ? 1 : 0, isLeft: isLeft))
-                .overlay { if isInk, phase != .didDisappear { PageLine(part: phase.isIdentity ? 1 : 0, isLeft: isLeft).fill(Palette.ink).allowsHitTesting(false).accessibilityHidden(true) } }
+                .overlay { if isInk, phase != .didDisappear { PageLine(part: phase.isIdentity ? 1 : 0, isLeft: isLeft).fill(Palette.tick).allowsHitTesting(false).accessibilityHidden(true) } }
         }
     }
 }

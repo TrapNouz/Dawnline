@@ -13,7 +13,7 @@ struct LockCard: View {
                 IslandBadge(face: face, size: 46)
                 IslandWords(face: face)
                 Spacer(minLength: 0)
-                IslandClock(clock: face.clock, size: 40, isInk: face.isInk)
+                IslandClock(clock: face.clock, size: 40, inkTone: face.ink)
             }
             IslandSteps(face: face)
             IslandButtons(face: face)
@@ -31,10 +31,10 @@ struct IslandBadge: View {
     var body: some View {
         Image(systemName: face.symbol)
             .font(.system(size: size * 0.42, weight: .medium))
-            .foregroundStyle(Night.ink(face.isWater, face.isInk))
+            .foregroundStyle(Night.ink(face.isWater, face.ink))
             .contentTransition(.symbolEffect(.replace))
             .frame(width: size, height: size)
-            .background(Night.fill(face.isWater, face.isInk), in: ScallopShape(amount: 1))
+            .background(Night.fill(face.isWater, face.ink), in: ScallopShape(amount: 1))
             .accessibilityHidden(true)
     }
 }
@@ -66,7 +66,7 @@ struct IslandClock: View {
     var ink = Color.white
     /// Beside the camera there is only room for the number itself.
     var isSmall = false
-    var isInk = false
+    var inkTone: InkTone?
 
     var body: some View {
         switch clock {
@@ -77,7 +77,7 @@ struct IslandClock: View {
             if isSmall { Text("\(count)").font(.system(size: size, weight: weight)).monospacedDigit().foregroundStyle(ink) } else {
                 ZStack {
                     Circle().stroke(Night.quiet, lineWidth: 5)
-                    Circle().trim(from: 0, to: part).stroke(Night.light(false, isInk), style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
+                    Circle().trim(from: 0, to: part).stroke(Night.light(false, inkTone), style: StrokeStyle(lineWidth: 5, lineCap: .round)).rotationEffect(.degrees(-90))
                 }
                 .frame(width: size, height: size)
                 .accessibilityHidden(true)
@@ -112,8 +112,8 @@ struct IslandSteps: View {
                         Circle().stroke(Night.quiet, lineWidth: 3)
                         ProgressView(timerInterval: step.start...step.end, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
                             .progressViewStyle(.circular)
-                            .tint(Night.light(step.isWater, face.isInk))
-                        Image(systemName: step.symbol).font(.system(size: 14, weight: .medium)).foregroundStyle(Night.ink(step.isWater, face.isInk))
+                            .tint(Night.light(step.isWater, face.ink))
+                        Image(systemName: step.symbol).font(.system(size: 14, weight: .medium)).foregroundStyle(Night.ink(step.isWater, face.ink))
                     }
                     .frame(width: 36, height: 36)
                     .accessibilityElement(children: .ignore)
@@ -129,7 +129,7 @@ struct IslandSteps: View {
                     case .filling(let start, let end):
                         ProgressView(timerInterval: start...end, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
                             .progressViewStyle(.linear)
-                            .tint(Night.light(false, face.isInk))
+                            .tint(Night.light(false, face.ink))
                     }
                 }
             }
@@ -137,7 +137,7 @@ struct IslandSteps: View {
         }
     }
 
-    private func bar(_ part: Double) -> some View { ProgressView(value: min(1, max(0, part))).progressViewStyle(.linear).tint(Night.light(false, face.isInk)) }
+    private func bar(_ part: Double) -> some View { ProgressView(value: min(1, max(0, part))).progressViewStyle(.linear).tint(Night.light(false, face.ink)) }
 }
 
 struct IslandButtons: View {
@@ -197,11 +197,11 @@ struct IslandRing: View {
     var body: some View {
         switch face.clock {
         case .down(let start, let end):
-            ProgressView(timerInterval: start...end, countsDown: true) { EmptyView() } currentValueLabel: { Image(systemName: face.symbol).font(.system(size: 9, weight: .bold)).foregroundStyle(Night.ink(face.isWater, face.isInk)) }
+            ProgressView(timerInterval: start...end, countsDown: true) { EmptyView() } currentValueLabel: { Image(systemName: face.symbol).font(.system(size: 9, weight: .bold)).foregroundStyle(Night.ink(face.isWater, face.ink)) }
                 .progressViewStyle(.circular)
-                .tint(Night.light(face.isWater, face.isInk))
-        case .part(_, let count): Text("\(count)").font(.system(size: 14, weight: .semibold)).monospacedDigit().foregroundStyle(Night.ink(false, face.isInk))
-        case .up, .still, .none: Image(systemName: face.symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(Night.ink(face.isWater, face.isInk))
+                .tint(Night.light(face.isWater, face.ink))
+        case .part(_, let count): Text("\(count)").font(.system(size: 14, weight: .semibold)).monospacedDigit().foregroundStyle(Night.ink(false, face.ink))
+        case .up, .still, .none: Image(systemName: face.symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(Night.ink(face.isWater, face.ink))
         }
     }
 }
