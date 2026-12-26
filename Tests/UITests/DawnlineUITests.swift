@@ -1548,8 +1548,11 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["Icon: clothes"].tap()
         app.descendants(matching: .any)["nameField"].firstMatch.typeText(" and walk the dog")
         XCTAssertTrue(app.buttons["Icon: clothes"].isSelected, "a chosen icon must stay")
-        app.swipeUp()
-        app.buttons["allIcons"].tap()
+        // Only as far as needed: a swipe can also go past it.
+        let all = app.buttons["allIcons"].firstMatch
+        reach(all)
+        all.tap()
+        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 5))
         shot("26 icon library")
         let search = app.searchFields.firstMatch
         search.tap()
