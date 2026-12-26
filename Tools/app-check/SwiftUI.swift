@@ -496,7 +496,7 @@ extension View { public func progressViewStyle(_ s: ProgressViewStyleKind) -> so
     public var bounds: CGRect { .zero }; public var layer: CALayer { CALayer() }; public var traitCollection: UITraitCollection { UITraitCollection() }
     public func addSubview(_ v: UIView) {}; public func removeFromSuperview() {}; public func snapshotView(afterScreenUpdates: Bool) -> UIView? { nil }
 }
-@MainActor public class UIWindow: UIView {}
+@MainActor public class UIWindow: UIView { @discardableResult public func endEditing(_ force: Bool) -> Bool { true };}
 @MainActor public class UIScene: @MainActor Hashable { public static func == (a: UIScene, b: UIScene) -> Bool { a === b }; public func hash(into h: inout Hasher) {} }
 @MainActor public class UIWindowScene: UIScene { public var keyWindow: UIWindow? { nil } }
 extension UIApplication { public var connectedScenes: [UIScene] { [] } }
