@@ -81,12 +81,12 @@ private func at(_ hour: Int, _ minute: Int = 0, day: Int = 28) -> Date { calenda
             data.morning.lastStart = start
             data.run = RoutineRun(tasks: tasks, now: start)
             data.run?.markDone(tasks[0].id, at: start + 30)
-            #expect(data.isEveningRun(endedAt: start + 30, calendar: calendar) == (DayPart(at: start, calendar: calendar) == .evening))
             data.closeRun(at: start + 60, calendar: calendar)
             return data.routineResult(on: start + 60, calendar: calendar)
         }
         #expect(result(startedAt: at(7))?.wasEvening == false)
         #expect(result(startedAt: at(21, 30))?.wasEvening == true)
+        #expect(result(startedAt: at(5))?.wasEvening == false, "dark, but the day is about to begin")
         // One from before this was kept.
         let old = try JSONDecoder().decode(RoutineResult.self, from: Data("{\"day\":\"2026-12-28\",\"profile\":\"\(RoutineProfile.mainID.uuidString)\",\"finished\":2,\"total\":2}".utf8))
         #expect(old.wasEvening == nil && old.isComplete)

@@ -27,6 +27,19 @@ Get moving in the morning without having to decide what comes next.
 **Water** is a kind of routine task: bottle size, daily goal, and a drop to tap for each bottle.
 Bottles can also be added outside the routine, from the start screen.
 
+**Dynamic Island and Lock Screen**
+
+- One Live Activity, one thing at a time: the routine first, then a tracked time, then the quick task that ends first. The number of open tasks only when nothing runs, and only for those who switched it on.
+- There is no server, so nobody can change it while the app sleeps. Everything that follows by the clock is in it from the start (`Island`), and iOS counts. Fresh, it shows the current task with a big clock. Once that time is up and the app could not say what came then, it shows a ring for each task instead: each one waits and fills when it is its turn. That is right at any moment, however long nobody touches the iPhone. Never show a name as "now" there that could be wrong.
+- `IslandFace` decides about words, clock and buttons for all sizes, and is tested. `Widgets` only draws. The card on the Lock Screen may be 160 points high, more is cut off.
+- A button runs `IslandPress` inside of the app, without opening it. "Done" and "Start now" know the task they were drawn for, so a late tap never finishes the next one. "Pause" counts for what goes on when it arrives.
+- From the tap on, the words and the clock are dimmed until the card has changed. While the iPhone is locked, iOS runs a button only once it has recognized the person.
+- For every tap iOS first starts a helper of its own (`BackgroundShortcutRunner`). An iPhone does that at once. On a GitHub Mac it took 27 to 94 seconds, and the app answered within about a second after it. So a slow answer there says nothing about the app, and the tests wait for minutes.
+- After every change iOS draws the whole card anew, and it stops the card's process when that takes longer than about 11 seconds (`ChronodWidgetExtensionWatchdog`). Keep the card light.
+- iOS lets an app start one only while it is open. Changing and ending works at any time. Wiped off the Lock Screen, it stays away until something new begins.
+- A finished routine leaves the island at once and stays on the Lock Screen for 5 minutes as "Routine complete".
+- The colours are those of the app at night, on every wallpaper. The island itself is always black.
+
 **Track my time**
 
 - It answers one question: how long does this really take me? So it is its own thing, apart from the running routine, and one task at a time.
@@ -182,7 +195,7 @@ The look that is Dawnline's own: what lies ahead is night, what is done is dayli
 - At the start night falls over the page. From then on the line climbs with the time, from above the buttons to below the top. Long tasks take more of the way than short ones, and each gets at least the room for its own mark (`Core/DawnLine.swift`).
 - Words are there twice, once in the colours of each side, and the line cuts between them. So everything can be read wherever the light is. In front of the sun they are dark.
 - The sun crosses the line from left to right while a task goes on. Done sends it into the tick of its task, and the next sun comes up only then. A task that is skipped or runs out of time lets it set. During a cooldown the line rests, and the sky gets brighter where the next sun will be.
-- After the last task the line sweeps over the whole page. The page stays day until the evening.
+- After the last task the line sweeps over the whole page. The page stays day until it gets dark outside.
 - A routine started in the evening does the opposite: a bright sky ahead, night below, and dark at the end.
 - Everything that moves is worked out in `Core/DawnMotion.swift` from the clock, as plain values. A test plays a whole routine picture by picture and fails when anything jumps.
 - For minutes at a time only the stars move. The rest is drawn again when it has moved by a pixel, so an hour of routine does not cost much battery.
@@ -200,7 +213,7 @@ The look that is Dawnline's own: what lies ahead is night, what is done is dayli
 
 **Limits**
 - Very large text keeps the classic look, because those pages have to scroll. With Reduce Motion the line stands where it belongs and nothing flies.
-- On a dark iPhone the day is softer, and once everything is done the sky is deep blue at the top, on both pages, so that the clock can be read on it. On the to-do page it becomes warm lamplight from five in the evening, so that nothing glares in a dark room.
+- On a dark iPhone the day is softer, and once everything is done the sky is deep blue at the top, on both pages, so that the clock can be read on it. All four tabs show the sky of the hour (`HourSky`), by the real sun and not by the setting of the iPhone: light while it is up, dark once it has set, exactly at sunset. What is done lies in the light by day and in warm lamplight at night. On a dark iPhone the day is a little softer.
 - Settings can switch to the classic look.
 
 ## Glass

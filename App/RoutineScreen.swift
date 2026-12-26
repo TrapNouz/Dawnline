@@ -11,8 +11,8 @@ struct RoutineScreen: View {
     @State private var below: RoutineRun?
 
     private var going: RoutineRun? { model.isRunning ? model.run : nil }
-    /// A day that is done, on a dark iPhone: a little softer.
-    private var isVeiled: Bool { scheme == .dark && model.usesDawn(typeSize) && model.routineScheme == .light }
+    /// By day on a dark iPhone: a little softer.
+    private var isVeiled: Bool { scheme == .dark && model.usesDawn(typeSize) && !model.isDark }
 
     /// One page all along. Only what is on it changes, so the sky stays and the sun can glide.
     /// With the dawn look, the running routine lies over it: night falls on this page, and lets it go again.
@@ -20,12 +20,12 @@ struct RoutineScreen: View {
         let isDawn = model.usesDawn(typeSize), isCovered = isDawn && model.isRunning
         ZStack {
             page(model.run, going: isDawn ? nil : going, isCovered: isCovered)
-                .environment(\.colorScheme, isDawn ? model.routineScheme ?? scheme : scheme)
+                .environment(\.colorScheme, isDawn ? model.outside : scheme)
                 .accessibilityHidden(isCovered)
                 .allowsHitTesting(!isCovered)
             if isDawn {
                 if isVeiled { DawnColors.veil.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
-                DawnRunPage(run: going, isDone: model.isLastDone, isEvening: model.isEveningRun)
+                DawnRunPage(run: going, isDone: model.isLastDone, isEvening: model.isEveningRun, isLamp: model.isLampRun(scheme))
             }
         }
         .background { if isDawn { DrawingWarmUp() } }

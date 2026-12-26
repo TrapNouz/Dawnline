@@ -765,6 +765,46 @@ final class DawnlineUITests: XCTestCase {
         shot("K5 all of it is day")
     }
 
+    /// Once the sun is gone nothing glares on a dark iPhone, not even a routine that began by day.
+    func testNothingGlaresAtNight() {
+        launch("-dark", "-todo", "-few", "-hour", "22")
+        XCTAssertTrue(done("Return the parcel").waitForExistence(timeout: 10))
+        done("Return the parcel").tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("N2 to-do at night")
+        for title in ["Call the dentist", "Buy flowers"] {
+            done(title).tap()
+            XCTAssertTrue(undone(title).waitForExistence(timeout: 5))
+        }
+        shows("Enjoy your evening.")
+        shot("N3 all done at night")
+        launch("-dark", "-running", "-sinceNoon", "-hour", "22")
+        isInReach("done")
+        shot("N4 began by day")
+        launch("-dark", "-running", "-hour", "5")
+        isInReach("done")
+        shot("N5 before sunrise")
+        launch("-dark", "-short", "-sinceNoon", "-running", "-hour", "22")
+        for _ in 0..<3 where app.buttons["Skip"].waitForExistence(timeout: 5) { app.buttons["Skip"].tap() }
+        Thread.sleep(forTimeInterval: 3)
+        shot("N6 over at night")
+    }
+
+    /// Every tab shows the same sky at the same hour: day while the sun is up, night once it has set. The iPhone itself can be light or dark.
+    func testEveryTabGoesWithTheSun() {
+        for (hour, look) in [("6", "-dark"), ("13", "-dark"), ("18", "-dark"), ("22", "-dark"), ("13", "-light"), ("22", "-light")] {
+            launch("-few", "-hour", hour, look, "-corners", "round")
+            XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+            shot("S\(hour) \(look) 1")
+            for (index, tab) in ["To-do", "Quick", "Journey"].enumerated() {
+                app.buttons[tab].tap()
+                XCTAssertTrue(app.buttons[["sectionMenu", "quickHistory", "xp"][index]].waitForExistence(timeout: 5) || tab == "Journey")
+                Thread.sleep(forTimeInterval: 1)
+                shot("S\(hour) \(look) \(index + 2)")
+            }
+        }
+    }
+
     /// In the evening it is the other way round: the light goes out.
     func testTheEveningGetsDark() {
         launch("-running", "-hour", "21")
@@ -2504,6 +2544,126 @@ final class DawnlineUITests: XCTestCase {
         shot("77 folders hidden")
     }
 
+    // MARK: Dynamic Island and Lock Screen
+
+    private var board: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.springboard") }
+
+    /// All of the screen, with what iOS shows on top of the app.
+    private func screen(_ name: String) {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
+    private func openIsland() {
+        board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.2)
+        Thread.sleep(forTimeInterval: 1.2)
+    }
+
+    /// Off, and on again: then the Lock Screen is there.
+    private func lock() {
+        let button = NSSelectorFromString("pressLockButton")
+        XCUIDevice.shared.perform(button)
+        Thread.sleep(forTimeInterval: 2)
+        XCUIDevice.shared.perform(button)
+        Thread.sleep(forTimeInterval: 2)
+    }
+
+    /// iOS asks once, under the first card. It needs a while to draw that one.
+    private func allowIsland() {
+        let allow = board.buttons["Allow"].firstMatch
+        if allow.waitForExistence(timeout: 60) { allow.tap() }
+        Thread.sleep(forTimeInterval: 2)
+    }
+
+    /// Someone leaves the app in the middle of the routine, and goes on without opening it.
+    func testTheRoutineInTheDynamicIsland() {
+        // For every tap iOS starts a helper of its own first. An iPhone does that at once, a Mac in up to a minute and a half. The app answers right after it.
+        let patience = 150.0
+        launch("-island", "-running", "-patient", "-dark")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 15))
+        XCUIDevice.shared.press(.home)
+        lock()
+        allowIsland()
+        let pause = board.buttons["Pause"].firstMatch, goOn = board.buttons["Go on"].firstMatch, done = board.buttons["Done"].firstMatch
+        XCTAssertTrue(pause.waitForExistence(timeout: 30))
+        screen("X1 locked")
+        pause.tap()
+        let isPaused = goOn.waitForExistence(timeout: patience)
+        screen("X2 paused")
+        if !isPaused {
+            // Did the app never hear of it, or did the card not follow?
+            app.activate()
+            Thread.sleep(forTimeInterval: 3)
+            shot("X2b in the app")
+        }
+        XCTAssertTrue(isPaused, "paused without opening the app")
+        goOn.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: patience))
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 4)
+        screen("X3 beside the camera")
+        openIsland()
+        XCTAssertTrue(done.waitForExistence(timeout: 15))
+        screen("X4 opened")
+        done.tap()
+        // It closes by itself after a while.
+        let next = board.buttons["Start now"].firstMatch
+        for _ in 0..<3 where !next.waitForExistence(timeout: patience / 3) { openIsland() }
+        XCTAssertTrue(next.waitForExistence(timeout: 15), "the cooldown has begun")
+        screen("X5 cooldown")
+        app.activate()
+        shows("Cooldown")
+    }
+
+    /// What else can be there: a quick task, the time someone takes, and what is left today. That one only for those who switch it on.
+    func testOtherThingsInTheIsland() {
+        func leave(until text: String, _ name: String) {
+            XCUIDevice.shared.press(.home)
+            lock()
+            allowIsland()
+            XCTAssertTrue(board.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.waitForExistence(timeout: 60), "\(text) is not on the Lock Screen")
+            screen(name)
+        }
+        launch("-island", "-quickPage", "-dark", "-corners", "round")
+        XCTAssertTrue(app.buttons["quick 15"].waitForExistence(timeout: 15))
+        app.buttons["quick 15"].tap()
+        XCTAssertTrue(quick("15 min timer").waitForExistence(timeout: 5))
+        leave(until: "15 min timer", "X6 quick task")
+        launch("-island", "-tracking", "-dark", "-corners", "round")
+        XCTAssertTrue(app.buttons["finishTrack"].waitForExistence(timeout: 15))
+        leave(until: "in your routine", "X7 taking the time")
+        launch("-island", "-dark", "-corners", "round")
+        openSettings("Dynamic Island")
+        XCTAssertEqual(toggle("liveTimers").value as? String, "1")
+        XCTAssertEqual(toggle("liveLeft").value as? String, "0", "off until someone wants it")
+        turnOn("liveLeft")
+        shot("X8 its settings")
+        app.navigationBars["Dynamic Island"].buttons["Done"].tap()
+        leave(until: "left today", "X9 left today")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 3)
+        screen("X10 left today, beside the camera")
+        openIsland()
+        screen("X11 left today, opened")
+    }
+
+    /// Nobody touches the iPhone and the app sleeps, while one task follows the other.
+    func testTheLockScreenGoesOnWithoutTheApp() {
+        let begin = Date.now
+        launch("-island", "-brief", "-dark")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 15))
+        XCUIDevice.shared.press(.home)
+        lock()
+        allowIsland()
+        for (name, moment) in [("Y1 first task", 0.0), ("Y2 its time is up", 78), ("Y3 second task", 115), ("Y4 third task", 170), ("Y5 all over", 225)] {
+            let left = moment - Date.now.timeIntervalSince(begin)
+            if left > 0 { Thread.sleep(forTimeInterval: left) }
+            screen(name)
+        }
+    }
+
     // MARK: Taking the time of a task
 
     /// Someone chooses a task, does it, and keeps the time it had.
@@ -2742,6 +2902,11 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["quick 5"].waitForExistence(timeout: 5))
     }
 
+    /// "28:42 left, open" in seconds.
+    private func secondsLeft(_ row: XCUIElement) -> Int {
+        (row.value as? String ?? "").prefix { $0 != " " }.split(separator: ":").compactMap { Int($0) }.reduce(0) { $0 * 60 + $1 }
+    }
+
     func testAQuickTaskWithReminders() {
         launch("-quickPage", "-dark")
         let name = app.textFields["quickName"].firstMatch
@@ -2773,6 +2938,7 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(laundry.waitForExistence(timeout: 5))
         // A new name leaves its time alone.
         Thread.sleep(forTimeInterval: 2)
+        let before = secondsLeft(laundry)
         laundry.tap()
         app.buttons["Edit Take out the laundry"].tap()
         typeName(" now")
@@ -2780,6 +2946,8 @@ final class DawnlineUITests: XCTestCase {
         // Wherever the tap put the cursor in the name.
         let renamed = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'quick ' AND label CONTAINS 'now' AND label CONTAINS 'laundry'")).firstMatch
         XCTAssertTrue(renamed.waitForExistence(timeout: 5))
-        XCTAssertTrue((renamed.value as? String ?? "").hasPrefix("29:"), "\(renamed.value ?? "")")
+        // On a slow Mac all of this can take minutes, so only the order counts.
+        let after = secondsLeft(renamed)
+        XCTAssertTrue(after > 0 && after < before, "\(before) seconds were left, and then \(after)")
     }
 }

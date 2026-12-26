@@ -11,13 +11,15 @@ struct DawnlineApp: App {
     init() {
         UNUserNotificationCenter.current().delegate = notifications
         Notifications.addButtons()
+        IslandPress.handle = { await AppModel.shared.press($0, on: $1) }
+        if TestSupport.hasIsland { AppModel.shared.island = IslandKeeper() }
         // Ready before the first editor opens.
         Task.detached(priority: .utility) { IconCatalog.prepare() }
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView().environment(model).preferredColorScheme(TestSupport.colorScheme)
+            RootView().environment(model).preferredColorScheme(model.nightScheme ?? TestSupport.colorScheme)
                 .task {
                     guard let pack = TestSupport.packFile() else { return }
                     if TestSupport.opensPackLater {
@@ -128,11 +130,11 @@ struct RootView: View {
     /// What the page has behind the bar.
     private func barGround(isDawn: Bool) -> Color {
         switch model.page {
-        case .todo where isDawn && model.hasTodos: model.barIsLit ? model.land(scheme).page : DawnColors.nightPage
-        case .quick where isDawn: DawnColors.nightPage
+        case .todo where isDawn && model.hasTodos: model.barIsLit ? model.land(scheme).page : model.skyPage(scheme)
+        case .todo where isDawn, .quick where isDawn: model.skyPage(scheme)
         case .todo, .quick: Palette.page
         // The veil lies only on the page.
-        case .routine where isDawn && scheme == .dark && model.routineScheme == .light: DawnColors.softGround
+        case .routine where isDawn && scheme == .dark && !model.isDark, .journey where isDawn && scheme == .dark && !model.isDark: DawnColors.softGround
         case .routine, .journey: Palette.ground
         }
     }
@@ -140,10 +142,8 @@ struct RootView: View {
     private func barScheme(isDawn: Bool) -> ColorScheme {
         guard isDawn else { return scheme }
         switch model.page {
-        case .routine: return standsOnRun ? (model.isEveningRun ? .dark : .light) : model.routineScheme ?? scheme
-        case .todo: return model.hasTodos ? (model.barIsLit ? model.land(scheme).scheme : .dark) : scheme
-        case .quick: return .dark
-        case .journey: return scheme
+        case .routine: return standsOnRun ? (model.isEveningRun || model.isLampRun(scheme) ? .dark : .light) : model.outside
+        case .todo, .quick, .journey: return model.outside
         }
     }
 
@@ -235,6 +235,8 @@ enum TestSupport {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-uiTest")
     /// Nothing moves by itself, so screenshots can be compared. "-motion" is for filming.
     static let isCalm = isOn && !has("-motion")
+    /// Only the tests that look at the Dynamic Island put something there.
+    static let hasIsland = !isOn || has("-island")
     /// Notifications stay off, except in the test that waits for one.
     static let isSilent = isOn && !has("-notify")
     private static func has(_ flag: String) -> Bool { ProcessInfo.processInfo.arguments.contains(flag) }
