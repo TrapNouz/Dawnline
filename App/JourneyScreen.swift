@@ -53,7 +53,11 @@ struct JourneyScreen: View {
             .background(alignment: .top) {
                 ZStack(alignment: .top) {
                     // Starts anew for every stage, so each one comes flying in. The new sky lies under the old one, which fades away.
-                    CometSky(stage: shown, journey: journey, isCalm: reduceMotion || TestSupport.isCalm, day: isDay ? DawnColors.cometDay(model.sky.phase, isSoft: isSoft) : nil)
+                    Group {
+                        if Appearance.shared.isInk { InkComet(stage: shown, isCalm: reduceMotion || TestSupport.isCalm) } else {
+                            CometSky(stage: shown, journey: journey, isCalm: reduceMotion || TestSupport.isCalm, day: isDay ? DawnColors.cometDay(model.sky.phase, isSoft: isSoft) : nil)
+                        }
+                    }
                         .frame(height: CometScene.height * scale)
                         .id(looks)
                         .zIndex(Double(-looks))
@@ -164,7 +168,7 @@ struct JourneyScreen: View {
                 ForEach(Stage.allCases, id: \.self) { stage in
                     let isReached = stage <= journey.stage
                     Button { look(at: stage) } label: {
-                        StagePicture(stage: stage)
+                        Group { if Appearance.shared.isInk { InkStage(stage: stage) } else { StagePicture(stage: stage) } }
                             .opacity(isReached ? 1 : 0.45)
                             .padding(4)
                             .overlay { Circle().strokeBorder(Palette.line, lineWidth: 2.6).opacity(stage == shown ? 1 : 0) }
@@ -209,6 +213,7 @@ struct JourneyScreen: View {
             Toggle("Crystal on the Routine page", isOn: Binding(get: { !journey.hidesCrystal }, set: { shows in withAnimation(.smooth) { model.change { $0.journey.hidesCrystal = !shows } } }))
                 .foregroundStyle(Palette.ink)
                 .tint(Palette.tick)
+                .linesSwitches()
                 .padding(.horizontal, 18)
                 .frame(minHeight: 56)
                 .onCard()
@@ -343,7 +348,7 @@ struct XPPage: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PlainForm {
                 Section {
                     row(.tasks, "Routine tasks", "2 XP a minute, 10 at most", "sunrise.fill", .orange)
                     row(.routine, "Whole routine", "3 or more tasks, all done", "checkmark", .green)

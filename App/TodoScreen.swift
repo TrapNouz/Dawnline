@@ -64,10 +64,7 @@ struct TodoScreen: View {
 
     private func header(_ today: Date) -> some View {
         HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Today").font(.largeTitle.weight(.bold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
-                Text(today.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.body).foregroundStyle(model.usesDawn(typeSize) && !model.isDark ? Palette.ink.opacity(0.85) : Palette.soft)
-            }
+            PageTitle(title: "Today", note: Text(today.formatted(.dateTime.weekday(.wide).day().month(.wide))), isOnDay: model.usesDawn(typeSize) && !model.isDark)
             .padding(.leading, 16)
             .padding(.top, 12)
             Spacer(minLength: 8)
@@ -351,7 +348,7 @@ struct TodoRow: View {
                                     .accessibilityLabel(item.priority.label)
                             }
                             // As high as it needs. Beside the tag it would be cut off with very large text.
-                            Text(item.title).foregroundStyle(Palette.ink).fixedSize(horizontal: false, vertical: true)
+                            PennedName(name: item.title, isDone: item.isDone).fixedSize(horizontal: false, vertical: true)
                         }
                         .font(.body.weight(.medium))
                         // Side by side, or below each other when that is too long.

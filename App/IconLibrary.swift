@@ -91,7 +91,7 @@ private struct IconButton: View {
 
     var body: some View {
         Button(action: action) {
-            Badge(symbol: symbol, size: 50, scalloped: isChosen, fill: isChosen ? Palette.ink : .clear, ink: isChosen ? Palette.onInk : Palette.quietInk)
+            Badge(symbol: symbol, size: 50, scalloped: isChosen, isChosen: isChosen, fill: isChosen ? Palette.ink : .clear, ink: isChosen ? Palette.onInk : Palette.quietInk)
         }
         .buttonStyle(.press(0.85))
         .accessibilityLabel("Icon: \(IconCatalog.label(symbol))")
@@ -108,7 +108,7 @@ struct IconLibrary: View {
     var body: some View {
         NavigationStack {
             ScrollViewReader { scroller in
-                List {
+                PlainList {
                     if query.trimmingCharacters(in: .whitespaces).isEmpty {
                         ForEach(IconCatalog.categories) { section in
                             Section { rows(section.icons) } header: { Text(section.name).sectionTitle().textCase(nil) }.id(section.name)

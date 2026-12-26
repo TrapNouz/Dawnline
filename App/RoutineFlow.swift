@@ -280,8 +280,11 @@ extension View {
 /// The cooldown after a task. The usual lengths are one tap away, the others are behind the last button.
 struct CooldownChips: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var seconds: Int
     var note: LocalizedStringKey?
+    /// The wheels are open, for a time of one's own.
+    @State private var isExact = false
 
     private static let usual = [0, 10, 30, 60, 120, 300, 600]
     private var isUsual: Bool { Self.usual.contains(seconds) }
@@ -303,6 +306,7 @@ struct CooldownChips: View {
                     }
                 }
             }
+            if isExact { TimeWheels(length: Binding(get: { seconds }, set: { seconds = $0 }), longest: 3600).transition(.settle(reduceMotion)) }
             if let note { Text(note).font(.footnote).foregroundStyle(Palette.soft).padding(.horizontal, 4) }
         }
         .padding(14)
@@ -313,7 +317,7 @@ struct CooldownChips: View {
 
     private func chip(_ length: Int) -> some View {
         let on = length == seconds, text = length == 0 ? "Off" : RunSettings.text(length)
-        return Button { seconds = length } label: { face(text, on: on) }
+        return Button { (seconds, isExact) = (length, false) } label: { face(text, on: on) }
             .buttonStyle(.press(0.94))
             .accessibilityLabel(length == 0 ? "No cooldown" : "\(text) cooldown")
             .accessibilityAddTraits(on ? .isSelected : [])
@@ -322,6 +326,7 @@ struct CooldownChips: View {
 
     private var others: some View {
         Menu {
+            Button("Custom time", systemImage: "clock") { withAnimation(.smooth(duration: 0.35)) { isExact = true } }
             Picker("Cooldown after it", selection: $seconds) {
                 ForEach(RunSettings.choices(with: seconds).filter { !Self.usual.contains($0) }, id: \.self) { Text(RunSettings.text($0)).tag($0) }
             }
@@ -341,17 +346,21 @@ struct LengthFace: View {
     @Environment(\.corners) private var corners
     let text: String
     let on: Bool
+    var symbol: String?
 
     var body: some View {
-        Text(text)
-            .font(.subheadline.weight(.semibold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .foregroundStyle(on ? Palette.onInk : Palette.ink)
-            .padding(.horizontal, 6)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(on ? Palette.ink : Palette.quiet, in: CornerShape(corners.button(height: 44)))
-            .contentShape(.rect)
+        HStack(spacing: 6) {
+            if let symbol { Image(systemName: symbol).accessibilityHidden(true) }
+            Text(text)
+        }
+        .font(.subheadline.weight(.semibold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .foregroundStyle(on ? Palette.onInk : Palette.ink)
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .background(on ? Palette.ink : Palette.quiet, in: CornerShape(corners.button(height: 44)))
+        .contentShape(.rect)
     }
 }
 

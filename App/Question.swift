@@ -114,7 +114,8 @@ struct QuestionLayer: View {
         .fixedSize(horizontal: false, vertical: true)
         .padding(16)
         .frame(maxWidth: .infinity)
-        .background(Color(uiColor: UIColor(hex: isDark ? 0x272B45 : 0xFFFFFF)), in: shape)
+        .background(Appearance.shared.isInk ? Palette.sheet : Color(uiColor: UIColor(hex: isDark ? 0x272B45 : 0xFFFFFF)), in: shape)
+        .overlay { shape.strokeBorder(Palette.ink.opacity(Appearance.shared.isInk ? 0.3 : 0), lineWidth: 1).allowsHitTesting(false) }
         .overlay { shape.stroke(Color.white.opacity(isDark ? 0.1 : 0), lineWidth: 1).allowsHitTesting(false) }
         .shadow(color: .black.opacity(isDark ? 0.5 : 0.2), radius: 24, y: 10)
         .environment(\.colorScheme, question.scheme)

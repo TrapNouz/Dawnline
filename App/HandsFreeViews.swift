@@ -47,6 +47,7 @@ struct HandsFreeRow: View {
                 }
             }
             .tint(Palette.tick)
+            .linesSwitches()
             .accessibilityIdentifier("handsFree")
             if isDeaf {
                 Button("Turn it on in Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }

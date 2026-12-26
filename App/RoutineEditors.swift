@@ -21,6 +21,10 @@ struct TaskEditor: View {
     @State private var cooldown: Int?
     @State private var profile: UUID
     @State private var confirmsDelete = false
+    /// Since when its time is being taken right here.
+    @State private var since: Date?
+    /// One time at a time, and none in the middle of a routine.
+    private var canTrack: Bool { since != nil || !model.isRunning && model.data.track == nil }
 
     /// `profile` is where a new task goes.
     init(task: RoutineTask?, profile: UUID = RoutineProfile.mainID) {
@@ -88,6 +92,8 @@ struct TaskEditor: View {
             followName()
         }
         .onChange(of: name) { followName() }
+        // A page pulled down by accident would take the running time with it.
+        .interactiveDismissDisabled(since != nil)
     }
 
     private func followName() { icon.update(name: name, fallback: isWater ? "drop.fill" : Self.fallback) }
@@ -99,7 +105,7 @@ struct TaskEditor: View {
                     StepRow(title: "Bottle size", value: "\(bottleML) ml", amount: $bottleML, range: 100...1500, step: 50).tile(0, of: 3).transition(.settle(reduceMotion))
                     StepRow(title: "Daily goal", value: goal == 1 ? "1 bottle" : "\(goal) bottles", amount: $goal, range: 1...12).tile(1, of: 3).transition(.settle(reduceMotion))
                 }
-                LengthRow(length: $length).tile(isWater ? 2 : 0, of: isWater ? 3 : sign == nil ? 1 : 2)
+                LengthRow(length: $length, since: canTrack ? $since : nil).tile(isWater ? 2 : 0, of: isWater ? 3 : sign == nil ? 1 : 2)
                 if let sign { HandsFreeRow(sign: sign, isOn: $isHandsFree).tile(1, of: 2).transition(.settle(reduceMotion)) }
             }
             .animation(.smooth(duration: 0.35), value: sign)
@@ -154,6 +160,8 @@ struct TaskEditor: View {
         task.cooldown = cooldown ?? (known == nil ? model.data.cooldownForNewTask(in: profile) : known?.cooldown)
         task.isHandsFree = isHandsFree && sign != nil
         model.saveTask(task)
+        // It is still being done. The clock goes on in the routine, and asks there at the end.
+        if let since { model.startTrack(of: task.id, since: since) }
         dismiss()
     }
 }
@@ -174,6 +182,7 @@ private struct EditorPage: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .linesSwitches()
             .scrollDismissesKeyboard(.interactively)
             .background {
                 Palette.page

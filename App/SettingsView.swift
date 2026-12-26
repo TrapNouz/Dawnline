@@ -8,7 +8,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PlainForm {
                 NotificationsOff()
                 Section {
                     row("Start time", "When you begin", "bell.fill", .orange, value: Text(model.data.morning.reminds ? model.timeText(startMinutes) : "Off")) { StartTimePage() }
@@ -16,7 +16,7 @@ struct SettingsView: View {
                     row("Bin", "Deleted to-dos and lists", "trash.fill", .green, value: model.data.bin.isEmpty ? Text("Empty") : Text("\(model.data.bin.count)")) { BinPage().closesSettings() }
                 }
                 Section("Customize") {
-                    row("Light and glass", "The look of the app", "sun.horizon.fill", .violet, value: Text(model.data.look.title)) { LookPage().closesSettings() }
+                    row("Theme", "Look and motion", "circle.lefthalf.filled", .violet, value: Text(model.data.look.title)) { ThemePage().closesSettings() }
                     row("Corners", "Cards and buttons", "rectangle.grid.1x2.fill", .pink, value: Text(model.data.corners.title)) { CornerPage().closesSettings() }
                     row("Editing tasks", "Cards or one page", "rectangle.stack.fill", .orange, value: Text(model.data.editStyle.title)) { EditStylePage().closesSettings() }
                     row("App icon", "On your Home Screen", "app.fill", .blue, value: Text((AppIcon.current ?? .dawn).title)) { AppIconPage().closesSettings() }
@@ -27,6 +27,8 @@ struct SettingsView: View {
                     row("About", "Version and privacy", "info", .gray) { AboutPage() }
                 }
             }
+            // All of it fits on a normal iPhone without scrolling.
+            .listSectionSpacing(18)
             .animation(.smooth, value: model.notificationsBlocked)
             .settingsPage("Settings")
         }
@@ -113,7 +115,7 @@ struct StartTimePage: View {
     }
 
     var body: some View {
-        Form {
+        PlainForm {
             Section {
                 Toggle("Start time", isOn: reminds.animation(.smooth)).accessibilityIdentifier("startTime")
                 if model.data.morning.reminds {
@@ -152,7 +154,7 @@ private struct RoutineSettings: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Form {
+        PlainForm {
             Section {
                 CooldownPicker()
                 Toggle("Remind me when paused", isOn: model.setting(\.running.remindsWhenPaused)).accessibilityIdentifier("remindsWhenPaused")
@@ -185,7 +187,7 @@ private struct LivePage: View {
     @State private var isBlocked = false
 
     var body: some View {
-        Form {
+        PlainForm {
             if isBlocked {
                 Section {
                     Button("Turn on Live Activities") {
@@ -216,7 +218,7 @@ private struct ConnectionsPage: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Form {
+        PlainForm {
             Section {
                 NavigationLink { CalendarPage().closesSettings() } label: {
                     LabeledContent("Calendar", value: model.eventsBlocked ? "Needs attention" : model.data.events.isOn || model.data.events.addsTasks ? "On" : "Off")
@@ -236,7 +238,7 @@ private struct ConnectionsPage: View {
 private struct AboutPage: View {
 
     var body: some View {
-        Form {
+        PlainForm {
             Section {
                 LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
             } footer: {
@@ -257,7 +259,7 @@ struct ShortcutGuide: View {
     }
 
     var body: some View {
-        Form {
+        PlainForm {
             Section {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in GuideStep(number: index + 1, text: step) }
             } footer: {

@@ -64,14 +64,14 @@ jobs:
         with:
           name: icons
           path: Icons
-  # The screen tests take most of an hour on one Mac, so three share them. If one Mac fails, only its part has to run again.
+  # The screen tests take most of an hour on one Mac, so four share them. If one Mac fails, only its part has to run again.
   tests:
     if: ${{ !inputs.icons_only && !inputs.app_only }}
     name: tests ${{ matrix.part }}
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.only && '[1]' || '[1, 2, 3]') }}
+        part: ${{ fromJSON(inputs.only && '[1]' || '[1, 2, 3, 4]') }}
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
@@ -89,10 +89,10 @@ jobs:
           PART: ${{ matrix.part }}
         run: |
           if [ -z "$ONLY" ]; then
-            # Every third screen test, by name. The first Mac runs the app tests too.
+            # Every fourth screen test, by name. The first Mac runs the app tests too.
             ALL=$(sed -nE 's/^    func (test[A-Za-z0-9]+)\(\).*/\1/p' Tests/UITests/DawnlineUITests.swift | LC_ALL=C sort)
             [ "$(echo "$ALL" | wc -l)" -eq "$(cat Tests/UITests/*.swift | grep -c 'func test')" ] || { echo "Not every screen test was found"; exit 1; }
-            ONLY=$(echo "$ALL" | awk -v part="$PART" 'NR % 3 == part % 3')
+            ONLY=$(echo "$ALL" | awk -v part="$PART" 'NR % 4 == part % 4')
             [ "$PART" != 1 ] || ONLY="DawnlineTests $ONLY"
           fi
           for name in $ONLY; do
