@@ -64,7 +64,7 @@ jobs:
         with:
           name: icons
           path: Icons
-  # The screen tests take most of an hour on one Mac, so three share them. If one Mac fails, only its part has to run again.
+  # The screen tests take most of an hour on one Mac, so four share them. If one Mac fails, only its part has to run again.
   tests:
     if: ${{ !inputs.icons_only && !inputs.app_only }}
     name: tests ${{ matrix.part }}
