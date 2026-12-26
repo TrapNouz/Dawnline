@@ -108,7 +108,7 @@ struct IconLibrary: View {
     var body: some View {
         NavigationStack {
             ScrollViewReader { scroller in
-                List {
+                PlainList {
                     if query.trimmingCharacters(in: .whitespaces).isEmpty {
                         ForEach(IconCatalog.categories) { section in
                             Section { rows(section.icons) } header: { Text(section.name).sectionTitle().textCase(nil) }.id(section.name)

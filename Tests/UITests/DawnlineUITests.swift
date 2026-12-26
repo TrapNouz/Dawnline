@@ -833,7 +833,7 @@ final class DawnlineUITests: XCTestCase {
     /// The slider for the glass, and what it does to the bar and the round buttons on every kind of page.
     func testChoosingTheGlass() {
         launch()
-        openSettings("Light and glass")
+        openSettings("Theme")
         let slider = app.sliders["glass"].firstMatch
         XCTAssertTrue(slider.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["glass 0.0"].isSelected, "at first it follows the iPhone")
@@ -846,7 +846,7 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["glass -1.0"].tap()
         XCTAssertTrue(app.buttons["glass -1.0"].isSelected)
         shot("N2 glass clear")
-        app.navigationBars["Light and glass"].buttons["Done"].tap()
+        app.navigationBars["Theme"].buttons["Done"].tap()
         XCTAssertTrue(app.buttons["To-do"].waitForExistence(timeout: 5))
         shot("N3 clear start page")
         for (name, flags) in [("start", []), ("to-do", ["-todo"]), ("dark phone", ["-dark"])] as [(String, [String])] {
@@ -864,13 +864,13 @@ final class DawnlineUITests: XCTestCase {
     func testChoosingTheLook() {
         launch("-todo")
         app.buttons["Routine"].tap()
-        openSettings("Light and glass")
+        openSettings("Theme")
         XCTAssertTrue(app.buttons["look dawn"].isSelected)
         shot("K11 light")
         app.buttons["look classic"].tap()
         XCTAssertTrue(app.buttons["look classic"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["look classic"].isSelected)
-        app.navigationBars["Light and glass"].buttons["Done"].tap()
+        app.navigationBars["Theme"].buttons["Done"].tap()
         app.buttons["To-do"].tap()
         let list = list("Groceries")
         done("Return the parcel").tap()
@@ -882,6 +882,140 @@ final class DawnlineUITests: XCTestCase {
         app.buttons["start"].tap()
         XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
         shot("K13 classic running")
+    }
+
+    /// Every page in black and white.
+    func testInk() {
+        launch("-ink", "-dark", "-corners", "round")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        shot("I1 start")
+        app.buttons["To-do"].tap()
+        XCTAssertTrue(app.buttons["sectionMenu"].waitForExistence(timeout: 5))
+        shot("I2 to-do")
+        app.buttons["Journey"].tap()
+        Thread.sleep(forTimeInterval: 1)
+        shot("I3 journey")
+        app.buttons["Routine"].tap()
+        openSettings("Theme")
+        XCTAssertTrue(app.buttons["look ink"].isSelected)
+        XCTAssertFalse(app.sliders["glass"].exists, "the lines have no glass")
+        shot("I4 theme")
+        app.buttons["tone gold"].tap()
+        XCTAssertTrue(app.buttons["tone gold"].isSelected)
+        shot("I4b theme in gold")
+        launch("-ink", "-dark", "-quickPage", "-timers", "-corners", "round")
+        XCTAssertTrue(quick("Call Mia back").waitForExistence(timeout: 10))
+        shot("I5 quick")
+        launch("-ink", "-dark", "-running", "-corners", "round")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 10))
+        shot("I6 a task")
+        app.buttons["done"].tap()
+        XCTAssertTrue(app.buttons["startNext"].waitForExistence(timeout: 5))
+        shot("I7 cooldown")
+        app.buttons["startNext"].tap()
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 5))
+        shot("I8 the next one")
+        launch("-ink", "-running", "-corners", "round")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 10))
+        shot("I9 in the light")
+        launch("-ink", "-running", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 10))
+        shot("I10 large text")
+        // The same in gold.
+        launch("-gold", "-corners", "round")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        shot("G1 start")
+        app.buttons["To-do"].tap()
+        XCTAssertTrue(app.buttons["sectionMenu"].waitForExistence(timeout: 5))
+        shot("G2 to-do")
+        launch("-gold", "-quickPage", "-timers", "-corners", "round")
+        XCTAssertTrue(quick("Call Mia back").waitForExistence(timeout: 10))
+        shot("G3 quick")
+        launch("-gold", "-running", "-corners", "round")
+        XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 10))
+        shot("G4 a task")
+        app.buttons["Journey"].tap()
+        Thread.sleep(forTimeInterval: 1)
+        shot("G5 journey")
+    }
+
+    /// A new task gets a time down to the second, or the time it takes right now.
+    func testATimeOfOnesOwn() {
+        launch("-dark", "-corners", "round")
+        app.buttons["Add a task"].firstMatch.tap()
+        let name = app.textFields["nameField"].exists ? app.textFields["nameField"] : app.textViews["nameField"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Make tea\n")
+        app.buttons["customTime"].tap()
+        XCTAssertTrue(app.pickerWheels.element(boundBy: 1).waitForExistence(timeout: 5))
+        app.pickerWheels.element(boundBy: 0).adjust(toPickerWheelValue: "5 min")
+        app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "31 sec")
+        let length = app.descendants(matching: .any)["Time to finish"].firstMatch
+        XCTAssertEqual(length.value as? String, "5 min 31 sec")
+        shot("T1 custom time")
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.staticTexts["5 min 31 sec"].firstMatch.waitForExistence(timeout: 5) || app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "5 min 31 sec")).firstMatch.exists)
+        // The time it takes, right while it is made.
+        app.buttons["Add a task"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["trackNow"].waitForExistence(timeout: 5))
+        app.buttons["trackNow"].tap()
+        XCTAssertTrue(app.buttons["finishTrack"].waitForExistence(timeout: 5))
+        shot("T2 the time runs")
+        Thread.sleep(forTimeInterval: 7)
+        app.buttons["finishTrack"].tap()
+        XCTAssertTrue(app.buttons["trackNow"].waitForExistence(timeout: 5))
+        XCTAssertNotEqual(length.value as? String, "10 min")
+        shot("T3 it took that long")
+        // Saved while it runs, it goes on in the routine.
+        app.buttons["trackNow"].tap()
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Fold the laundry\n")
+        app.buttons["save"].tap()
+        XCTAssertTrue(app.buttons["trackRow"].waitForExistence(timeout: 5))
+        shot("T4 it goes on in the routine")
+    }
+
+    /// Original by day, Lines once the sun has set.
+    func testLinesAtNight() {
+        launch("-atNight", "-hour", "13", "-corners", "round")
+        openSettings("Theme")
+        XCTAssertTrue(app.buttons["look dawn"].isSelected)
+        XCTAssertEqual(app.switches["linesAtNight"].firstMatch.value as? String, "1")
+        XCTAssertTrue(app.sliders["glass"].exists, "by day it is Original, with its glass")
+        shot("I11 lines at night, by day")
+        launch("-atNight", "-hour", "22", "-corners", "round")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        shot("I12 the same at night")
+        openSettings("Theme")
+        XCTAssertFalse(app.sliders["glass"].exists)
+        shot("I13 its page at night")
+    }
+
+    /// Filmed: the button that turns into a line, the ink that rises, Done, the cooldown, the hopping dot, and the drop when another theme is chosen.
+    func testMotionOfInk() {
+        launch("-ink", "-dark", "-corners", "round", "-short", "-motion")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.5)
+        app.buttons["start"].tap()
+        Thread.sleep(forTimeInterval: 7)
+        app.buttons["done"].tap()
+        // The cooldown has only four seconds, and the next task starts by itself.
+        Thread.sleep(forTimeInterval: 9)
+        for tab in ["To-do", "Quick", "Journey", "Routine"] {
+            app.buttons[tab].tap()
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        launch("-dark", "-corners", "round", "-motion")
+        openSettings("Theme")
+        Thread.sleep(forTimeInterval: 3)
+        app.buttons["look ink"].tap()
+        Thread.sleep(forTimeInterval: 2.5)
+        app.buttons["tone gold"].tap()
+        Thread.sleep(forTimeInterval: 2.5)
+        app.buttons["look dawn"].tap()
+        Thread.sleep(forTimeInterval: 2.5)
     }
 
     /// The sun jumps into the tick of its task, a new one comes up for the next, and the last one lands in the badge.
@@ -990,7 +1124,7 @@ final class DawnlineUITests: XCTestCase {
 
     func testMotionOfTheLook() {
         launch("-motion")
-        openSettings("Light and glass")
+        openSettings("Theme")
         Thread.sleep(forTimeInterval: 3)
         app.buttons["look classic"].tap()
         Thread.sleep(forTimeInterval: 2.5)

@@ -185,7 +185,7 @@ struct ObsidianPage: View {
     @State private var isDisconnecting = false
 
     var body: some View {
-        Form {
+        PlainForm {
             if let link = model.data.vault { connected(link) } else { start }
         }
         .animation(.smooth, value: model.data.vault?.id)

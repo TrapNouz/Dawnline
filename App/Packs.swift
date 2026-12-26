@@ -73,7 +73,7 @@ struct PackList: View {
     @State private var shown: UUID?
 
     var body: some View {
-        List {
+        PlainList {
             Section {
                 ForEach(model.data.packs) { own in
                     Button { shown = own.id } label: { row(own) }

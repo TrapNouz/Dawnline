@@ -153,4 +153,26 @@ import Testing
         #expect(RoutineLine("- Call (32 sec 7 min)")?.name == "Call (32 sec 7 min)", "what it does not understand belongs to the name")
         #expect(RoutineLine("- Call (7 min 32)")?.name == "Call (7 min 32)")
     }
+
+    /// Any time of one's own, down to the second.
+    @Test func aCustomTime() {
+        #expect(RoutineTask.length(minutes: 5, seconds: 30) == 330 && RoutineTask.length(minutes: 5, seconds: 31) == 331)
+        #expect(RoutineTask.length(minutes: 0, seconds: 0) == RoutineTask.shortest)
+        #expect(RoutineTask.length(minutes: 180, seconds: 20) == RoutineTask.longest)
+        #expect(RoutineTask.length(minutes: 60, seconds: 5, upTo: 3600) == 3600)
+        var task = RoutineTask(name: "Tea", symbol: "cup.and.saucer", minutes: 1)
+        task.length = RoutineTask.length(minutes: 5, seconds: 31)
+        #expect(task.length == 331 && task.lengthText == "5 min 31 sec")
+    }
+
+    /// Saved while its time was running already: the time counts from when it began.
+    @Test func aNewTaskThatIsAlreadyBeingDone() {
+        let began = Date(timeIntervalSinceReferenceDate: 820_000_000), task = RoutineTask(name: "Tea", symbol: "cup.and.saucer", minutes: 10)
+        var data = AppData(tasks: [task])
+        data.startTrack(of: task.id, now: began)
+        #expect(data.isTracking && data.track?.seconds(at: began + 40) == 40)
+        data.finishTrack(now: began + 95)
+        data.answerTrack(uses: true, now: began + 100)
+        #expect(data.tasks[0].length == 95 && data.track == nil)
+    }
 }

@@ -17,7 +17,16 @@ private struct OnGlass<S: Shape>: ViewModifier {
     let shape: S
     let reacts: Bool
 
-    func body(content: Content) -> some View {
+    @ViewBuilder func body(content: Content) -> some View {
+        // Ink has no glass. A thin line around it is enough, and nothing of the page shows through.
+        if Appearance.shared.isInk {
+            content.background(Palette.page, in: shape).overlay { shape.stroke(Palette.ink.opacity(0.3), lineWidth: 1).allowsHitTesting(false) }
+        } else {
+            onGlass(content)
+        }
+    }
+
+    private func onGlass(_ content: Content) -> some View {
         content
             .glassEffect(glass, in: shape)
             // Dark glass has no bright rim of its own, and would melt into a dark page.

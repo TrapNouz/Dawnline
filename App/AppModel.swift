@@ -108,6 +108,8 @@ final class AppModel {
     @ObservationIgnored var todoScroll = 0.0
     /// Where the badge of a finished routine is on the screen. The last sun lands in it.
     @ObservationIgnored var badgeSpot: Spot?
+    /// Where the button that starts the routine is, for Ink: it turns into a line there.
+    @ObservationIgnored var startFrame: CGRect?
     /// Ticked or unticked a moment ago, and still in their old place. With the dawn look they then go to the light, or back into the night.
     private(set) var settling: [UUID: Date] = [:]
     /// On their way from one side of the line to the other, each as a card of its own.
@@ -129,6 +131,8 @@ final class AppModel {
     private(set) var minute = Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 / 60).rounded(.down) * 60)
     @ObservationIgnored private var skyMinute = 0
     private(set) var dayPart = DayPart(at: TestSupport.skyTime(.current) ?? .now, calendar: .current)
+    /// The theme that is shown. It can be another one at night.
+    private(set) var look = Look.dawn
     /// It is dark outside, so nothing may glare.
     private(set) var isDark = Sky.isDark(at: TestSupport.skyTime(.current) ?? .now, calendar: .current)
 
@@ -144,6 +148,7 @@ final class AppModel {
             data = TestSupport.data()
             page = TestSupport.page
             quick = data.quickTasks(at: .now)
+            showLook()
             return
         }
         let store = DataFile(url: URL.applicationSupportDirectory.appending(path: "Dawnline/data.json"))
@@ -161,6 +166,7 @@ final class AppModel {
         }
         // There from the first moment, not only once the clock runs.
         quick = data.quickTasks(at: .now)
+        showLook()
     }
 
     private static let startedFresh = "Your saved tasks could not be read, so Dawnline started fresh. The old file was kept."
@@ -175,6 +181,7 @@ final class AppModel {
             problem = Self.startedFresh
         }
         isLocked = false
+        showLook()
     }
 
     /// For the app tests: nothing is saved, and nothing of it reaches the person or the next test.
@@ -185,6 +192,13 @@ final class AppModel {
         eventSource = events
         file = nil
         quick = data.quickTasks(at: .now)
+        look = data.look(isDark: isDark)
+    }
+
+    /// Turns to the theme that fits now.
+    private func showLook() {
+        look = data.look(isDark: isDark)
+        Appearance.shared.show(look, data.inkTone)
     }
 
     // MARK: Changes
@@ -199,7 +213,9 @@ final class AppModel {
         guard copy != data else { return }
         copy.earn(since: data, clock: .now, calendar: calendar)
         let news = fromReminders ? [] : copy.reminderChanges(since: data)
+        let before = data
         data = copy
+        if (copy.look, copy.inkTone, copy.linesAtNight) != (before.look, before.inkTone, before.linesAtNight) { showLook() }
         followSound()
         followIsland()
         save()
@@ -239,6 +255,8 @@ final class AppModel {
             let dark = Sky.isDark(at: TestSupport.skyTime(calendar) ?? now, calendar: calendar)
             if dark != isDark { withAnimation(.smooth(duration: 1.2)) { isDark = dark } }
         }
+        // Never in the middle of a routine. It waits until that is over.
+        if !isRunning, look != data.look(isDark: isDark) { withAnimation(.smooth(duration: 1.2)) { showLook() } }
         showEvents(at: now)
         followQuick(at: now)
         leaving = leaving.filter { $0.value > now }
@@ -536,7 +554,7 @@ final class AppModel {
     /// Keeps a row where it is until its tick was seen. A second tap in the meantime takes the first one back, so then it just stays.
     /// `done` is when it was ticked before, which gives it its place in the light.
     private func settle(_ id: UUID, from done: Date? = nil, for seconds: Double) {
-        guard data.look == .dawn else { return }
+        guard look == .dawn else { return }
         settleTimers[id]?.cancel()
         guard settling[id] == nil else {
             settling[id] = nil
@@ -623,7 +641,7 @@ final class AppModel {
         withAnimation(TaskDeckLayer.opening) { openTask = tracking(among: tasks, from: y) }
     }
 
-    func startTrack(of id: UUID) { track { $0.startTrack(of: id, now: .now) } }
+    func startTrack(of id: UUID, since start: Date = .now) { track { $0.startTrack(of: id, now: start) } }
     func finishTrack() { track { $0.finishTrack(now: .now) } }
     func answerTrack(uses: Bool) { track { $0.answerTrack(uses: uses, now: .now) } }
     private func track(_ edit: @escaping (inout AppData) -> Void) { withAnimation(.smooth(duration: 0.4)) { step(edit) } }

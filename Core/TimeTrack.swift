@@ -38,6 +38,7 @@ extension AppData {
     /// Someone is in the middle of a task.
     public var isTracking: Bool { trackedTask != nil && track?.isDone == false }
 
+    /// `now` can lie in the past: a task that was saved while its time was already being taken.
     public mutating func startTrack(of task: UUID, now: Date) {
         guard tasks.contains(where: { $0.id == task }) else { return }
         track = TimeTrack(task: task, start: now)

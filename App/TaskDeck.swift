@@ -278,7 +278,7 @@ private struct DeckCard: ViewModifier {
             }
             .clipShape(shape)
             // On a dark page, black on black would have no edge.
-            .overlay { shape.strokeBorder(Color.white.opacity(scheme == .dark ? 0.13 : 0), lineWidth: 1).allowsHitTesting(false) }
+            .overlay { shape.strokeBorder(Appearance.shared.isInk ? Palette.ink.opacity(0.3) : .white.opacity(scheme == .dark ? 0.13 : 0), lineWidth: 1).allowsHitTesting(false) }
             .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.24), radius: 24, y: 10)
     }
 }

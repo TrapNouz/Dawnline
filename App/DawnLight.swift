@@ -324,7 +324,10 @@ extension DawnClock {
 
 extension AppModel {
     /// With very large text the pages scroll, and stay as they were.
-    func usesDawn(_ typeSize: DynamicTypeSize) -> Bool { data.look == .dawn && !typeSize.isAccessibilitySize }
+    func usesDawn(_ typeSize: DynamicTypeSize) -> Bool { look == .dawn && !typeSize.isAccessibilitySize }
+
+    /// The running task of Ink fills the screen, so it has no room to scroll either.
+    func usesInk(_ typeSize: DynamicTypeSize) -> Bool { look == .ink && !typeSize.isAccessibilitySize }
 
     /// `scheme` is that of the phone.
     func land(_ scheme: ColorScheme) -> DawnGround { isDark ? .lamp : scheme == .dark ? .soft : .day }
@@ -344,7 +347,7 @@ extension AppModel {
     var isEveningRun: Bool { data.isEveningRun(endedAt: run?.endedAt ?? TestSupport.skyTime(calendar) ?? .now, calendar: calendar) }
 
     /// After sunset the clock of the iPhone and all that opens go dark with the tabs, on a light iPhone too.
-    var nightScheme: ColorScheme? { data.look == .dawn && isDark ? .dark : nil }
+    var nightScheme: ColorScheme? { look == .ink || look == .dawn && isDark ? .dark : nil }
     /// Every tab is as light as it is outside: day while the sun is up, night once it has set.
     var outside: ColorScheme { isDark ? .dark : .light }
     /// What all tabs end in below the sky.

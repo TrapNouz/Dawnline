@@ -8,31 +8,35 @@ enum Palette {
         Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
     }
 
-    static let ink = dynamic(0x1C1C1E, 0xF5F5F7)
-    static let onInk = dynamic(0xFFFFFF, 0x1C1C1E)
-    static let soft = dynamic(0x55555B, 0xB4B4BC)
-    static let ground = dynamic(0xFFFFFF, 0x121214)
-    static let page = dynamic(0xF2F2F7, 0x0B0B0D)
-    static let tile = dynamic(0xFFFFFF, 0x1D1D20)
-    static let quiet = dynamic(0xF0F0F4, 0x2A2A2E)
+    /// The colours of the theme that is on.
+    static var now: Colours { Appearance.shared.isInk ? .ink(Appearance.shared.tone) : .dawn }
+
+    static var ink: Color { now.ink }
+    static var onInk: Color { now.onInk }
+    static var soft: Color { now.soft }
+    static var quietInk: Color { now.quietInk }
+    static var ground: Color { now.ground }
+    static var page: Color { now.page }
+    static var tile: Color { now.tile }
+    static var quiet: Color { now.quiet }
     /// A card on the ground, which is as light as the tiles are elsewhere.
-    static let card = dynamic(0xF6F6F8, 0x202024)
-    static let sheet = dynamic(0xFFFFFF, 0x2A2A2E)
+    static var card: Color { now.card }
+    static var sheet: Color { now.sheet }
     /// Between two rows on one card.
-    static let hairline = ink.opacity(0.09)
-    static let quietInk = dynamic(0x6E6E75, 0xA2A2AA)
-    static let tone = dynamic(0xFFE3CB, 0x54321A)
-    static let toneInk = dynamic(0x5A2700, 0xFFDCC0)
-    static let add = dynamic(0xFFB273, 0xFFA45C)
-    static let addInk = dynamic(0x3D1A00, 0x3D1A00)
-    static let line = dynamic(0xFF9238, 0xFF9A45)
-    static let tick = dynamic(0xD9660F, 0xE8782A)
+    static var hairline: Color { now.ink.opacity(now.hairline) }
+    static var tone: Color { now.tone }
+    static var toneInk: Color { now.toneInk }
+    static var add: Color { now.add }
+    static var addInk: Color { now.addInk }
+    static var line: Color { now.line }
+    static var tick: Color { now.tick }
+    static var onTick: Color { now.onTick }
     /// For what cannot be taken back.
-    static let danger = dynamic(0xC4281C, 0xFF968C)
-    static let water = dynamic(0x1677E8, 0x4C9BFF)
-    static let waterEmpty = dynamic(0xD5D8E0, 0x3A3D45)
-    static let skyTop = dynamic(0xCFE2FB, 0x1A2A40)
-    static let dawnTop = dynamic(0xFFE6CC, 0x3A2616)
+    static var danger: Color { now.danger }
+    static var water: Color { now.water }
+    static var waterEmpty: Color { now.waterEmpty }
+    static var skyTop: Color { now.skyTop }
+    static var dawnTop: Color { now.dawnTop }
 
     /// The ground below a sky. At night it is as blue as the sky itself, on every tab.
     @MainActor static func ground(on ground: CardGround) -> Color { ground == .night ? DawnColors.nightPage : Palette.ground }
@@ -69,8 +73,10 @@ extension UIColor {
 }
 
 extension Tint {
+    /// In Ink there are no colours, not even for folders.
     var fill: Color {
-        switch self {
+        if Appearance.shared.isInk { return Palette.quiet }
+        return switch self {
         case .orange: Palette.dynamic(0xFFE3CB, 0x54321A)
         case .blue: Palette.dynamic(0xDCEBFF, 0x1B3557)
         case .green: Palette.dynamic(0xDCF3E2, 0x1C4028)
@@ -81,7 +87,8 @@ extension Tint {
     }
 
     var ink: Color {
-        switch self {
+        if Appearance.shared.isInk { return Palette.tick }
+        return switch self {
         case .orange: Palette.dynamic(0xA34500, 0xFFBE8A)
         case .blue: Palette.dynamic(0x1259AD, 0x9CC8FF)
         case .green: Palette.dynamic(0x1A7539, 0x93DDAA)
@@ -490,7 +497,7 @@ struct MorphButtonStyle: ButtonStyle {
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: height)
             .foregroundStyle(kind == .main ? Palette.onInk : Palette.toneInk)
-            .background(kind == .main ? Palette.ink : Palette.tone, in: CornerShape(corners.button(height: Double(height), isPressed: configuration.isPressed)))
+            .background(kind == .main ? (Appearance.shared.isInk ? Palette.tick : Palette.ink) : Palette.tone, in: CornerShape(corners.button(height: Double(height), isPressed: configuration.isPressed)))
             .contentShape(.rect)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
             .animation(.spring(duration: 0.3, bounce: 0.4), value: configuration.isPressed)
@@ -504,15 +511,17 @@ struct GlassIconButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .semibold))
+        let isInk = Appearance.shared.isInk
+        let button = Button(action: action) {
+            Image(systemName: InkSymbol.now(symbol))
+                .font(.system(size: isInk ? 21 : 17, weight: isInk ? .light : .semibold))
                 .foregroundStyle(Palette.ink)
                 .frame(width: 46, height: 46)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .onGlass(in: .circle)
         .accessibilityLabel(title)
+        // In Ink only the symbol.
+        Group { if isInk { button } else { button.onGlass(in: .circle) } }
     }
 }

@@ -4,9 +4,19 @@ import Foundation
 public enum Look: String, Codable, CaseIterable, Sendable {
     /// What lies ahead is night, what is done is day.
     case dawn
-    /// One look for all of it.
+    /// The sun crosses the sky, and the page below it stays the same.
     case classic
+    /// Always dark, with fine lines in one colour. They rise with the time of a task.
+    case ink
 }
+
+extension AppData {
+    /// The theme to show right now. With "Lines at night", Original makes room for them once the sun has set.
+    public func look(isDark: Bool) -> Look { look == .dawn && linesAtNight && isDark ? .ink : look }
+}
+
+/// What colour the lines of `Look.ink` have.
+public enum InkTone: String, Codable, CaseIterable, Sendable { case white, gold }
 
 /// How high the light has climbed in a routine: 0 before its first task, 1 after its last one.
 public struct DawnLine: Equatable, Sendable {

@@ -115,6 +115,9 @@ extension TestSupport {
         }
 
         if arguments.contains("-classic") { data.look = .classic }
+        if arguments.contains("-ink") { data.look = .ink }
+        if arguments.contains("-atNight") { data.linesAtNight = true }
+        if arguments.contains("-gold") { (data.look, data.inkTone) = (.ink, .gold) }
         // "-glass 1" starts with dark glass, "-glass -1" with clear glass.
         if let place = arguments.firstIndex(of: "-glass"), let level = arguments.dropFirst(place + 1).first.flatMap(Double.init) { data.glass = level }
         // Three short tasks with four seconds between them, to see all of a routine.
