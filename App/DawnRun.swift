@@ -14,6 +14,8 @@ struct DawnRunPage: View {
     /// The last task was done, so its sun has somewhere to go.
     let isDone: Bool
     let isEvening: Bool
+    /// It is dark outside, so the light it brings is that of a lamp.
+    let isLamp: Bool
     /// What is on the page, and everything that moves on it.
     @State private var motion: DawnMotion
     @State private var clock = DawnClock()
@@ -22,16 +24,17 @@ struct DawnRunPage: View {
     /// Where the drops of a water task are, from the top of the screen.
     @State private var waterY = 0.0
 
-    init(run: RoutineRun?, isDone: Bool, isEvening: Bool) {
+    init(run: RoutineRun?, isDone: Bool, isEvening: Bool, isLamp: Bool) {
         self.run = run
         self.isDone = isDone
         self.isEvening = isEvening
+        self.isLamp = isLamp
         _motion = State(initialValue: DawnMotion(run: run))
     }
 
     private var isCalm: Bool { reduceMotion || TestSupport.isCalm }
     private var ahead: ColorScheme { isEvening ? scheme : .dark }
-    private var done: ColorScheme { isEvening ? .dark : .light }
+    private var done: ColorScheme { isEvening || isLamp ? .dark : .light }
 
     var body: some View {
         GeometryReader { geo in
@@ -85,10 +88,10 @@ struct DawnRunPage: View {
     private func picture(_ run: RoutineRun, _ frame: DawnFrame, at now: Date) -> some View {
         let pose = motion.pose(at: now, in: frame, badge: model.badgeSpot, isStill: isCalm), cut = pose.top - frame.above
         // The sun belongs to the day.
-        let sun = isEvening ? nil : pose.sun.map { Spot($0.spot.x, $0.spot.y - frame.above) }, there = min(pose.here, pose.words)
+        let sun = isEvening || isLamp ? nil : pose.sun.map { Spot($0.spot.x, $0.spot.y - frame.above) }, there = min(pose.here, pose.words)
         let marks = RunMarks(run: run, line: run.dawnLine(least: frame.least), frame: frame, flights: pose.flights.map(RunMarks.Tick.init))
         return ZStack(alignment: .topLeading) {
-            DawnScene(top: pose.top, here: pose.here, sun: pose.sun?.spot, up: pose.sun?.up ?? 0, glow: pose.glow, flash: pose.flash, promise: pose.promise, isEvening: isEvening, isSoft: scheme == .dark)
+            DawnScene(top: pose.top, here: pose.here, sun: pose.sun?.spot, up: pose.sun?.up ?? 0, glow: pose.glow, flash: pose.flash, promise: pose.promise, isEvening: isEvening, isSoft: scheme == .dark, isLamp: isLamp)
                 .environment(\.colorScheme, ahead)
                 .fills(frame)
             DawnStars(top: pose.top, isBelow: isEvening, seconds: seconds(now)).fills(frame).shows(isEvening ? pose.here : 1)
@@ -241,6 +244,7 @@ struct DawnScene: View {
     let promise: Double
     let isEvening: Bool
     let isSoft: Bool
+    var isLamp = false
 
     var body: some View {
         Canvas { context, size in
@@ -249,7 +253,7 @@ struct DawnScene: View {
             sky.clip(to: arc.side(top: top, isBelow: false, height: height))
             paintSky(&sky, size, arc)
             if here > 0 {
-                let stops = isEvening ? DawnColors.dusk : isSoft ? DawnColors.softDay : DawnColors.day, start = top - 4
+                let stops = isEvening ? DawnColors.dusk : isLamp ? DawnColors.lamplight : isSoft ? DawnColors.softDay : DawnColors.day, start = top - 4
                 var land = context
                 land.opacity = here
                 land.fill(arc.side(top: top, isBelow: true, height: height), with: .linearGradient(Gradient(stops: stops), startPoint: CGPoint(x: 0, y: start), endPoint: CGPoint(x: 0, y: start + (isEvening ? 420 : 300))))

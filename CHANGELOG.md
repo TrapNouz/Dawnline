@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.1
+
+- Every tab goes with the real sun now, and all of them show the same sky at the same time: bright by day, the colours of the sunset when it sets, and night after that. Before, To-do and Quick were night all day.
+- Fixed: a routine that you started by day stayed bright when it got dark outside. It lies in soft lamplight then, and so does one before sunrise.
+
 ## 2.7.0
 
 - Dynamic Island and Lock Screen: leave the app in the middle of your routine, and the task with its time stays at the top of the screen. Hold it, or look at your Lock Screen, for the whole card with Done and Pause. They work without opening Dawnline, and while your iPhone is locked as soon as Face ID has recognized you.

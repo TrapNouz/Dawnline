@@ -184,6 +184,8 @@ extension TestSupport {
         // Twenty tasks, short and long.
         if arguments.contains("-long") { data.tasks = (0..<20).map { step in RoutineTask(name: "Step \(step + 1)", symbol: data.tasks[step % data.tasks.count].symbol, minutes: [1, 5, 15, 2][step % 4]) } }
 
+        // It was started by day, whatever the hour is by now.
+        if arguments.contains("-sinceNoon") { data.morning.lastStart = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now) }
         if arguments.contains("-running"), let first = data.tasks.first {
             // A minute of water and one of cooldown, then 2:41 left of a five minute stretch.
             // With "-patient" the stretch has 45 minutes and every cooldown five, so nothing runs out while a slow Mac deals with a tap.

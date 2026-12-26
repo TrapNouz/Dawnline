@@ -10,7 +10,7 @@ struct QuickScreen: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        let isDawn = model.usesDawn(typeSize), tasks = model.quick
+        let hasSky = model.usesDawn(typeSize), tasks = model.quick
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 // The round button is where the to-do page has its own.
@@ -49,12 +49,12 @@ struct QuickScreen: View {
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .coversStatusBar()
-        .environment(\.colorScheme, isDawn ? .dark : scheme)
-        .environment(\.cardGround, isDawn ? .night : .page)
+        .coversStatusBar(isDeep: hasSky && scheme == .dark && !model.isDark)
+        .environment(\.colorScheme, hasSky ? model.outside : scheme)
+        .environment(\.cardGround, hasSky && model.isDark ? .night : .page)
         .background {
             ZStack {
-                if isDawn { NightSky() } else {
+                if hasSky { HourSky(isSoft: scheme == .dark) } else {
                     Palette.page.overlay(alignment: .top) { LinearGradient(colors: [Palette.skyTop, Palette.page], startPoint: .top, endPoint: .bottom).frame(height: 320) }
                 }
             }

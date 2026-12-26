@@ -8,6 +8,8 @@ public struct CometScene: Sendable {
     public let stage: Stage
     /// For the last stage: which crystal it is, how far it has grown, and how many are finished.
     public let crystal: Crystal, rays: Int, suns: Int
+    /// By day there are no stars.
+    public var isDay = false
     private var time = 0.0
     private var dice: Dice
     private var stars: [Star]
@@ -220,7 +222,7 @@ public struct CometScene: Sendable {
     public var marks: [Mark] {
         let flight = flight
         var marks = stars.map { star -> Mark in
-            let light = star.light * flight.starlight * (0.75 + 0.25 * sin(time * 2 + star.phase)), long = flight.wind.x / 250
+            let light = isDay ? 0 : star.light * flight.starlight * (0.75 + 0.25 * sin(time * 2 + star.phase)), long = flight.wind.x / 250
             guard long > 0 else { return .disc(.white, at: Spot(star.x, star.y), radius: star.size, opacity: light) }
             return .line(.white, from: Spot(star.x, star.y), to: Spot(star.x + 9 * long * star.depth, star.y - 8 * long * star.depth), width: star.size * 1.2, opacity: light)
         }
@@ -343,8 +345,9 @@ public struct CometScene: Sendable {
     }
 
     /// One picture from the middle of its flight, for Reduce Motion: nothing moves, but the trail is there.
-    public static func still(_ stage: Stage, crystal: Crystal = Crystal(), rays: Int = 0, suns: Int = 0) -> [Mark] {
+    public static func still(_ stage: Stage, crystal: Crystal = Crystal(), rays: Int = 0, suns: Int = 0, isDay: Bool = false) -> [Mark] {
         var scene = CometScene(stage: stage, crystal: crystal, rays: rays, suns: suns)
+        scene.isDay = isDay
         for _ in 0..<250 { scene.step(1 / 60) }
         return scene.marks
     }
