@@ -641,7 +641,7 @@ final class AppModel {
         withAnimation(TaskDeckLayer.opening) { openTask = tracking(among: tasks, from: y) }
     }
 
-    func startTrack(of id: UUID) { track { $0.startTrack(of: id, now: .now) } }
+    func startTrack(of id: UUID, since start: Date = .now) { track { $0.startTrack(of: id, now: start) } }
     func finishTrack() { track { $0.finishTrack(now: .now) } }
     func answerTrack(uses: Bool) { track { $0.answerTrack(uses: uses, now: .now) } }
     private func track(_ edit: @escaping (inout AppData) -> Void) { withAnimation(.smooth(duration: 0.4)) { step(edit) } }

@@ -53,10 +53,17 @@ struct InkRunPage: View {
         .accessibilityHidden(motion.isLeaving)
     }
 
+    private func quiet(_ frame: DawnFrame) -> some View {
+        func stop(_ y: Double, _ part: Double) -> Gradient.Stop { .init(color: .black.opacity(part), location: min(1, max(0, y / max(1, frame.height)))) }
+        return LinearGradient(stops: [stop(0, 0.16), stop(frame.above, 0.16), stop(frame.above + 14, 0.42), stop(frame.above + 52, 0.42), stop(frame.above + 96, 1),
+                                      stop(frame.height - frame.below - 8, 1), stop(frame.height - frame.below + 8, 0.34), stop(frame.height, 0.34)], startPoint: .top, endPoint: .bottom)
+    }
+
     private func picture(_ run: RoutineRun, _ pose: InkMotion.Pose, _ frame: DawnFrame) -> some View {
         ZStack(alignment: .topLeading) {
             Palette.page.fillsPage(frame).opacity(pose.here)
-            InkLines(surface: pose.surface).fillsPage(frame).opacity(pose.here)
+            // Behind the clock, the small buttons and the tabs they are fainter, or a line would cross them out.
+            InkLines(surface: pose.surface).fillsPage(frame).mask(alignment: .topLeading) { quiet(frame).fillsPage(frame) }.opacity(pose.here)
             ZStack(alignment: .top) {
                 InkWords(run: run).equatable().animation(nil) { $0.opacity(pose.words) }
                 if let task = motion.finished { InkFinished(task: task, seconds: run.ran[task.id], tick: pose.tick).animation(nil) { $0.opacity(pose.name) } }
@@ -105,7 +112,11 @@ extension GraphicsContext {
 
 private extension View {
     /// Behind words the lines step back softly, so that everything can be read.
-    func onQuietLines() -> some View { background { RoundedRectangle(cornerRadius: 90).fill(Palette.page.opacity(0.92)).padding(.horizontal, -18).padding(.vertical, -22).blur(radius: 24).accessibilityHidden(true) } }
+    func onQuietLines() -> some View { background {
+        // A gradient, because a blur would be worked out anew with every second.
+        EllipticalGradient(stops: [.init(color: Palette.page.opacity(0.94), location: 0), .init(color: Palette.page.opacity(0.88), location: 0.45), .init(color: Palette.page.opacity(0), location: 1)], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5)
+            .padding(.horizontal, -50).padding(.vertical, -64).allowsHitTesting(false).accessibilityHidden(true)
+    } }
 }
 
 /// The button that starts it turns into a line, and that falls to the bottom.
@@ -241,5 +252,39 @@ struct InkStartTop: View {
         .padding(.horizontal, 14)
         .padding(.top, 4)
         .padding(.bottom, 20)
+    }
+}
+
+/// The same as `DrawingWarmUp`, for the lines: each kind of drawing is done once behind the first page, so that Start doesn't have to wait for it.
+struct LinesWarmUp: View {
+    private static var isDone = false
+    @State private var isOn = false
+
+    var body: some View {
+        ZStack {
+            if isOn {
+                ZStack {
+                    InkLines(surface: InkSurface(level: 0.7, swell: 6, seconds: 1)).mask { LinearGradient(colors: [.black.opacity(0.3), .black], startPoint: .top, endPoint: .bottom) }
+                    VStack {
+                        BigNumber(text: "0:59").contentTransition(.numericText())
+                        Badge(symbol: "bed.double.fill", size: 64)
+                        InkTick().trim(from: 0, to: 0.7).stroke(Palette.ink, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round)).frame(width: 112, height: 84)
+                        Button("Done") {}.buttonStyle(MorphButtonStyle())
+                    }
+                    .onQuietLines()
+                }
+                .frame(width: 330, height: 420)
+                .overlay { Palette.page }
+            }
+        }
+        .task {
+            guard !Self.isDone, (try? await Task.sleep(for: .seconds(0.5))) != nil else { return }
+            Self.isDone = true
+            isOn = true
+            try? await Task.sleep(for: .seconds(1))
+            isOn = false
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

@@ -326,7 +326,7 @@ extension View {
     public func scrollContentBackground(_ v: Visibility) -> some View { AnyV() }; public func scrollDismissesKeyboard(_ d: DismissesKeyboard) -> some View { AnyV() }; public func searchable(text: Binding<String>, placement: SearchPlacement, prompt: LocalizedStringKey) -> some View { AnyV() }; public func searchable(text: Binding<String>, prompt: LocalizedStringKey) -> some View { AnyV() }
     public func submitLabel(_ s: SubmitLabel) -> some View { AnyV() }; public func onSubmit(_ a: @escaping () -> Void) -> some View { AnyV() }; public func autocorrectionDisabled(_ b: Bool = true) -> some View { AnyV() }; public func textCase(_ c: Text.Case?) -> some View { AnyV() }
     public func focused(_ b: FocusState<Bool>.B) -> some View { AnyV() }; public func focused<V: Hashable>(_ b: FocusState<V?>.B, equals: V) -> some View { AnyV() }
-    public func interactiveDismissDisabled(_ b: Bool = true) -> some View { AnyV() }; public func geometryGroup() -> some View { AnyV() }; public func fixedSize(horizontal: Bool, vertical: Bool) -> some View { AnyV() }; public func contentMargins(_ e: Edge.Set, _ l: CGFloat?) -> some View { AnyV() }
+    public func clipped(antialiased: Bool = false) -> some View { AnyV() }; public func interactiveDismissDisabled(_ b: Bool = true) -> some View { AnyV() }; public func geometryGroup() -> some View { AnyV() }; public func fixedSize(horizontal: Bool, vertical: Bool) -> some View { AnyV() }; public func contentMargins(_ e: Edge.Set, _ l: CGFloat?) -> some View { AnyV() }
     public func mask<V: View>(alignment: Alignment = .center, @ViewBuilder _ v: () -> V) -> some View { AnyV() }; public func buttonRepeatBehavior(_ b: RepeatBehavior) -> some View { AnyV() }
     public func ignoresSafeArea(_ r: SafeAreaKind = .all, edges: Edge.Set = .all) -> some View { AnyV() }; public func safeAreaInset<V: View>(edge: VerticalEdge, spacing: CGFloat? = nil, @ViewBuilder content: () -> V) -> some View { AnyV() }
     public func onAppear(perform: (() -> Void)? = nil) -> some View { AnyV() }; public func onDisappear(perform: (() -> Void)? = nil) -> some View { AnyV() }; public func tag<T: Hashable>(_ i: T) -> some View { AnyV() }
@@ -496,7 +496,7 @@ extension View { public func progressViewStyle(_ s: ProgressViewStyleKind) -> so
     public var bounds: CGRect { .zero }; public var layer: CALayer { CALayer() }; public var traitCollection: UITraitCollection { UITraitCollection() }
     public func addSubview(_ v: UIView) {}; public func removeFromSuperview() {}; public func snapshotView(afterScreenUpdates: Bool) -> UIView? { nil }
 }
-@MainActor public class UIWindow: UIView {}
+@MainActor public class UIWindow: UIView { @discardableResult public func endEditing(_ force: Bool) -> Bool { true };}
 @MainActor public class UIScene: @MainActor Hashable { public static func == (a: UIScene, b: UIScene) -> Bool { a === b }; public func hash(into h: inout Hasher) {} }
 @MainActor public class UIWindowScene: UIScene { public var keyWindow: UIWindow? { nil } }
 extension UIApplication { public var connectedScenes: [UIScene] { [] } }
@@ -509,3 +509,8 @@ public class CATransaction { public class func begin() {}; public class func com
 public class CGPath {}
 public class CGMutablePath: CGPath { public override init() {}; public func addLines(between: [CGPoint]) {}; public func closeSubpath() {}; public func addRect(_ r: CGRect) {}; public func addPath(_ p: CGPath) {} }
 public struct SymbolRenderingMode { public static let palette = Self(), monochrome = Self(), hierarchical = Self() }
+public struct EllipticalGradient: ShapeStyle, View { public init(stops: [Gradient.Stop], center: UnitPoint = .center, startRadiusFraction: CGFloat = 0, endRadiusFraction: CGFloat = 0.5) {}; public var body: some View { AnyV() } }
+
+public struct ToggleStyleConfiguration { public struct Label: View { public var body: Never { fatalError() } }; public let label = Label(); @Binding public var isOn: Bool }
+@MainActor @preconcurrency public protocol ToggleStyle { associatedtype Body: View; @ViewBuilder @MainActor @preconcurrency func makeBody(configuration: Configuration) -> Body; typealias Configuration = ToggleStyleConfiguration }
+extension View { public func toggleStyle<S: ToggleStyle>(_ s: S) -> some View { AnyV() }; public func accessibilityRepresentation<V: View>(@ViewBuilder representation: () -> V) -> some View { AnyV() } }

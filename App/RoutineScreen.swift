@@ -30,7 +30,7 @@ struct RoutineScreen: View {
             }
             if isInk { InkRunPage(run: going, isDone: model.isLastDone) }
         }
-        .background { if isDawn { DrawingWarmUp() } }
+        .background { if isDawn { DrawingWarmUp() } else if isInk { LinesWarmUp() } }
         .onChange(of: model.run, initial: true) { _, run in if !model.isRunning { below = run } }
         // With the dawn look it is felt when the sun lands.
         .modifier(RunFeedback(run: model.run, feelsDone: !isDawn || reduceMotion))

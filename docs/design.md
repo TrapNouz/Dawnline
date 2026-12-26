@@ -59,7 +59,9 @@ Bottles can also be added outside the routine, from the start screen.
 - The time is a start date (`TimeTrack`), so it goes on while the iPhone is locked or the app is closed. While it runs, the app opens with its card.
 - Stopped within 5 seconds, it was a slip and nothing is asked. After twice the time of the task, and at least 10 minutes more than it, a reminder comes. After 3 hours it is forgotten. An answer can wait for a day, in a row under Start.
 - When the routine starts in the middle of it, the clock stops there, and the question waits until the routine is over.
-- A task keeps whole minutes and, only after tracking, the seconds beside them (`RoutineTask.length`). Files and packs of earlier versions stay the same, and an earlier version reads the minutes of a new pack.
+- A new task can take its time while it is made ("Track it now"). Saved in the middle of it, the clock goes on in the routine and asks there. The same goes for a task that is changed on its page.
+- "Custom time" opens two wheels, minutes and seconds (`TimeWheels`), for a task and for a cooldown.
+- A task keeps whole minutes and, only when it needs them, the seconds beside them (`RoutineTask.length`). Files and packs of earlier versions stay the same, and an earlier version reads the minutes of a new pack.
 
 **Quick**
 - For what only matters now: turn the pizza, call back in ten minutes. A task here always has an end, and then it is gone. It leaves the page, is not in the bin, and pays no XP: anyone could make as many as they like.

@@ -7,6 +7,8 @@
 - In Lines the bar under a quick task is its timer, a pen crosses out what is done, a dot hops from tab to tab, and a line runs over the screen when the page changes. The Dynamic Island has the same colour.
 - Lines at night, if you like: Original by day, and Lines once the sun has set. Switch it on under Settings > Theme.
 - Two new app icons, White lines and Gold lines.
+- Custom time: a routine task or a cooldown can have any length you like, down to the second, such as 5 minutes and 31 seconds.
+- Track it now: take the time of a new task right while you create it. Save it whenever you like, the clock goes on in your routine.
 - The look you know is called Original now, and "Classic" is called Horizon.
 
 ## 2.7.1
