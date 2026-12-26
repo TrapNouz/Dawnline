@@ -345,8 +345,9 @@ public struct CometScene: Sendable {
     }
 
     /// One picture from the middle of its flight, for Reduce Motion: nothing moves, but the trail is there.
-    public static func still(_ stage: Stage, crystal: Crystal = Crystal(), rays: Int = 0, suns: Int = 0) -> [Mark] {
+    public static func still(_ stage: Stage, crystal: Crystal = Crystal(), rays: Int = 0, suns: Int = 0, isDay: Bool = false) -> [Mark] {
         var scene = CometScene(stage: stage, crystal: crystal, rays: rays, suns: suns)
+        scene.isDay = isDay
         for _ in 0..<250 { scene.step(1 / 60) }
         return scene.marks
     }

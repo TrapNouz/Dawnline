@@ -290,7 +290,7 @@ struct CometSky: View {
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 60, paused: isCalm)) { time in
-            MarkCanvas(marks: isCalm ? flight.still : flight.marks(at: time.date, isDay: day != nil), width: CometScene.width, sky: stage, day: day)
+            MarkCanvas(marks: isCalm ? flight.still(isDay: day != nil) : flight.marks(at: time.date, isDay: day != nil), width: CometScene.width, sky: stage, day: day)
         }
         .accessibilityHidden(true)
     }
@@ -302,7 +302,13 @@ struct CometSky: View {
     private var last: Date?
 
     /// For Reduce Motion.
-    private(set) lazy var still = CometScene.still(scene.stage, crystal: scene.crystal, rays: scene.rays, suns: scene.suns)
+    func still(isDay: Bool) -> [Mark] {
+        if let last = stills[isDay] { return last }
+        let marks = CometScene.still(scene.stage, crystal: scene.crystal, rays: scene.rays, suns: scene.suns, isDay: isDay)
+        stills[isDay] = marks
+        return marks
+    }
+    private var stills: [Bool: [Mark]] = [:]
 
     init(_ stage: Stage, _ journey: Journey) { scene = CometScene(stage: stage, crystal: journey.newest, rays: journey.rays, suns: journey.suns) }
 
