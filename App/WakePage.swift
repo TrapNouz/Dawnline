@@ -158,7 +158,7 @@ struct WakePage: View {
             withAnimation(.smooth(duration: 0.3)) { way = each }
         } label: {
             VStack(spacing: 10) {
-                Badge(symbol: each.symbol, size: 48, scalloped: on, fill: each.tint.fill, ink: each.tint.ink)
+                Badge(symbol: each.symbol, size: 48, scalloped: on, isChosen: on, fill: each.tint.fill, ink: each.tint.ink)
                 VStack(spacing: 2) {
                     HStack(spacing: 6) {
                         Text(each.title).font(.body.weight(on ? .semibold : .medium)).foregroundStyle(Palette.ink)

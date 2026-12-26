@@ -836,6 +836,8 @@ final class DawnlineUITests: XCTestCase {
         openSettings("Theme")
         let slider = app.sliders["glass"].firstMatch
         XCTAssertTrue(slider.waitForExistence(timeout: 5))
+        // It lies below the themes, and at the edge of the screen a pull would leave the app.
+        app.swipeUp()
         XCTAssertTrue(app.buttons["glass 0.0"].isSelected, "at first it follows the iPhone")
         shot("N0 glass neutral")
         slider.adjust(toNormalizedSliderPosition: 0.97)
@@ -921,6 +923,24 @@ final class DawnlineUITests: XCTestCase {
         launch("-ink", "-running", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL")
         XCTAssertTrue(app.buttons["done"].waitForExistence(timeout: 10))
         shot("I10 large text")
+        // Switches, a card with a task on it, the page for a new one, and a question.
+        launch("-ink", "-corners", "round")
+        openSettings("Routine")
+        shot("I14 settings")
+        launch("-ink", "-corners", "round")
+        app.buttons["Add a task"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["customTime"].waitForExistence(timeout: 5))
+        app.buttons["customTime"].tap()
+        Thread.sleep(forTimeInterval: 1)
+        shot("I15 new task")
+        launch("-gold", "-todo", "-corners", "round")
+        app.buttons["Add a to-do"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["save"].waitForExistence(timeout: 5))
+        shot("I16 new to-do")
+        launch("-gold", "-running", "-corners", "round")
+        app.buttons["End routine"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["endRoutine"].waitForExistence(timeout: 5))
+        shot("I17 a question")
         // The same in gold.
         launch("-gold", "-corners", "round")
         XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
@@ -949,6 +969,7 @@ final class DawnlineUITests: XCTestCase {
         name.typeText("Make tea\n")
         app.buttons["customTime"].tap()
         XCTAssertTrue(app.pickerWheels.element(boundBy: 1).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the keyboard would lie over the wheels")
         app.pickerWheels.element(boundBy: 0).adjust(toPickerWheelValue: "5 min")
         app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: "31 sec")
         let length = app.descendants(matching: .any)["Time to finish"].firstMatch

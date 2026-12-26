@@ -61,13 +61,14 @@ struct ThemePage: View {
         Toggle(isOn: Binding(get: { model.data.linesAtNight }, set: { new in turn(new) })) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Lines at night").font(.body.weight(.medium)).foregroundStyle(Palette.ink)
-                Text("Original by day, Lines once the sun has set").font(.subheadline).foregroundStyle(Palette.soft)
+                Text("Original by day, Lines after sunset").font(.subheadline).foregroundStyle(Palette.soft)
             }
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 13)
         .onCard(Palette.tile)
         .accessibilityIdentifier("linesAtNight")
+        .linesSwitches()
     }
 
     /// At night it can be seen at once, and spreads from the picture of the theme that comes.
@@ -85,7 +86,7 @@ struct ThemePage: View {
                     let on = tone == model.data.inkTone
                     Button { choose(tone) } label: {
                         VStack(spacing: 11) {
-                            Circle().fill(Color(uiColor: tone.shine)).frame(width: 40, height: 40).padding(5).overlay { Circle().strokeBorder(Color(uiColor: tone.shine), lineWidth: 2).opacity(on ? 1 : 0) }
+                            ToneSign(tone: tone).padding(5).overlay { Circle().strokeBorder(Palette.tick, lineWidth: 2).opacity(on ? 1 : 0) }
                             Text(tone.title).font(.callout.weight(.semibold)).foregroundStyle(on ? Palette.ink : Palette.soft)
                         }
                         .frame(maxWidth: .infinity)
@@ -137,6 +138,31 @@ extension InkTone {
     var title: LocalizedStringKey { self == .gold ? "Gold" : "White" }
     /// The colour of its lines.
     var shine: UIColor { UIColor(hex: self == .gold ? 0xEBCB8F : 0xFFFFFF) }
+}
+
+/// A round window onto the lines in one colour. It is dark itself, so that white can be seen on a light page as well.
+private struct ToneSign: View {
+    let tone: InkTone
+
+    var body: some View {
+        let colours = Colours.ink(tone)
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(colours.page))
+            for row in 0..<4 {
+                let y = size.height * (0.36 + 0.17 * Double(row))
+                context.stroke(Path { path in
+                    for x in stride(from: 0.0, through: Double(size.width), by: 1) {
+                        let point = CGPoint(x: x, y: y + 2.2 * sin(x / 7 + Double(row) * 0.9))
+                        if x == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                    }
+                }, with: .color(colours.tick), lineWidth: 2.2 - 0.3 * Double(row))
+            }
+        }
+        .frame(width: 44, height: 44)
+        .clipShape(.circle)
+        .overlay { Circle().strokeBorder(colours.tick.opacity(0.35), lineWidth: 1) }
+        .accessibilityHidden(true)
+    }
 }
 
 private struct ThemeCard: View {
