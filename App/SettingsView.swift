@@ -27,6 +27,8 @@ struct SettingsView: View {
                     row("About", "Version and privacy", "info", .gray) { AboutPage() }
                 }
             }
+            // All of it fits on a normal iPhone without scrolling.
+            .listSectionSpacing(18)
             .animation(.smooth, value: model.notificationsBlocked)
             .settingsPage("Settings")
         }
