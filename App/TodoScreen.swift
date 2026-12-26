@@ -66,7 +66,7 @@ struct TodoScreen: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Today").font(.largeTitle.weight(.bold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
-                Text(today.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.body).foregroundStyle(Palette.soft)
+                Text(today.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.body).foregroundStyle(model.usesDawn(typeSize) && !model.isDark ? Palette.ink.opacity(0.85) : Palette.soft)
             }
             .padding(.leading, 16)
             .padding(.top, 12)
@@ -110,14 +110,14 @@ struct TodoScreen: View {
                         if land == .soft { SoftSky().offset(y: -geo.safeAreaInsets.top).opacity(isDay ? 1 : 0).animation(.easeInOut(duration: isDay ? 0.5 : 0.2).delay(isDay ? 0.3 : 0), value: isDay) }
                     }
                     .environment(\.colorScheme, model.outside)
-                    .environment(\.cardGround, isDay ? land.cards : model.isDark ? .night : .page)
+                    .environment(\.cardGround, model.isDark ? .night : .page)
                 case .line:
                     DawnEdge(isDay: isDay, land: land, count: sections.finishedCount + sections.thrownAway)
                         .onGeometryChange(for: Int.self) { edge in
                             let y = Double(edge.frame(in: .global).maxY) - DawnEdge.foot
                             return y > bar ? 0 : y > 40 ? 1 : 2
                         } action: { now in
-                            withAnimation(.smooth(duration: 0.3)) { (lit, model.barIsLit) = (now, now > 0) }
+                            withAnimation(.smooth(duration: 0.3)) { (lit, model.barIsLit) = (now, now > 0 && !(isDay && model.isDark)) }
                         }
                         .zIndex(-1)
                 case .done:
@@ -125,7 +125,7 @@ struct TodoScreen: View {
                         .padding(.horizontal, 16)
                         .padding(.bottom, 20)
                         .environment(\.colorScheme, land.scheme)
-                        .environment(\.cardGround, land.cards)
+                        .environment(\.cardGround, isDay && model.isDark ? .night : land.cards)
                 }
             }
         }
