@@ -86,9 +86,11 @@ extension Tint {
         }
     }
 
-    var ink: Color {
-        if Appearance.shared.isInk { return Palette.tick }
-        return switch self {
+    var ink: Color { Appearance.shared.isInk ? Palette.tick : colour }
+
+    /// The colour itself, whatever the theme is.
+    var colour: Color {
+        switch self {
         case .orange: Palette.dynamic(0xA34500, 0xFFBE8A)
         case .blue: Palette.dynamic(0x1259AD, 0x9CC8FF)
         case .green: Palette.dynamic(0x1A7539, 0x93DDAA)
