@@ -24,6 +24,8 @@ struct Badge: View {
     var scalloped = false
     /// A list has corners where a task is round, so that nobody takes one for the other.
     var isSquare = false
+    /// The one that was picked among others. In Lines it is filled, because there every badge has the same colours.
+    var isChosen = false
     var fill: Color = Palette.quiet
     var ink: Color = Palette.quietInk
 
@@ -35,10 +37,10 @@ struct Badge: View {
     private var plain: some View {
         Image(systemName: InkSymbol.outline(symbol))
             .font(.system(size: size * (size > 60 ? 0.6 : 0.42), weight: size > 60 ? .thin : .light))
-            .foregroundStyle(Palette.tick)
+            .foregroundStyle(isChosen ? Palette.onTick : Palette.tick)
             .contentTransition(.symbolEffect(.replace))
             .frame(width: size, height: size)
-            .background { if size <= 60 { if isSquare { CornerShape(corners.box(Double(size) * 0.9)).fill(Palette.quiet).padding(size * 0.05) } else { Circle().fill(Palette.quiet).padding(size * 0.05) } } }
+            .background { if size <= 60 { if isSquare { CornerShape(corners.box(Double(size) * 0.9)).fill(Palette.quiet).padding(size * 0.05) } else { Circle().fill(isChosen ? Palette.tick : Palette.quiet).padding(size * 0.05) } } }
             .animation(.smooth(duration: 0.3), value: symbol)
             .accessibilityHidden(true)
     }
@@ -574,7 +576,7 @@ struct WaitingToggle: View {
     }
 }
 
-/// The six colours as badges to choose from.
+/// The six colours as badges to choose from. They are real ones in Lines as well, for the other themes.
 struct TintPicker: View {
     @Binding var tint: Tint
 
@@ -582,8 +584,8 @@ struct TintPicker: View {
         HStack {
             ForEach(Tint.allCases, id: \.self) { option in
                 Button { tint = option } label: {
-                    ScallopShape(amount: option == tint ? 1 : 0).fill(option.ink).frame(width: 32, height: 32)
-                        .overlay { if option == tint { Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(option.fill) } }
+                    ScallopShape(amount: option == tint ? 1 : 0).fill(option.colour).frame(width: 32, height: 32)
+                        .overlay { if option == tint { Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(Appearance.shared.isInk ? Palette.page : option.fill) } }
                         .frame(maxWidth: .infinity, minHeight: 48)
                         .contentShape(.rect)
                 }
