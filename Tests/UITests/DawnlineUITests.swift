@@ -765,6 +765,37 @@ final class DawnlineUITests: XCTestCase {
         shot("K5 all of it is day")
     }
 
+    /// Once the sun is gone nothing glares, on a light iPhone neither, and not in a routine that began by day.
+    func testNothingGlaresAtNight() {
+        launch("-hour", "22")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        shot("N1 start at night")
+        launch("-todo", "-few", "-hour", "22")
+        XCTAssertTrue(done("Return the parcel").waitForExistence(timeout: 10))
+        done("Return the parcel").tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("N2 to-do at night")
+        for title in ["Call the dentist", "Buy flowers"] {
+            done(title).tap()
+            XCTAssertTrue(undone(title).waitForExistence(timeout: 5))
+        }
+        shows("Enjoy your evening.")
+        shot("N3 all done at night")
+        launch("-running", "-sinceNoon", "-hour", "22")
+        isInReach("done")
+        shot("N4 began by day")
+        launch("-running", "-hour", "5")
+        isInReach("done")
+        shot("N5 before sunrise")
+        launch("-short", "-sinceNoon", "-running", "-hour", "22")
+        for _ in 0..<3 where app.buttons["Skip"].waitForExistence(timeout: 5) { app.buttons["Skip"].tap() }
+        Thread.sleep(forTimeInterval: 3)
+        shot("N6 over at night")
+        launch("-hour", "13")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        shot("N7 by day it stays as it was")
+    }
+
     /// In the evening it is the other way round: the light goes out.
     func testTheEveningGetsDark() {
         launch("-running", "-hour", "21")

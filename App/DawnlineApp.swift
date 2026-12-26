@@ -19,7 +19,7 @@ struct DawnlineApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView().environment(model).preferredColorScheme(TestSupport.colorScheme)
+            RootView().environment(model).preferredColorScheme(TestSupport.colorScheme ?? model.nightScheme)
                 .task {
                     guard let pack = TestSupport.packFile() else { return }
                     if TestSupport.opensPackLater {
@@ -142,7 +142,7 @@ struct RootView: View {
     private func barScheme(isDawn: Bool) -> ColorScheme {
         guard isDawn else { return scheme }
         switch model.page {
-        case .routine: return standsOnRun ? (model.isEveningRun ? .dark : .light) : model.routineScheme ?? scheme
+        case .routine: return standsOnRun ? (model.isEveningRun || model.isLampRun(scheme) ? .dark : .light) : model.routineScheme ?? scheme
         case .todo: return model.hasTodos ? (model.barIsLit ? model.land(scheme).scheme : .dark) : scheme
         case .quick: return .dark
         case .journey: return scheme

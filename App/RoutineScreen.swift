@@ -25,7 +25,7 @@ struct RoutineScreen: View {
                 .allowsHitTesting(!isCovered)
             if isDawn {
                 if isVeiled { DawnColors.veil.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
-                DawnRunPage(run: going, isDone: model.isLastDone, isEvening: model.isEveningRun)
+                DawnRunPage(run: going, isDone: model.isLastDone, isEvening: model.isEveningRun, isLamp: model.isLampRun(scheme))
             }
         }
         .background { if isDawn { DrawingWarmUp() } }

@@ -86,4 +86,18 @@ import Testing
         #expect(sky("UTC", 3, 21, 12).phase == .day)
         #expect(sky("UTC", 3, 21, 0).phase == .night)
     }
+
+    /// In winter the sun sets long before the clock says evening.
+    @Test(arguments: [("America/Vancouver", 12, 26, 14, 0, false), ("America/Vancouver", 12, 26, 16, 15, true), ("America/Vancouver", 12, 26, 16, 45, true), ("America/Vancouver", 12, 26, 23, 0, true),
+                      ("America/Vancouver", 12, 26, 2, 0, true), ("America/Vancouver", 12, 26, 7, 0, true), ("America/Vancouver", 12, 26, 9, 0, false),
+                      ("Europe/Brussels", 6, 21, 16, 30, false), ("Europe/Brussels", 6, 21, 18, 0, true), ("Europe/Brussels", 6, 21, 7, 0, false), ("Australia/Sydney", 12, 26, 16, 0, false)])
+    func itIsDarkWhenTheSunIsGone(zone: String, month: Int, day: Int, hour: Int, minute: Int, isDark: Bool) {
+        #expect(Sky.isDark(at: at(zone, month, day, hour, minute), calendar: calendar(zone)) == isDark)
+    }
+
+    /// Far in the north there are days without a sunrise. They still have a morning.
+    @Test func aDayWithoutTheSunIsNotAllDark() {
+        #expect(!Sky.isDark(at: at("Arctic/Longyearbyen", 12, 26, 11), calendar: calendar("Arctic/Longyearbyen")))
+        #expect(Sky.isDark(at: at("Arctic/Longyearbyen", 12, 26, 6), calendar: calendar("Arctic/Longyearbyen")))
+    }
 }

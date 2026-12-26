@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.7.1
+
+- Fixed: at night the app was much too bright. It goes by the real sun now. From half an hour before sunset until sunrise the whole app is dark, even if your iPhone is in light mode, and what is done lies in soft lamplight. That also goes for a routine that began by day, and for one that you start before the sun is up.
+
 ## 2.7.0
 
 - Dynamic Island and Lock Screen: leave the app in the middle of your routine, and the task with its time stays at the top of the screen. Hold it, or look at your Lock Screen, for the whole card with Done and Pause. They work without opening Dawnline, and while your iPhone is locked as soon as Face ID has recognized you.

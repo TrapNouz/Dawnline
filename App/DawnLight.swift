@@ -58,6 +58,8 @@ struct DawnCut: View {
     static let deepBar = Color(RGB(0x4376BC))
     /// White under the veil.
     static let softGround = Color(RGB(0xF0E9E0))
+    /// Lamplight, for a routine that brings the light while it is dark outside.
+    static let lamplight = stops([(0xD08A56, 0), (0x8E5439, 0.06), (0x573529, 0.2), (0x35252A, 0.48), (0x211920, 1)])
     /// The land in the evening, over 420 points.
     static let dusk = stops([(0x4A3270, 0), (0x241F52, 0.17), (0x111838, 0.48), (0x090D22, 1)])
 
@@ -263,7 +265,7 @@ struct DrawingWarmUp: View {
             if isOn {
                 ZStack {
                     // Night over the land, words that the line cuts through, and a sun that jumps.
-                    DawnScene(top: 110, here: 1, sun: Spot(110, 104), up: 1, glow: 1, flash: 0, promise: 0.5, isEvening: false, isSoft: false)
+                    DawnScene(top: 110, here: 1, sun: Spot(110, 104), up: 1, glow: 1, flash: 0, promise: 0.5, isEvening: false, isSoft: false, isLamp: false)
                     DawnStars(top: 110, isBelow: false, seconds: 0)
                     BigNumber(text: "0:00", size: 80).shadow(color: .black.opacity(0.4), radius: 5).mask { DawnCut(top: 50, isBelow: false) }.opacity(0.9)
                     Canvas { context, _ in
@@ -308,8 +310,11 @@ extension AppModel {
     /// With very large text the pages scroll, and stay as they were.
     func usesDawn(_ typeSize: DynamicTypeSize) -> Bool { data.look == .dawn && !typeSize.isAccessibilitySize }
 
+    /// Night turns into day here, and day into night: once it is dark outside, the whole app is dark, on a light iPhone too. The other look follows the phone.
+    var nightScheme: ColorScheme? { data.look == .dawn && isDark ? .dark : nil }
+
     /// `scheme` is that of the phone.
-    func land(_ scheme: ColorScheme) -> DawnGround { scheme == .light ? .day : dayPart == .evening ? .lamp : .soft }
+    func land(_ scheme: ColorScheme) -> DawnGround { scheme == .light ? .day : isDark ? .lamp : .soft }
 
     var isRunning: Bool {
         guard let run else { return false }
@@ -321,13 +326,15 @@ extension AppModel {
         return run.finished.contains(run.current.id)
     }
     /// It was started in the evening, so its light goes out.
+    /// It began by day or early in the morning, and it is dark outside: what is done lies in lamplight then, not in daylight.
+    func isLampRun(_ scheme: ColorScheme) -> Bool { !isEveningRun && land(scheme) == .lamp }
     var isEveningRun: Bool { data.isEveningRun(endedAt: run?.endedAt ?? TestSupport.skyTime(calendar) ?? .now, calendar: calendar) }
 
-    /// How the Routine page looks once a routine is done: day for the rest of the day, or night after one in the evening. Nil follows the phone.
+    /// How the Routine page looks once a routine is done: day until it gets dark outside, or night after one in the evening. Nil follows the phone.
     var routineScheme: ColorScheme? {
-        if let run, run.isOver { return isEveningRun ? .dark : .light }
+        if let run, run.isOver { return isEveningRun ? .dark : isDark ? nil : .light }
         guard let result = routineResult else { return nil }
         if result.wasEvening == true { return .dark }
-        return dayPart == .evening ? nil : .light
+        return isDark ? nil : .light
     }
 }

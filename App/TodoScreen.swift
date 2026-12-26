@@ -180,7 +180,7 @@ struct TodoScreen: View {
         // With the dawn look, what was done before lies at the end of the page.
         let shown = TodoPart.allCases.filter { view.shows($0) && sections.has($0) && !(isDawn && $0 == .done) }
         if isDawn, sections.isDay {
-            RisenSun(isEvening: model.dayPart == .evening).frame(maxHeight: shown.isEmpty ? .infinity : nil).transition(.opacity)
+            RisenSun(isEvening: model.isDark && model.dayPart != .morning).frame(maxHeight: shown.isEmpty ? .infinity : nil).transition(.opacity)
         } else if shown.isEmpty, !isDawn || view.hidden.contains(where: sections.has) || sections.finishedCount == 0 {
             ContentUnavailableView {
                 Label("Nothing to show", systemImage: "eye.slash")

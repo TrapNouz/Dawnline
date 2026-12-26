@@ -195,7 +195,7 @@ The look that is Dawnline's own: what lies ahead is night, what is done is dayli
 - At the start night falls over the page. From then on the line climbs with the time, from above the buttons to below the top. Long tasks take more of the way than short ones, and each gets at least the room for its own mark (`Core/DawnLine.swift`).
 - Words are there twice, once in the colours of each side, and the line cuts between them. So everything can be read wherever the light is. In front of the sun they are dark.
 - The sun crosses the line from left to right while a task goes on. Done sends it into the tick of its task, and the next sun comes up only then. A task that is skipped or runs out of time lets it set. During a cooldown the line rests, and the sky gets brighter where the next sun will be.
-- After the last task the line sweeps over the whole page. The page stays day until the evening.
+- After the last task the line sweeps over the whole page. The page stays day until it gets dark outside.
 - A routine started in the evening does the opposite: a bright sky ahead, night below, and dark at the end.
 - Everything that moves is worked out in `Core/DawnMotion.swift` from the clock, as plain values. A test plays a whole routine picture by picture and fails when anything jumps.
 - For minutes at a time only the stars move. The rest is drawn again when it has moved by a pixel, so an hour of routine does not cost much battery.
@@ -213,7 +213,7 @@ The look that is Dawnline's own: what lies ahead is night, what is done is dayli
 
 **Limits**
 - Very large text keeps the classic look, because those pages have to scroll. With Reduce Motion the line stands where it belongs and nothing flies.
-- On a dark iPhone the day is softer, and once everything is done the sky is deep blue at the top, on both pages, so that the clock can be read on it. On the to-do page it becomes warm lamplight from five in the evening, so that nothing glares in a dark room.
+- On a dark iPhone the day is softer, and once everything is done the sky is deep blue at the top, on both pages, so that the clock can be read on it. From half an hour before the sun sets (or from five, if that is earlier) until it rises, it is warm lamplight on both pages, so that nothing glares in a dark room. A light iPhone doesn't change that: this look turns the whole app dark for the night. Horizon follows the phone.
 - Settings can switch to the classic look.
 
 ## Glass
