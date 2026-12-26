@@ -25,7 +25,7 @@ struct TodoScreen: View {
         // Reading the day makes the page sort itself again at midnight.
         // All of it is read out here: inside the reader alone, a change can be missed.
         let today = model.today, opened = model.opened, land = model.land(scheme), flying = model.flying
-        let isDawn = model.usesDawn(typeSize) && !isEmpty, sections = TodoSections(model.data, now: .now, calendar: model.calendar, settling: model.settling, isDawn: isDawn)
+        let hasSky = model.usesDawn(typeSize), isDawn = hasSky && !isEmpty, sections = TodoSections(model.data, now: .now, calendar: model.calendar, settling: model.settling, isDawn: isDawn)
         GeometryReader { geo in
             ScrollView {
                 ZStack(alignment: .top) {
@@ -49,11 +49,11 @@ struct TodoScreen: View {
             .onScrollGeometryChange(for: Double.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, y in model.todoScroll = y }
             .onScrollGeometryChange(for: Double.self) { $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom - $0.containerSize.height } action: { _, new in room = new }
             .scrollIndicators(.hidden)
-            .coversStatusBar(isDeep: isDawn && lit > 1 && land == .soft)
-            .environment(\.colorScheme, isDawn ? (lit > 1 ? land.scheme : .dark) : scheme)
+            .coversStatusBar(isDeep: hasSky && land == .soft)
+            .environment(\.colorScheme, hasSky ? model.outside : scheme)
             .background {
                 ZStack {
-                    if isDawn { NightSky() } else {
+                    if hasSky { HourSky(isSoft: scheme == .dark) } else {
                         Palette.page.overlay(alignment: .top) { LinearGradient(colors: [Palette.skyTop, Palette.page], startPoint: .top, endPoint: .bottom).frame(height: 320) }
                     }
                 }
@@ -66,7 +66,7 @@ struct TodoScreen: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Today").font(.largeTitle.weight(.bold)).foregroundStyle(Palette.ink).accessibilityAddTraits(.isHeader)
-                Text(today.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.body).foregroundStyle(Palette.soft)
+                Text(today.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.body).foregroundStyle(model.usesDawn(typeSize) && !model.isDark ? Palette.ink.opacity(0.85) : Palette.soft)
             }
             .padding(.leading, 16)
             .padding(.top, 12)
@@ -91,7 +91,7 @@ struct TodoScreen: View {
 
     // MARK: Night and day
 
-    /// What is still to do lies in the night, and what was done today in the light below the line. The line climbs with every tick.
+    /// What is still to do lies under the sky of the hour, and what was done today in the light below the line. The line climbs with every tick.
     /// `awaitsOne` means that something is on its way down.
     private func nightAndDay(_ sections: TodoSections, _ today: Date, _ geo: GeometryProxy, awaitsOne: Bool) -> some View {
         let isDay = sections.isDay, land = model.land(scheme), bar = Double(geo.frame(in: .global).maxY) + 18
@@ -109,15 +109,15 @@ struct TodoScreen: View {
                         // It comes once the light is up there, and goes at once.
                         if land == .soft { SoftSky().offset(y: -geo.safeAreaInsets.top).opacity(isDay ? 1 : 0).animation(.easeInOut(duration: isDay ? 0.5 : 0.2).delay(isDay ? 0.3 : 0), value: isDay) }
                     }
-                    .environment(\.colorScheme, isDay ? land.scheme : .dark)
-                    .environment(\.cardGround, isDay ? land.cards : .night)
+                    .environment(\.colorScheme, model.outside)
+                    .environment(\.cardGround, model.isDark ? .night : .page)
                 case .line:
                     DawnEdge(isDay: isDay, land: land, count: sections.finishedCount + sections.thrownAway)
                         .onGeometryChange(for: Int.self) { edge in
                             let y = Double(edge.frame(in: .global).maxY) - DawnEdge.foot
                             return y > bar ? 0 : y > 40 ? 1 : 2
                         } action: { now in
-                            withAnimation(.smooth(duration: 0.3)) { (lit, model.barIsLit) = (now, now > 0) }
+                            withAnimation(.smooth(duration: 0.3)) { (lit, model.barIsLit) = (now, now > 0 && !(isDay && model.isDark)) }
                         }
                         .zIndex(-1)
                 case .done:
@@ -125,7 +125,7 @@ struct TodoScreen: View {
                         .padding(.horizontal, 16)
                         .padding(.bottom, 20)
                         .environment(\.colorScheme, land.scheme)
-                        .environment(\.cardGround, land.cards)
+                        .environment(\.cardGround, isDay && model.isDark ? .night : land.cards)
                 }
             }
         }
@@ -180,7 +180,7 @@ struct TodoScreen: View {
         // With the dawn look, what was done before lies at the end of the page.
         let shown = TodoPart.allCases.filter { view.shows($0) && sections.has($0) && !(isDawn && $0 == .done) }
         if isDawn, sections.isDay {
-            RisenSun(isEvening: model.dayPart == .evening).frame(maxHeight: shown.isEmpty ? .infinity : nil).transition(.opacity)
+            RisenSun(isEvening: model.dayPart == .evening || model.isDark && model.dayPart != .morning).frame(maxHeight: shown.isEmpty ? .infinity : nil).transition(.opacity)
         } else if shown.isEmpty, !isDawn || view.hidden.contains(where: sections.has) || sections.finishedCount == 0 {
             ContentUnavailableView {
                 Label("Nothing to show", systemImage: "eye.slash")

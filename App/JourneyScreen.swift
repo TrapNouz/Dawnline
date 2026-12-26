@@ -5,6 +5,8 @@ import DawnlineCore
 struct JourneyScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Another stage, tapped to have a look at it.
     @State private var looksAt: Stage?
     /// Counts the stages that were looked at. Each one gets a sky of its own.
@@ -15,7 +17,7 @@ struct JourneyScreen: View {
 
     var body: some View {
         // Read out here: inside the reader alone, a change can be missed.
-        let journey = self.journey
+        let journey = self.journey, hasSky = model.usesDawn(typeSize), isDay = hasSky && !model.isDark, isSoft = isDay && scheme == .dark, isNight = hasSky && model.isDark, ground = Palette.ground(on: isNight ? .night : .page)
         GeometryReader { geo in
             let scale = geo.size.width / CometScene.width, top = geo.safeAreaInsets.top
             ScrollView {
@@ -38,30 +40,34 @@ struct JourneyScreen: View {
                     .padding(.bottom, 24)
                     .frame(maxWidth: .infinity)
                     .background {
-                        Hill().fill(Palette.ground)
+                        Hill().fill(ground)
                             // The ground goes on below, so no sky shows under it.
-                            .overlay(alignment: .bottom) { Palette.ground.frame(height: 1000).offset(y: 999) }
+                            .overlay(alignment: .bottom) { ground.frame(height: 1000).offset(y: 999) }
                     }
                 }
                 .frame(minHeight: geo.size.height, alignment: .top)
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
-            .coversStatusBar()
+            .coversStatusBar(isDeep: isSoft)
             .background(alignment: .top) {
                 ZStack(alignment: .top) {
                     // Starts anew for every stage, so each one comes flying in. The new sky lies under the old one, which fades away.
-                    CometSky(stage: shown, journey: journey, isCalm: reduceMotion || TestSupport.isCalm)
+                    CometSky(stage: shown, journey: journey, isCalm: reduceMotion || TestSupport.isCalm, day: isDay ? DawnColors.cometDay(model.sky.phase, isSoft: isSoft) : nil)
                         .frame(height: CometScene.height * scale)
                         .id(looks)
                         .zIndex(Double(-looks))
                         .transition(.asymmetric(insertion: .identity, removal: .opacity))
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
-                .background(Palette.ground)
+                .background(ground)
                 .ignoresSafeArea()
             }
         }
+        // As light as the other tabs, by the sun.
+        .environment(\.colorScheme, hasSky ? model.outside : scheme)
+        .environment(\.cardGround, isNight ? .night : .page)
+        .overlay { if isSoft { DawnColors.veil.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) } }
     }
 
     // MARK: Level
@@ -271,18 +277,21 @@ struct CometSky: View {
     let journey: Journey
     /// Nothing moves.
     let isCalm: Bool
+    /// The colours of the sky by day. At night every stage has its own.
+    let day: [Color]?
     @State private var flight: CometFlight
 
-    init(stage: Stage, journey: Journey, isCalm: Bool) {
+    init(stage: Stage, journey: Journey, isCalm: Bool, day: [Color]? = nil) {
         self.stage = stage
         self.journey = journey
         self.isCalm = isCalm
+        self.day = day
         _flight = State(initialValue: CometFlight(stage, journey))
     }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 60, paused: isCalm)) { time in
-            MarkCanvas(marks: isCalm ? flight.still : flight.marks(at: time.date), width: CometScene.width, sky: stage)
+            MarkCanvas(marks: isCalm ? flight.still(isDay: day != nil) : flight.marks(at: time.date, isDay: day != nil), width: CometScene.width, sky: stage, day: day)
         }
         .accessibilityHidden(true)
     }
@@ -294,11 +303,18 @@ struct CometSky: View {
     private var last: Date?
 
     /// For Reduce Motion.
-    private(set) lazy var still = CometScene.still(scene.stage, crystal: scene.crystal, rays: scene.rays, suns: scene.suns)
+    func still(isDay: Bool) -> [Mark] {
+        if let last = stills[isDay] { return last }
+        let marks = CometScene.still(scene.stage, crystal: scene.crystal, rays: scene.rays, suns: scene.suns, isDay: isDay)
+        stills[isDay] = marks
+        return marks
+    }
+    private var stills: [Bool: [Mark]] = [:]
 
     init(_ stage: Stage, _ journey: Journey) { scene = CometScene(stage: stage, crystal: journey.newest, rays: journey.rays, suns: journey.suns) }
 
-    func marks(at date: Date) -> [Mark] {
+    func marks(at date: Date, isDay: Bool) -> [Mark] {
+        scene.isDay = isDay
         // The same moment twice changes nothing.
         scene.step(last.map { date.timeIntervalSince($0) } ?? 1.0 / 60)
         last = date

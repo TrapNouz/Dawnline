@@ -34,13 +34,16 @@ enum Palette {
     static let skyTop = dynamic(0xCFE2FB, 0x1A2A40)
     static let dawnTop = dynamic(0xFFE6CC, 0x3A2616)
 
+    /// The ground below a sky. At night it is as blue as the sky itself, on every tab.
+    @MainActor static func ground(on ground: CardGround) -> Color { ground == .night ? DawnColors.nightPage : Palette.ground }
+
     /// A card takes on a little of what it lies on.
     static func card(_ color: Color, on ground: CardGround) -> Color {
-        guard ground != .page, let shade = [tile, quiet, sheet].firstIndex(of: color) else { return color }
+        guard ground != .page, let shade = [tile, quiet, sheet, card].firstIndex(of: color) else { return color }
         return ground == .night ? nightCards[shade] : lampCards[shade]
     }
-    private static let nightCards = [0x1A2040, 0x272E54, 0x2C345C].map { Color(uiColor: UIColor(hex: $0)) }
-    private static let lampCards = [0x4B3733, 0x5B4540, 0x674F48].map { Color(uiColor: UIColor(hex: $0)) }
+    private static let nightCards = [0x1A2040, 0x272E54, 0x2C345C, 0x1A2040].map { Color(uiColor: UIColor(hex: $0)) }
+    private static let lampCards = [0x4B3733, 0x5B4540, 0x674F48, 0x4B3733].map { Color(uiColor: UIColor(hex: $0)) }
 }
 
 /// What cards lie on.
@@ -218,6 +221,7 @@ private struct Stars: View {
 }
 
 struct HorizonView: View {
+    @Environment(\.cardGround) private var ground
     /// How far the sun or the moon is on its way across, 0 to 1.
     var progress: Double
     /// How high it is above halfway behind the horizon, in points.
@@ -241,7 +245,7 @@ struct HorizonView: View {
                     if moon > 0 { MoonView(age: moonAge).scaleEffect(x: isMoonMirrored ? -1 : 1).opacity(moon) }
                 }
                 .position(x: x, y: horizon.y(at: x) - lift)
-                GroundShape().fill(Palette.ground)
+                GroundShape().fill(Palette.ground(on: ground))
                 RippleLine(end: x + (width - x) * full, phase: phase)
                     .stroke(Palette.line, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
             }

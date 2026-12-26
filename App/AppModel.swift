@@ -129,6 +129,8 @@ final class AppModel {
     private(set) var minute = Date(timeIntervalSince1970: (Date.now.timeIntervalSince1970 / 60).rounded(.down) * 60)
     @ObservationIgnored private var skyMinute = 0
     private(set) var dayPart = DayPart(at: TestSupport.skyTime(.current) ?? .now, calendar: .current)
+    /// It is dark outside, so nothing may glare.
+    private(set) var isDark = Sky.isDark(at: TestSupport.skyTime(.current) ?? .now, calendar: .current)
 
     /// iOS hears nothing of what goes on here: no notifications, and no question whether it may send them.
     @ObservationIgnored private let isSilent: Bool
@@ -234,6 +236,8 @@ final class AppModel {
             let new = Self.skyNow()
             // Back after a while, the sun goes to where it is by now.
             if new != sky { withAnimation(.smooth(duration: 1.2)) { sky = new } }
+            let dark = Sky.isDark(at: TestSupport.skyTime(calendar) ?? now, calendar: calendar)
+            if dark != isDark { withAnimation(.smooth(duration: 1.2)) { isDark = dark } }
         }
         showEvents(at: now)
         followQuick(at: now)

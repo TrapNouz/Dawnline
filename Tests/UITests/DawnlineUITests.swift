@@ -765,6 +765,46 @@ final class DawnlineUITests: XCTestCase {
         shot("K5 all of it is day")
     }
 
+    /// Once the sun is gone nothing glares on a dark iPhone, not even a routine that began by day.
+    func testNothingGlaresAtNight() {
+        launch("-dark", "-todo", "-few", "-hour", "22")
+        XCTAssertTrue(done("Return the parcel").waitForExistence(timeout: 10))
+        done("Return the parcel").tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("N2 to-do at night")
+        for title in ["Call the dentist", "Buy flowers"] {
+            done(title).tap()
+            XCTAssertTrue(undone(title).waitForExistence(timeout: 5))
+        }
+        shows("Enjoy your evening.")
+        shot("N3 all done at night")
+        launch("-dark", "-running", "-sinceNoon", "-hour", "22")
+        isInReach("done")
+        shot("N4 began by day")
+        launch("-dark", "-running", "-hour", "5")
+        isInReach("done")
+        shot("N5 before sunrise")
+        launch("-dark", "-short", "-sinceNoon", "-running", "-hour", "22")
+        for _ in 0..<3 where app.buttons["Skip"].waitForExistence(timeout: 5) { app.buttons["Skip"].tap() }
+        Thread.sleep(forTimeInterval: 3)
+        shot("N6 over at night")
+    }
+
+    /// Every tab shows the same sky at the same hour: day while the sun is up, night once it has set. The iPhone itself can be light or dark.
+    func testEveryTabGoesWithTheSun() {
+        for (hour, look) in [("6", "-dark"), ("13", "-dark"), ("18", "-dark"), ("22", "-dark"), ("13", "-light"), ("22", "-light")] {
+            launch("-few", "-hour", hour, look, "-corners", "round")
+            XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+            shot("S\(hour) \(look) 1")
+            for (index, tab) in ["To-do", "Quick", "Journey"].enumerated() {
+                app.buttons[tab].tap()
+                XCTAssertTrue(app.buttons[["sectionMenu", "quickHistory", "xp"][index]].waitForExistence(timeout: 5) || tab == "Journey")
+                Thread.sleep(forTimeInterval: 1)
+                shot("S\(hour) \(look) \(index + 2)")
+            }
+        }
+    }
+
     /// In the evening it is the other way round: the light goes out.
     func testTheEveningGetsDark() {
         launch("-running", "-hour", "21")

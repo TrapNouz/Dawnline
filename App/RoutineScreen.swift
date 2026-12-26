@@ -11,8 +11,8 @@ struct RoutineScreen: View {
     @State private var below: RoutineRun?
 
     private var going: RoutineRun? { model.isRunning ? model.run : nil }
-    /// A day that is done, on a dark iPhone: a little softer.
-    private var isVeiled: Bool { scheme == .dark && model.usesDawn(typeSize) && model.routineScheme == .light }
+    /// By day on a dark iPhone: a little softer.
+    private var isVeiled: Bool { scheme == .dark && model.usesDawn(typeSize) && !model.isDark }
 
     /// One page all along. Only what is on it changes, so the sky stays and the sun can glide.
     /// With the dawn look, the running routine lies over it: night falls on this page, and lets it go again.
@@ -20,12 +20,13 @@ struct RoutineScreen: View {
         let isDawn = model.usesDawn(typeSize), isCovered = isDawn && model.isRunning
         ZStack {
             page(model.run, going: isDawn ? nil : going, isCovered: isCovered)
-                .environment(\.colorScheme, isDawn ? model.routineScheme ?? scheme : scheme)
+                .environment(\.colorScheme, isDawn ? model.outside : scheme)
+                .environment(\.cardGround, isDawn && model.isDark ? .night : .page)
                 .accessibilityHidden(isCovered)
                 .allowsHitTesting(!isCovered)
             if isDawn {
                 if isVeiled { DawnColors.veil.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true).transition(.opacity) }
-                DawnRunPage(run: going, isDone: model.isLastDone, isEvening: model.isEveningRun)
+                DawnRunPage(run: going, isDone: model.isLastDone, isEvening: model.isEveningRun, isLamp: model.isLampRun(scheme))
             }
         }
         .background { if isDawn { DrawingWarmUp() } }
@@ -95,6 +96,7 @@ private struct RunFeedback: ViewModifier {
 
 /// Sky above, ground below, the horizon between them. Scrolls only when the text is too large to fit.
 struct MorningPage<Top: View, Line: View, Bottom: View>: View {
+    @Environment(\.cardGround) private var ground
     let phase: Sky.Phase
     /// For a page of the day on a dark iPhone.
     var isDeep = false
@@ -117,9 +119,9 @@ struct MorningPage<Top: View, Line: View, Bottom: View>: View {
                         .padding(.horizontal, 20)
                         .padding(.bottom, 20)
                         .frame(maxWidth: .infinity)
-                        .background(Palette.ground)
+                        .background(Palette.ground(on: ground))
                         // The ground goes on below, so no sky shows under it while the page grows or shrinks.
-                        .background(alignment: .bottom) { Palette.ground.frame(height: 1000).offset(y: 999) }
+                        .background(alignment: .bottom) { Palette.ground(on: ground).frame(height: 1000).offset(y: 999) }
                 }
                 .frame(minHeight: geo.size.height)
             }
@@ -131,7 +133,7 @@ struct MorningPage<Top: View, Line: View, Bottom: View>: View {
                 VStack(spacing: 0) {
                     SkyView(phase: phase)
                         .overlay { LinearGradient(stops: DawnColors.deepSky, startPoint: .top, endPoint: .bottom).opacity(isDeep ? 1 : 0) }
-                    Palette.ground.frame(height: geo.size.height * 0.2)
+                    Palette.ground(on: ground).frame(height: geo.size.height * 0.2)
                 }
                 .ignoresSafeArea()
             }
