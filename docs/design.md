@@ -127,7 +127,7 @@ Bottles can also be added outside the routine, from the start screen.
 **Packs** are routines in a small JSON file ending in `.dawnline`, sent with the share sheet and opened from any app.
 
 - A pack holds names, icons, times, weekdays and water goals. It never holds results, to-dos, settings or anything that runs.
-- Opening one only shows it. Routines become routines of the day by default, or new profiles when they are for different weekdays; one routine can also join or replace an existing one, with a question before replacing.
+- Opening one only shows it. Routines become routines of the day by default, or new profiles when one of them is for certain weekdays; one routine can also join or replace an existing one, with a question before replacing.
 - Weekdays and start times are sent only if the maker switches that on, and used only if the receiver does. They never take a weekday from another profile.
 - A file can come from anyone, so every value is limited and cleaned: at most 1 MB, 20 routines and 100 tasks each, known icons only, no hidden characters.
 - The first number in the file is its format. A file from a newer app says so instead of opening wrongly. Format 1 must keep opening forever.

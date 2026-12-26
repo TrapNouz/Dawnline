@@ -476,8 +476,8 @@ private struct AddPackPage: View {
             chosen = Set(pack.routines.indices)
             // An empty routine is the obvious place. Anything else stays as it is, unless asked.
             if !model.data.usesProfiles, model.data.tasks.isEmpty { target = .routine(RoutineProfile.mainID) }
-            // For other days, such as one for work and one for the weekend.
-            else if pack.routines.count > 1, pack.routines.allSatisfy({ !$0.weekdays.isEmpty }), Set(pack.routines.map(\.weekdays)).count > 1 { target = .newProfile }
+            // Made for certain days of the week, such as three for the gym and quiet ones in between.
+            else if pack.routines.contains(where: { !$0.weekdays.isEmpty }) { target = .newProfile }
         }
         .animation(.smooth(duration: 0.3), value: chosen)
         .animation(.smooth(duration: 0.3), value: target)

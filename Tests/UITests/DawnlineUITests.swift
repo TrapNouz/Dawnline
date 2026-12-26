@@ -2448,6 +2448,23 @@ final class DawnlineUITests: XCTestCase {
         XCTAssertTrue(app.buttons["profileMenu"].waitForExistence(timeout: 5))
     }
 
+    /// The same pack for one day: both come onto the line, beside the routine that was there.
+    func testAPackBecomesRoutines() {
+        launch("-pack")
+        shows("Train and rest")
+        let target = app.buttons["packTarget"].firstMatch
+        reach(target)
+        target.tap()
+        app.buttons["New routines"].firstMatch.tap()
+        XCTAssertEqual(app.buttons["addPack"].label, "Add 2 routines")
+        shot("RF pack as routines")
+        app.buttons["addPack"].tap()
+        XCTAssertTrue(stop("Rest day").waitForExistence(timeout: 5))
+        XCTAssertTrue(stop("Rest day").isSelected)
+        XCTAssertTrue(stop("Gym day").exists && stop("Morning").exists)
+        shot("RG routines from a pack")
+    }
+
     func testOnePackRoutineReplacesMine() {
         launch("-pack", "-dark")
         shows("Train and rest")
