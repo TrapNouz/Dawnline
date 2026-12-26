@@ -22,7 +22,9 @@ struct ThemePage: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 18)
                 // The lines have no glass. They come in two colours instead.
-                if look == .ink { tones.padding(.top, 6) } else { GlassChoice().padding(.top, 6) }
+                if look == .dawn { atNight }
+                if look == .ink || model.data.linesAtNight && look == .dawn { tones.padding(.top, 6) }
+                if model.look != .ink { GlassChoice().padding(.top, 6) }
             }
             .padding(16)
         }
@@ -53,6 +55,26 @@ struct ThemePage: View {
         guard look != model.data.look else { return }
         guard !reduceMotion, !TestSupport.isCalm, let spot = spots[look] else { return withAnimation(.smooth(duration: 0.3)) { model.change { $0.look = look } } }
         ThemeDrop.spread(from: spot, line: look == .ink ? model.data.inkTone.shine : nil) { model.change { $0.look = look } }
+    }
+
+    private var atNight: some View {
+        Toggle(isOn: Binding(get: { model.data.linesAtNight }, set: { new in turn(new) })) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Lines at night").font(.body.weight(.medium)).foregroundStyle(Palette.ink)
+                Text("Original by day, Lines once the sun has set").font(.subheadline).foregroundStyle(Palette.soft)
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 13)
+        .onCard(Palette.tile)
+        .accessibilityIdentifier("linesAtNight")
+    }
+
+    /// At night it can be seen at once, and spreads from the picture of the theme that comes.
+    private func turn(_ isOn: Bool) {
+        let look: Look = isOn ? .ink : .dawn
+        guard model.isDark, !model.isRunning, !reduceMotion, !TestSupport.isCalm, let spot = spots[look] else { return withAnimation(.smooth(duration: 0.3)) { model.change { $0.linesAtNight = isOn } } }
+        ThemeDrop.spread(from: spot, line: isOn ? model.data.inkTone.shine : nil) { model.change { $0.linesAtNight = isOn } }
     }
 
     private var tones: some View {

@@ -86,7 +86,7 @@ extension AppData {
     /// Nil when there is nothing to show. One thing at a time: a routine first, then a time that is taken, then quick tasks. The number of open tasks only when nothing runs.
     public func island(at now: Date, calendar: Calendar) -> Island? {
         var island = shown(at: now, calendar: calendar)
-        if look == .ink { island?.ink = inkTone }
+        if look(isDark: Sky.isDark(at: now, calendar: calendar)) == .ink { island?.ink = inkTone }
         return island
     }
 

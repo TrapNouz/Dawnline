@@ -36,6 +36,7 @@ Bottles can also be added outside the routine, from the start screen.
 - No grey areas, no gradients and nothing large that is bright. The page behind the lines stays as dark as it is, and behind words the lines step back softly.
 - Cards are barely lighter than the page and have a thin rim. Symbols are outlines (`InkSymbol`) on a round ground, in the one colour. Buttons are solid.
 - With very large text the running page scrolls, as in the other themes, and with "Reduce Motion" only the time moves the lines.
+- "Lines at night" (off until someone wants it) shows Original by day and Lines from sunset to sunrise. `AppModel.look` is what is shown, `AppData.look` what was chosen. It never changes in the middle of a routine.
 
 **Dynamic Island and Lock Screen**
 

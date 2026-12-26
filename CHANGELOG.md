@@ -5,6 +5,8 @@
 - Themes: choose the look of the whole app under Settings > Theme. Three small phones show how each one moves, and a drop spreads over your screen when you pick one.
 - Lines, a new theme that is always dark, in white or in gold. While a task runs, its time rises from the bottom as many fine lines that move like water. Done fills the screen with them, and the cooldown lets them sink again.
 - In Lines the bar under a quick task is its timer, a pen crosses out what is done, a dot hops from tab to tab, and a line runs over the screen when the page changes. The Dynamic Island has the same colour.
+- Lines at night, if you like: Original by day, and Lines once the sun has set. Switch it on under Settings > Theme.
+- Two new app icons, White lines and Gold lines.
 - The look you know is called Original now, and "Classic" is called Horizon.
 
 ## 2.7.1

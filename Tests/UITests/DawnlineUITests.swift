@@ -939,6 +939,22 @@ final class DawnlineUITests: XCTestCase {
         shot("G5 journey")
     }
 
+    /// Original by day, Lines once the sun has set.
+    func testLinesAtNight() {
+        launch("-atNight", "-hour", "13", "-corners", "round")
+        openSettings("Theme")
+        XCTAssertTrue(app.buttons["look dawn"].isSelected)
+        XCTAssertEqual(app.switches["linesAtNight"].firstMatch.value as? String, "1")
+        XCTAssertTrue(app.sliders["glass"].exists, "by day it is Original, with its glass")
+        shot("I11 lines at night, by day")
+        launch("-atNight", "-hour", "22", "-corners", "round")
+        XCTAssertTrue(app.buttons["start"].waitForExistence(timeout: 10))
+        shot("I12 the same at night")
+        openSettings("Theme")
+        XCTAssertFalse(app.sliders["glass"].exists)
+        shot("I13 its page at night")
+    }
+
     /// Filmed: the button that turns into a line, the ink that rises, Done, the cooldown, the hopping dot, and the drop when another theme is chosen.
     func testMotionOfInk() {
         launch("-ink", "-dark", "-corners", "round", "-short", "-motion")

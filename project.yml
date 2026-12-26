@@ -49,7 +49,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIconDawn
         # The other icons can be chosen in the app's settings.
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: >-
-          AppIconWhite AppIconSteps AppIcon AppIconLight AppIconAutomatic AppIconGlass AppIconSunTimer AppIconDSwitch AppIconDawnLines AppIconNewPage AppIconHalfSun AppIconLetterD AppIconOneLine AppIconFirstLight AppIconDone AppIconComet AppIconReflection AppIconSunrise AppIconDawnCrystal
+          AppIconWhite AppIconSteps AppIconWhiteLines AppIconGoldLines AppIcon AppIconLight AppIconAutomatic AppIconGlass AppIconSunTimer AppIconDSwitch AppIconDawnLines AppIconNewPage AppIconHalfSun AppIconLetterD AppIconOneLine AppIconFirstLight AppIconDone AppIconComet AppIconReflection AppIconSunrise AppIconDawnCrystal
       configs:
         # The tests stop at any code iOS runs on the wrong thread. For people using the app, going on is better than closing.
         release:

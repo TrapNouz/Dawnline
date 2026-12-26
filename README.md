@@ -22,7 +22,7 @@ An iPhone app that walks you through your morning one task at a time, with a to-
 - **Hands-free:** a shower ends by itself when the water stops, brushing your teeth when you put the toothbrush away. Dawnline hears it, on your iPhone only. Off until you switch it on for a task.
 - **You're up:** a notification as soon as you are out of bed, from your first steps, your alarm, waking up or your charger. Off until you set it up.
 - **Themes:** Original, whose sky follows the real sun, Horizon with a sun that crosses the sky, and Lines, always dark, in which the time of a task rises as fine white or golden lines.
-- **App icons:** the sun behind a line of frosted glass, and nineteen others to choose from.
+- **App icons:** the sun behind a line of frosted glass, and twenty-one others to choose from.
 - **Corners:** six styles for every card, row and button, from smooth like the iPhone to cut.
 
 Built for iOS 27. No account and no servers: what you write stays on the phone, and in Apple's Calendar, Reminders or your Obsidian vault if you connect them.

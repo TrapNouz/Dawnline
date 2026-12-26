@@ -10,6 +10,11 @@ public enum Look: String, Codable, CaseIterable, Sendable {
     case ink
 }
 
+extension AppData {
+    /// The theme to show right now. With "Lines at night", Original makes room for them once the sun has set.
+    public func look(isDark: Bool) -> Look { look == .dawn && linesAtNight && isDark ? .ink : look }
+}
+
 /// What colour the lines of `Look.ink` have.
 public enum InkTone: String, Codable, CaseIterable, Sendable { case white, gold }
 

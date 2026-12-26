@@ -153,4 +153,17 @@ import Testing
             last = now
         }
     }
+
+    @Test func linesAtNight() throws {
+        var data = AppData()
+        #expect(data.look(isDark: true) == .dawn, "off until someone wants it")
+        data.linesAtNight = true
+        #expect(data.look(isDark: false) == .dawn && data.look(isDark: true) == .ink)
+        #expect(try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(data)).linesAtNight)
+        // Someone who chose another theme keeps it by day and by night.
+        data.look = .classic
+        #expect(data.look(isDark: true) == .classic)
+        data.look = .ink
+        #expect(data.look(isDark: false) == .ink)
+    }
 }
