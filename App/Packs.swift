@@ -202,11 +202,11 @@ struct PackEditor: View {
     }
 
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    /// A profile without tasks has nothing to send.
-    private var choices: [RoutineProfile] { model.data.allProfiles.filter { !model.data.tasks(in: $0.id).isEmpty } }
+    /// A routine without tasks has nothing to send.
+    private var choices: [DayRoutine] { model.data.allRoutines.filter { !model.data.tasks(in: $0.id).isEmpty } }
     /// With one routine there is nothing to choose.
-    private var picked: [RoutineProfile] { choices.count == 1 ? choices : choices.filter { chosen.contains($0.id) } }
-    private var haveTimes: Bool { picked.contains { !$0.weekdays.isEmpty || $0.minutes != nil } }
+    private var picked: [DayRoutine] { choices.count == 1 ? choices : choices.filter { chosen.contains($0.id) } }
+    private var haveTimes: Bool { picked.contains { let times = model.data.timesToShare(of: $0); return !times.weekdays.isEmpty || times.start != nil } }
 
     var body: some View {
         NavigationStack {
@@ -226,7 +226,7 @@ struct PackEditor: View {
             .editorPage(title: original == nil ? "New pack" : "Edit pack", top: Palette.dawnTop, canSave: !trimmed.isEmpty && !picked.isEmpty, save: save)
         }
         .onChange(of: name) { icon.update(name: name, fallback: Pack.symbol) }
-        .onAppear { if original == nil, chosen.isEmpty, !model.data.tasks(in: model.todaysProfile.id).isEmpty { chosen = [model.todaysProfile.id] } }
+        .onAppear { if original == nil, chosen.isEmpty, !model.data.tasks(in: model.todaysRoutine.id).isEmpty { chosen = [model.todaysRoutine.id] } }
     }
 
     private var words: some View {
@@ -253,14 +253,14 @@ struct PackEditor: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Routines in this pack").sectionTitle().padding(.horizontal, 4)
             Rows {
-                ForEach(Array(choices.enumerated()), id: \.element.id) { index, profile in
-                    let on = chosen.contains(profile.id)
-                    Button { if on { chosen.remove(profile.id) } else { chosen.insert(profile.id) } } label: {
+                ForEach(Array(choices.enumerated()), id: \.element.id) { index, routine in
+                    let on = chosen.contains(routine.id)
+                    Button { if on { chosen.remove(routine.id) } else { chosen.insert(routine.id) } } label: {
                         HStack(spacing: 14) {
-                            Badge(symbol: profile.symbol, fill: Tint.orange.fill, ink: Tint.orange.ink)
+                            Badge(symbol: model.data.symbolToShare(of: routine), fill: Tint.orange.fill, ink: Tint.orange.ink)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(profile.name).font(.body.weight(.medium)).foregroundStyle(Palette.ink)
-                                Text(model.summary(of: profile.id)).font(.subheadline).foregroundStyle(Palette.soft)
+                                Text(model.data.fullName(of: routine)).font(.body.weight(.medium)).foregroundStyle(Palette.ink)
+                                Text(model.summary(of: routine.id)).font(.subheadline).foregroundStyle(Palette.soft)
                             }
                             Spacer(minLength: 8)
                             TickMark(on: on)
@@ -431,20 +431,22 @@ struct OpenedPackSheet: View {
 }
 
 private struct AddPackPage: View {
+    private enum Target: Hashable { case newRoutine, newProfile, routine(UUID) }
+
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let pack: Pack
     @State private var chosen: Set<Int> = []
-    /// Nil makes a new profile.
-    @State private var target: UUID?
+    @State private var target = Target.newRoutine
     @State private var replaces = false
     @State private var usesTimes = false
     @State private var confirmsReplace = false
 
     private var picked: [Pack.Routine] { pack.routines.indices.filter(chosen.contains).map { pack.routines[$0] } }
-    /// Several routines in one would make a very long morning, so each gets a profile.
-    private var profile: UUID? { picked.count == 1 ? target : nil }
-    private var isTaken: Bool { profile.map { !model.data.tasks(in: $0).isEmpty } ?? false }
+    /// Several routines in one would make a very long morning, so each one stays on its own.
+    private var place: Target { if picked.count > 1, case .routine = target { .newRoutine } else { target } }
+    private var old: UUID? { if case .routine(let id) = place { id } else { nil } }
+    private var isTaken: Bool { old.map { !model.data.tasks(in: $0).isEmpty } ?? false }
 
     var body: some View {
         ScrollView {
@@ -462,7 +464,7 @@ private struct AddPackPage: View {
                 .disabled(picked.isEmpty)
                 .opacity(picked.isEmpty ? 0.4 : 1)
                 .accessibilityIdentifier("addPack")
-                .confirmationDialog("Replace \(taskCount) in \(name(of: profile)) with this routine?", isPresented: $confirmsReplace, titleVisibility: .visible) {
+                .confirmationDialog("Replace \(taskCount) in \(name(of: old)) with this routine?", isPresented: $confirmsReplace, titleVisibility: .visible) {
                     Button("Replace", role: .destructive, action: add)
                 }
                 .padding(.horizontal, 20)
@@ -473,7 +475,9 @@ private struct AddPackPage: View {
             guard chosen.isEmpty else { return }
             chosen = Set(pack.routines.indices)
             // An empty routine is the obvious place. Anything else stays as it is, unless asked.
-            if !model.data.usesProfiles, model.data.tasks.isEmpty { target = RoutineProfile.mainID }
+            if !model.data.usesProfiles, model.data.tasks.isEmpty { target = .routine(RoutineProfile.mainID) }
+            // For other days, such as one for work and one for the weekend.
+            else if pack.routines.count > 1, pack.routines.allSatisfy({ !$0.weekdays.isEmpty }), Set(pack.routines.map(\.weekdays)).count > 1 { target = .newProfile }
         }
         .animation(.smooth(duration: 0.3), value: chosen)
         .animation(.smooth(duration: 0.3), value: target)
@@ -481,46 +485,53 @@ private struct AddPackPage: View {
     }
 
     private var taskCount: String {
-        let count = profile.map { model.data.tasks(in: $0).count } ?? 0
+        let count = old.map { model.data.tasks(in: $0).count } ?? 0
         return count == 1 ? "the task" : "the \(count) tasks"
     }
 
     private func name(of id: UUID?) -> String {
-        guard let id else { return "a new profile" }
-        return model.data.usesProfiles ? model.data.profile(id).name : "my routine"
+        guard let id, model.data.allRoutines.count > 1 else { return "my routine" }
+        return model.data.fullName(of: model.data.routine(id))
     }
 
     private var title: String {
-        if picked.count > 1 { return "Add \(picked.count) profiles" }
-        guard profile != nil else { return "Add as a new profile" }
-        return isTaken && replaces ? "Replace \(name(of: profile))" : "Add to \(name(of: profile))"
+        switch place {
+        case .newRoutine: picked.count > 1 ? "Add \(picked.count) routines" : "Add as a new routine"
+        case .newProfile: picked.count > 1 ? "Add \(picked.count) profiles" : "Add as a new profile"
+        case .routine(let id): isTaken && replaces ? "Replace \(name(of: id))" : "Add to \(name(of: id))"
+        }
     }
 
     private var options: some View {
-        let offersTimes = profile == nil && picked.contains(where: \.suggestsTimes), count = (picked.count == 1 ? 1 : 0) + (offersTimes || isTaken ? 1 : 0)
+        let offersTimes = switch place {
+        case .newRoutine: picked.contains { $0.start != nil }
+        case .newProfile: picked.contains(where: \.suggestsTimes)
+        case .routine: false
+        }
+        let count = 1 + (offersTimes || isTaken ? 1 : 0)
         return VStack(alignment: .leading, spacing: 10) {
             Rows {
-                if picked.count == 1 {
-                    HStack {
-                        Text("Add to")
-                        Spacer()
-                        Picker("Add to", selection: $target) {
-                            Text("A new profile").tag(UUID?.none)
-                            ForEach(model.data.allProfiles) { Text(model.data.usesProfiles ? $0.name : "My routine").tag(UUID?.some($0.id)) }
+                HStack {
+                    Text("Add to")
+                    Spacer()
+                    Picker("Add to", selection: Binding(get: { place }, set: { target = $0 })) {
+                        Text(picked.count > 1 ? "New routines" : "A new routine").tag(Target.newRoutine)
+                        Text(picked.count > 1 ? "New profiles" : "A new profile").tag(Target.newProfile)
+                        if picked.count == 1 {
+                            ForEach(model.data.allRoutines) { Text(model.data.allRoutines.count > 1 ? model.data.fullName(of: $0) : "My routine").tag(Target.routine($0.id)) }
                         }
-                        .accessibilityIdentifier("packTarget")
                     }
-                    .padding(.leading, 18)
-                    .padding(.trailing, 8)
-                    .frame(minHeight: 56)
-                    .tile(0, of: count)
-                    .zIndex(1)
-                    .transition(.settle(reduceMotion))
+                    .accessibilityIdentifier("packTarget")
                 }
+                .padding(.leading, 18)
+                .padding(.trailing, 8)
+                .frame(minHeight: 56)
+                .tile(0, of: count)
+                .zIndex(1)
                 if isTaken {
                     Toggle("Replace what's there", isOn: $replaces).linesSwitches().padding(.horizontal, 18).frame(minHeight: 56).tile(count - 1, of: count).accessibilityIdentifier("replaces").transition(.unfold(0, reduceMotion: reduceMotion))
                 } else if offersTimes {
-                    Toggle("Use its days and start time", isOn: $usesTimes).linesSwitches().padding(.horizontal, 18).frame(minHeight: 56).tile(count - 1, of: count).accessibilityIdentifier("usesTimes").transition(.unfold(0, reduceMotion: reduceMotion))
+                    Toggle(place == .newProfile ? "Use its days and start time" : "Use its start time", isOn: $usesTimes).linesSwitches().padding(.horizontal, 18).frame(minHeight: 56).tile(count - 1, of: count).accessibilityIdentifier("usesTimes").transition(.unfold(0, reduceMotion: reduceMotion))
                 }
             }
             .foregroundStyle(Palette.ink)
@@ -530,13 +541,17 @@ private struct AddPackPage: View {
 
     private func note(_ offersTimes: Bool) -> String? {
         var lines: [String] = []
-        if picked.count > 1 { lines.append("Each routine becomes a profile, with its own tasks.") }
+        switch place {
+        case .newRoutine: lines.append(picked.count > 1 ? "They become routines of your day, each with its own tasks." : "It becomes another routine of your day, with its own tasks.")
+        case .newProfile: if picked.count > 1 { lines.append("Each routine becomes a profile, for days of its own.") }
+        case .routine: break
+        }
         if offersTimes {
-            for routine in picked where routine.suggestsTimes {
-                let when = [routine.weekdays.isEmpty ? nil : model.dayNames(routine.weekdays), routine.start.map(model.timeText)].compactMap(\.self).joined(separator: ", ")
+            for routine in picked where place == .newProfile ? routine.suggestsTimes : routine.start != nil {
+                let when = [routine.weekdays.isEmpty || place == .newRoutine ? nil : model.dayNames(routine.weekdays), routine.start.map(model.timeText)].compactMap(\.self).joined(separator: ", ")
                 lines.append(picked.count > 1 ? "\(routine.name): \(when)." : "\(when).")
             }
-            if usesTimes, picked.contains(where: { !$0.weekdays.isDisjoint(with: model.data.allProfiles.reduce(into: Set<Int>()) { $0.formUnion($1.weekdays) }) }) {
+            if usesTimes, place == .newProfile, picked.contains(where: { !$0.weekdays.isDisjoint(with: model.data.allProfiles.reduce(into: Set<Int>()) { $0.formUnion($1.weekdays) }) }) {
                 lines.append("Days that another profile already has stay with that profile.")
             }
         }
@@ -544,6 +559,11 @@ private struct AddPackPage: View {
     }
 
     private func add() {
-        model.add(pack, routines: chosen, to: profile.map { .tasks(of: $0, replacing: isTaken && replaces) } ?? .newProfiles(withTimes: usesTimes))
+        let new: PackTarget = switch place {
+        case .newRoutine: .newRoutines(in: model.todaysProfile.id, withTimes: usesTimes)
+        case .newProfile: .newProfiles(withTimes: usesTimes)
+        case .routine(let id): .tasks(of: id, replacing: isTaken && replaces)
+        }
+        model.add(pack, routines: chosen, to: new)
     }
 }

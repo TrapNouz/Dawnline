@@ -8,11 +8,13 @@ final class AppModel {
     enum Page: Int, CaseIterable { case routine, todo, quick, journey }
 
     enum Sheet: Identifiable {
-        case newTask, editTask(RoutineTask), profiles, newTodo(folder: UUID?), newList(folder: UUID), editTodo(TodoItem), editList(TodoList, adds: Bool = false), editFolder(TodoFolder), newQuick(name: String?), editQuick(QuickTask), quickHistory, bin, preset(RoutinePreset), pack(OpenedPack), settings, startTime, xp
+        case newTask, editTask(RoutineTask), newRoutine, editRoutine(DayRoutine), profiles, newTodo(folder: UUID?), newList(folder: UUID), editTodo(TodoItem), editList(TodoList, adds: Bool = false), editFolder(TodoFolder), newQuick(name: String?), editQuick(QuickTask), quickHistory, bin, preset(RoutinePreset), pack(OpenedPack), settings, startTime, xp
         var id: String {
             switch self {
             case .newTask: "newTask"
             case .editTask(let task): task.id.uuidString
+            case .newRoutine: "newRoutine"
+            case .editRoutine(let routine): "routine \(routine.id.uuidString)"
             case .profiles: "profiles"
             case .newTodo(let folder): folder.map { "newTodo \($0)" } ?? "newTodo"
             case .newList(let folder): "newList \(folder)"
@@ -49,6 +51,10 @@ final class AppModel {
     var sheet: Sheet? { didSet { followPage() } }
     /// The routine task that is open as a card, over the Routine page.
     var openTask: OpenTask?
+    /// The routine someone chose to look at, and when. Without one it is the routine that fits the time.
+    private var shownRoutine: (id: UUID, since: Date)?
+    /// The routine that was just closed. The light on the line of the day starts from there.
+    @ObservationIgnored private var lightFrom: UUID?
     /// A question on the page that waits for an answer.
     var question: Question?
     /// The page that is open, or still on its way back into its button. What it came from stays until then.
@@ -305,20 +311,76 @@ final class AppModel {
     // MARK: Routine
 
     var run: RoutineRun? { data.run }
+    /// Of the routine that is shown.
     var todaysTasks: [RoutineTask] {
         _ = today
-        return data.tasks(on: .now, calendar: calendar)
+        return data.tasks(in: todaysRoutine.id, on: .now, calendar: calendar)
     }
+    var todaysRoutines: [DayRoutine] {
+        _ = today
+        return data.routines(on: .now, calendar: calendar)
+    }
+    /// The one the Routine page shows.
+    var todaysRoutine: DayRoutine {
+        // Another one can fit the time a minute later.
+        _ = minute
+        return todaysRoutines.first { $0.id == shownRoutine?.id } ?? data.routineForNow(at: .now, calendar: calendar)
+    }
+    var hasSeveralRoutines: Bool { data.hasSeveralRoutines(in: todaysProfile.id) }
+
+    func show(_ routine: UUID, after delay: Double = 0) {
+        guard todaysRoutine.id != routine else { return shownRoutine = (routine, .now) }
+        withAnimation(.smooth(duration: 0.45).delay(delay)) {
+            openTask = nil
+            shownRoutine = (routine, .now)
+        }
+    }
+
+    func isDone(_ routine: DayRoutine) -> Bool {
+        _ = today
+        return data.routineResult(of: routine.id, on: .now, calendar: calendar) != nil
+    }
+
+    /// The small words under a routine on the line: when it starts, or how long it takes.
+    func detail(of routine: DayRoutine) -> String {
+        if isDone(routine) { return "Done" }
+        let tasks = data.tasks(in: routine.id, on: .now, calendar: calendar)
+        if tasks.isEmpty { return data.tasks(in: routine.id).isEmpty ? "No tasks" : "Not today" }
+        return routine.minutes.map(timeText) ?? "\(data.minutes(of: tasks)) min"
+    }
+
+    /// "Gym is next, at 5:30 PM." Nil when the day is done, or has only one.
+    var nextRoutine: String? {
+        _ = today
+        return data.routineAfter(todaysRoutine.id, at: .now, calendar: calendar).map { next in
+            next.minutes.map { "\(next.name) is next, at \(timeText($0))." } ?? "\(next.name) is next."
+        }
+    }
+
+    /// Where the light of the line should come from. Only once.
+    func takeLight() -> UUID? {
+        defer { lightFrom = nil }
+        return lightFrom
+    }
+
+    func removeRoutine(_ id: UUID) {
+        change { $0.removeRoutine(id) }
+        shownRoutine = nil
+    }
+
     var todaysProfile: RoutineProfile {
         _ = today
         return data.profile(on: .now, calendar: calendar)
     }
 
-    func useProfile(_ id: UUID) { change { $0.use(id, now: .now, calendar: calendar) } }
+    func useProfile(_ id: UUID) {
+        shownRoutine = nil
+        change { $0.use(id, now: .now, calendar: calendar) }
+    }
 
-    /// "5 tasks, 34 min"
-    func summary(of profile: UUID) -> String {
-        let tasks = data.tasks(in: profile)
+    /// "5 tasks, 34 min", of a routine
+    func summary(of routine: UUID) -> String {
+        let tasks = data.tasks(in: routine)
         return tasks.isEmpty ? "No tasks" : "\(tasks.count) \(tasks.count == 1 ? "task" : "tasks"), \(tasks.reduce(0) { $0 + $1.minutes }) min"
     }
 
@@ -339,6 +401,8 @@ final class AppModel {
         // A phone call can take the microphone away, and only an app on the screen gets it back.
         ear?.start()
         guard isJustOpened else { return }
+        // Back after a while, it is the one that fits the time again.
+        if let shown = shownRoutine, abs(shown.since.timeIntervalSinceNow) > 600 { withAnimation(.smooth(duration: 0.45)) { shownRoutine = nil } }
         island?.tryAgain()
         isJustOpened = false
         // A tapped notification or link arrives right after opening, and may want something else.
@@ -410,8 +474,13 @@ final class AppModel {
     func add(_ pack: Pack, routines: Set<Int>, to target: PackTarget) {
         withAnimation(Motion.behindSheet) { change { $0.add(pack, routines: routines, to: target) } }
         // Ends where the new tasks are.
-        if case .tasks(let profile, _) = target, profile == todaysProfile.id {
+        if case .tasks(let routine, _) = target, todaysRoutines.contains(where: { $0.id == routine }) {
             sheet = nil
+            show(routine, after: 0.4)
+            withAnimation(Motion.behindSheet) { page = .routine }
+        } else if case .newRoutines = target {
+            sheet = nil
+            if let new = data.moreRoutines.last { show(new.id, after: 0.4) }
             withAnimation(Motion.behindSheet) { page = .routine }
         } else {
             sheet = data.hasSeenIntro ? .profiles : nil
@@ -427,12 +496,18 @@ final class AppModel {
         if morning != nil { Task { await askForNotifications() } }
     }
 
-    /// Starts today's routine, unless one is already going.
+    /// The one that fits the time, for a shortcut that starts it.
+    func startRoutineForNow() {
+        if run?.isOver ?? true { shownRoutine = nil }
+        startRoutine()
+    }
+
+    /// Starts the routine that is shown, unless one is already going.
     func startRoutine() {
         if page != .routine { withAnimation(.smooth(duration: 0.4)) { page = .routine } }
         sheet = nil
         if let run, !run.isOver { return }
-        let tasks = todaysTasks
+        let tasks = todaysTasks, routine = todaysRoutine.id
         guard !tasks.isEmpty else { return }
         lastStep = .now
         withAnimation(.smooth(duration: 0.5)) {
@@ -441,7 +516,7 @@ final class AppModel {
                 // The question about a time that was still running waits until later.
                 $0.finishTrack(now: .now)
                 $0.run = RoutineRun(tasks: tasks, cooldown: $0.running.cooldown, now: .now)
-                $0.morning.lastStart = TestSupport.skyTime(calendar) ?? .now
+                $0.noteStart(of: routine, at: TestSupport.skyTime(calendar) ?? .now)
             }
         }
         Task { await askForNotifications() }
@@ -460,13 +535,19 @@ final class AppModel {
     func addMinute(to id: UUID) { change { $0.run?.addMinute(to: id, at: .now) } }
     func pauseRun() { step { $0.run?.pause(at: .now) } }
     func resumeRun() { step { $0.run?.resume(at: .now) } }
-    func closeRun() { change { $0.closeRun(at: .now, calendar: calendar) } }
+    func closeRun() {
+        lightFrom = run?.routine
+        shownRoutine = nil
+        change { $0.closeRun(at: .now, calendar: calendar) }
+    }
 
     /// The result comes where the buttons of the last task were. Nobody has read it within a second, so a tap that early was still meant for "Done".
     func leaveResult(startsAgain: Bool = false) {
-        guard let ended = run?.endedAt, abs(ended.timeIntervalSinceNow) > 1 else { return }
+        guard let run, let ended = run.endedAt, abs(ended.timeIntervalSinceNow) > 1 else { return }
         closeRun()
-        if startsAgain { startRoutine() }
+        guard startsAgain else { return }
+        shownRoutine = (run.routine, .now)
+        startRoutine()
     }
 
     /// A tap on a task: its card, with the others beside it, or one plain page. The person chooses that in Settings.
@@ -488,7 +569,7 @@ final class AppModel {
                     if let cooldown = task.cooldown { data.setCooldown(cooldown, after: task.id) }
                 } else {
                     data.tasks.append(task)
-                    if data.tasks(on: .now, calendar: calendar).contains(where: { $0.id == task.id }) { data.run?.append(task) }
+                    if let run = data.run, data.tasks(in: run.routine, on: .now, calendar: calendar).contains(where: { $0.id == task.id }) { data.run?.append(task) }
                 }
             }
         }
@@ -497,7 +578,7 @@ final class AppModel {
     func add(_ preset: RoutinePreset, replacing: Bool) {
         sheet = nil
         withAnimation(Motion.behindSheet) {
-            change { $0.add(preset, replacing: replacing, to: todaysProfile.id) }
+            change { $0.add(preset, replacing: replacing, to: todaysRoutine.id) }
             page = .routine
         }
     }
@@ -519,7 +600,7 @@ final class AppModel {
 
     var routineResult: RoutineResult? {
         _ = today
-        return data.routineResult(on: .now, calendar: calendar)
+        return data.routineResult(of: todaysRoutine.id, on: .now, calendar: calendar)
     }
     var waterToday: Int {
         _ = today
@@ -1253,7 +1334,12 @@ final class AppModel {
     }
 
     func openNotification(_ id: String) {
-        if id.hasPrefix(NotificationPlan.morningPrefix) { startRoutine() }
+        if id.hasPrefix(NotificationPlan.morningPrefix) {
+            // The first routine of a profile has no name in it.
+            let routine = id == NotificationPlan.upID ? data.routineForGettingUp(on: .now, calendar: calendar).id : NotificationPlan.routine(in: id) ?? todaysProfile.id
+            if run?.isOver ?? true { shownRoutine = (routine, .now) }
+            startRoutine()
+        }
         else if id.hasPrefix(NotificationPlan.runPrefix) { open(.routine) }
         else if id.hasPrefix(NotificationPlan.trackPrefix) {
             open(.routine)

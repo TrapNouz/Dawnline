@@ -175,6 +175,7 @@ struct VaultNote {
         guard elements[(heading + 1)..<end].allSatisfy(\.isBlank) else { return }
         elements.removeSubrange(heading..<end)
         if elements.last?.isBlank == false { elements.append(.text("")) }
+        while elements.count > 1, elements[elements.count - 1].isBlank, elements[elements.count - 2].isBlank { elements.removeLast() }
     }
 }
 

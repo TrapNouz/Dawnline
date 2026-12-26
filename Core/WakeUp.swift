@@ -32,9 +32,9 @@ extension AppData {
 
     /// What to tell someone who just got up. Nil when there is nothing to say: the routine was started already, nothing is planned today, they have seen it, or it isn't their morning.
     public func upNotice(at now: Date, calendar: Calendar) -> PlannedNotification? {
-        let tasks = tasks(on: now, calendar: calendar)
-        guard let first = tasks.first, run?.isOver ?? true, routineResult(on: now, calendar: calendar) == nil else { return nil }
-        if let last = morning.lastStart, calendar.isDate(last, inSameDayAs: now) { return nil }
+        let routine = routineForGettingUp(on: now, calendar: calendar), tasks = tasks(in: routine.id, on: now, calendar: calendar)
+        guard let first = tasks.first, run?.isOver ?? true, routineResult(of: routine.id, on: now, calendar: calendar) == nil else { return nil }
+        if let last = routine.lastStart, calendar.isDate(last, inSameDayAs: now) { return nil }
         let told = morning.wakeUps.filter { calendar.isDate($0, inSameDayAs: now) && $0 <= now }
         if let earliest = told.first, let latest = told.last {
             guard now.timeIntervalSince(latest) >= Self.upAgain.lowerBound, now.timeIntervalSince(earliest) <= Self.upAgain.upperBound else { return nil }
@@ -50,13 +50,13 @@ extension AppData {
 
     /// Whether it makes sense to wait for someone's first steps: there is a routine today, and it was not started yet.
     public func waitsForSteps(at now: Date, calendar: Calendar) -> Bool {
-        let isStarted = morning.lastStart.map { calendar.isDate($0, inSameDayAs: now) } ?? false
-        return !isStarted && run?.isOver ?? true && routineResult(on: now, calendar: calendar) == nil && !tasks(on: now, calendar: calendar).isEmpty
+        let routine = routineForGettingUp(on: now, calendar: calendar), isStarted = routine.lastStart.map { calendar.isDate($0, inSameDayAs: now) } ?? false
+        return !isStarted && run?.isOver ?? true && routineResult(of: routine.id, on: now, calendar: calendar) == nil && !tasks(in: routine.id, on: now, calendar: calendar).isEmpty
     }
 
     /// The same thing only to look at. A tap on it does nothing.
     public func upSample(at now: Date, calendar: Calendar) -> PlannedNotification {
-        let tasks = tasks(on: now, calendar: calendar)
+        let tasks = tasks(in: routineForGettingUp(on: now, calendar: calendar).id, on: now, calendar: calendar)
         return Self.upNotice(first: tasks.first?.name ?? "Drink water", minutes: tasks.isEmpty ? 30 : minutes(of: tasks), at: now, id: NotificationPlan.upSampleID)
     }
 
